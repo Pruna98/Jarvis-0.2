@@ -1,0 +1,15 @@
+
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis</string>
+
+    <string name="accessibility_service_name">Jarvis Accessibility</string>
+
+    <string name="accessibility_desc">
+        Позволяет Джарвису выполнять разрешённые пользователем действия
+        на устройстве. Действия ограничиваются настройками безопасности.
+    </string>
+
+    <string name="notification_channel_voice">Голосовой режим Jarvis</string>
+    <string name="notification_voice_active">Jarvis ожидает голосовую команду</string>
+</resources>
