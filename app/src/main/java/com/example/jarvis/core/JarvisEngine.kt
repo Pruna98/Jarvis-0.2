@@ -29,73 +29,6 @@ class JarvisEngine(
     private val appAccessRepository: AppAccessRepository
 ) {
 
-    private val systemPrompt = """
-        Ты — Jarvis, персональный интеллектуальный помощник пользователя.
-
-        Отвечай на русском языке, если пользователь не попросил другой язык.
-        Будь точным, полезным и честным.
-        Не утверждай, что действие выполнено, если оно не было выполнено.
-
-        Ты можешь предложить безопасные действия:
-        OPEN_APP, TAP_TEXT, INPUT_TEXT, BACK, HOME,
-        SEND_TO_DEVICE, CREATE_SKILL, PREPARE_UPGRADE.
-
-        Если действие не требуется, верни пустой массив actions.
-
-        Возвращай строго JSON следующего вида:
-        {
-          "message": "Текст ответа пользователю",
-          "actions": []
-        }
-
-        Каждый элемент actions должен содержать:
-        {
-          "type": "OPEN_APP",
-          "packageName": "идентификатор приложения"
-        }
-
-        Для TAP_TEXT:
-        {
-          "type": "TAP_TEXT",
-          "text": "текст элемента"
-        }
-
-        Для INPUT_TEXT:
-        {
-          "type": "INPUT_TEXT",
-          "text": "текст для ввода"
-        }
-
-        Для BACK и HOME дополнительных параметров не требуется.
-
-        Для SEND_TO_DEVICE:
-        {
-          "type": "SEND_TO_DEVICE",
-          "deviceId": "идентификатор устройства",
-          "message": "сообщение"
-        }
-
-        Для CREATE_SKILL:
-        {
-          "type": "CREATE_SKILL",
-          "name": "название навыка",
-          "description": "описание",
-          "prompt": "инструкция навыка"
-        }
-
-        Для PREPARE_UPGRADE:
-        {
-          "type": "PREPARE_UPGRADE",
-          "title": "название обновления",
-          "description": "описание обновления",
-          "patchFilesJson": "[]"
-        }
-
-        Не выдумывай идентификаторы приложений и устройств.
-        Не предлагай опасные или скрытые действия.
-        Никогда не пытайся обойти разрешения Android.
-    """.trimIndent()
-
     suspend fun handleUserMessage(
         userMessage: String
     ): JarvisEngineResponse = withContext(Dispatchers.IO) {
@@ -104,253 +37,159 @@ class JarvisEngine(
 
         if (input.isBlank()) {
             return@withContext JarvisEngineResponse(
-                message = "Напиши или произнеси команду."
+                "Я не получил текст команды."
             )
         }
 
-        repository.rememberInteraction(
-            role = "user",
-            content = input
-        )
+        repository.rememberInteraction("user", input)
+
+        val lower = input.lowercase()
+
+        val response = when {
+            lower == "привет" ||
+                lower == "здравствуй" ||
+                lower == "здравствуйте" -> {
+                "Здравствуйте. Я Джарвис. Готов к работе."
+            }
+
+            lower == "кто ты" -> {
+                "Я JarvisAgent — персональный ИИ-помощник с локальной памятью и подключаемой языковой моделью."
+            }
+
+            lower == "очистить память" -> {
+                "Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление."
+            }
+
+            else -> {
+                generateAiResponse(input)
+            }
+        }
+
+        repository.rememberInteraction("assistant", response)
+
+        JarvisEngineResponse(response)
+    }
+
+    private suspend fun generateAiResponse(
+        userMessage: String
+    ): String {
 
         val history = repository.getRecentInteractions(20)
+
+        val messages = mutableListOf<LlmMessage>()
+
+        messages.add(
+            LlmMessage(
+                role = "system",
+                content = """
+                    Ты — JarvisAgent, персональный ИИ-помощник.
+                    Отвечай на русском языке, если пользователь не просит другой язык.
+                    Будь точным, полезным и честным.
+                    Не утверждай, что выполнил действие на устройстве,
+                    если оно фактически не было выполнено.
+                    Не запрашивай пароли, секретные ключи и коды подтверждения.
+                    Не выполняй опасные действия без явного согласия пользователя.
+                """.trimIndent()
+            )
+        )
+
+        history
             .asReversed()
-            .map {
-                LlmMessage(
-                    role = if (it.role == "assistant") "assistant" else "user",
-                    content = it.content
-                )
-            }
-
-        val prompt = buildString {
-            appendLine(systemPrompt)
-            appendLine()
-            appendLine("История разговора:")
-            history.forEach {
-                appendLine("${it.role}: ${it.content}")
-            }
-            appendLine()
-            appendLine("Последняя команда пользователя:")
-            appendLine(input)
-        }
-
-        val rawResponse = try {
-            if (localModel.isReady()) {
-                localModel.generate(prompt)
-                    ?.takeIf { it.isNotBlank() }
-                    ?: llmClient.ask(
-                        listOf(
-                            LlmMessage("system", systemPrompt),
-                            LlmMessage("user", prompt)
+            .forEach { interaction ->
+                if (
+                    interaction.role == "user" ||
+                    interaction.role == "assistant"
+                ) {
+                    messages.add(
+                        LlmMessage(
+                            role = interaction.role,
+                            content = interaction.content
                         )
                     )
+                }
+            }
+
+        messages.add(
+            LlmMessage(
+                role = "user",
+                content = userMessage
+            )
+        )
+
+        return try {
+            llmClient.ask(messages)
+        } catch (exception: Exception) {
+            if (localModel.isReady()) {
+                localModel.generate(userMessage)
+                    ?: "Не удалось получить ответ от подключённой модели."
             } else {
-                llmClient.ask(
-                    listOf(
-                        LlmMessage("system", systemPrompt),
-                        LlmMessage("user", prompt)
-                    )
-                )
+                "Не удалось подключиться к языковой модели. Проверьте интернет, адрес API и настройки модели."
             }
-        } catch (error: Exception) {
-            val errorMessage = "Не удалось получить ответ ИИ: " +
-                (error.message ?: "неизвестная ошибка")
-
-            repository.rememberInteraction(
-                role = "assistant",
-                content = errorMessage
-            )
-
-            return@withContext JarvisEngineResponse(errorMessage)
-        }
-
-        val parsed = try {
-            parseResponse(rawResponse)
-        } catch (_: Exception) {
-            JarvisEngineResponse(
-                message = rawResponse.trim().take(4000)
-            )
-        }
-
-        repository.rememberInteraction(
-            role = "assistant",
-            content = parsed.message
-        )
-
-        parsed
-    }
-
-    private fun parseResponse(
-        raw: String
-    ): JarvisEngineResponse {
-
-        val cleaned = raw
-            .removePrefix("```json")
-            .removePrefix("```")
-            .removeSuffix("```")
-            .trim()
-
-        val json = JSONObject(cleaned)
-        val message = json.optString(
-            "message",
-            "Я обработал запрос."
-        )
-
-        val actionsJson = json.optJSONArray("actions") ?: JSONArray()
-        val pending = mutableListOf<PendingJarvisAction>()
-
-        for (index in 0 until actionsJson.length()) {
-            val item = actionsJson.optJSONObject(index) ?: continue
-            val action = parseAction(item) ?: continue
-
-            pending += PendingJarvisAction(
-                id = "${System.currentTimeMillis()}_$index",
-                action = action,
-                description = describeAction(action)
-            )
-        }
-
-        return JarvisEngineResponse(
-            message = message,
-            pendingActions = pending
-        )
-    }
-
-    private fun parseAction(
-        item: JSONObject
-    ): JarvisAction? {
-
-        return when (item.optString("type")) {
-
-            "OPEN_APP" -> {
-                val packageName = item.optString("packageName").trim()
-
-                if (
-                    packageName.isNotBlank() &&
-                    packageName.length <= 255 &&
-                    appAccessRepository.isPackageAllowed(packageName)
-                ) {
-                    JarvisAction.OpenApp(packageName)
-                } else {
-                    null
-                }
-            }
-
-            "TAP_TEXT" -> {
-                item.optString("text")
-                    .takeIf { it.isNotBlank() && it.length <= 200 }
-                    ?.let { JarvisAction.TapText(it) }
-            }
-
-            "INPUT_TEXT" -> {
-                item.optString("text")
-                    .takeIf { it.isNotBlank() && it.length <= 2000 }
-                    ?.let { JarvisAction.InputText(it) }
-            }
-
-            "BACK" -> JarvisAction.Back
-
-            "HOME" -> JarvisAction.Home
-
-            "SEND_TO_DEVICE" -> {
-                val deviceId = item.optString("deviceId").trim()
-                val message = item.optString("message").trim()
-
-                if (
-                    deviceId.isNotBlank() &&
-                    deviceId.length <= 200 &&
-                    message.isNotBlank() &&
-                    message.length <= 2000
-                ) {
-                    JarvisAction.SendToDevice(deviceId, message)
-                } else {
-                    null
-                }
-            }
-
-            "CREATE_SKILL" -> {
-                val name = item.optString("name").trim()
-                val description = item.optString("description").trim()
-                val prompt = item.optString("prompt").trim()
-
-                if (
-                    name.isNotBlank() &&
-                    name.length <= 100 &&
-                    description.length <= 1000 &&
-                    prompt.isNotBlank() &&
-                    prompt.length <= 10000
-                ) {
-                    JarvisAction.CreateSkill(
-                        name,
-                        description,
-                        prompt
-                    )
-                } else {
-                    null
-                }
-            }
-
-            "PREPARE_UPGRADE" -> {
-                val title = item.optString("title").trim()
-                val description = item.optString("description").trim()
-                val patchFilesJson = item.optString(
-                    "patchFilesJson",
-                    "[]"
-                )
-
-                if (
-                    title.isNotBlank() &&
-                    title.length <= 150 &&
-                    description.length <= 2000 &&
-                    patchFilesJson.length <= 50000
-                ) {
-                    JarvisAction.PrepareUpgrade(
-                        title,
-                        description,
-                        patchFilesJson
-                    )
-                } else {
-                    null
-                }
-            }
-
-            else -> null
-        }
-    }
-
-    private fun describeAction(action: JarvisAction): String {
-        return when (action) {
-            is JarvisAction.OpenApp ->
-                "Открыть приложение ${action.packageName}"
-
-            is JarvisAction.TapText ->
-                "Нажать элемент: ${action.text}"
-
-            is JarvisAction.InputText ->
-                "Ввести текст: ${action.text.take(80)}"
-
-            JarvisAction.Back ->
-                "Вернуться назад"
-
-            JarvisAction.Home ->
-                "Перейти на главный экран"
-
-            is JarvisAction.SendToDevice ->
-                "Отправить сообщение на сопряжённое устройство"
-
-            is JarvisAction.CreateSkill ->
-                "Подготовить новый навык: ${action.name}"
-
-            is JarvisAction.PrepareUpgrade ->
-                "Подготовить обновление: ${action.title}"
         }
     }
 
     suspend fun executeApprovedAction(
         action: JarvisAction
-    ): String = withContext(Dispatchers.IO) {
+    ): String = withContext(Dispatchers.Main) {
 
         when (action) {
+
+            is JarvisAction.OpenApp -> {
+                if (!appAccessRepository.isPackageAllowed(action.packageName)) {
+                    return@withContext "Доступ к этому приложению не разрешён. Сначала разрешите его в настройках доступа Jarvis."
+                }
+
+                "Для открытия приложения требуется подключить выполнение через Android PackageManager. Команда пока не выполнена."
+            }
+
+            is JarvisAction.TapText -> {
+                val service = JarvisAccessibilityService.instance
+                    ?: return@withContext "Служба специальных возможностей не запущена."
+
+                if (service.tapText(action.text)) {
+                    "Нажатие выполнено."
+                } else {
+                    "Не удалось найти или нажать указанный текст."
+                }
+            }
+
+            is JarvisAction.InputText -> {
+                val service = JarvisAccessibilityService.instance
+                    ?: return@withContext "Служба специальных возможностей не запущена."
+
+                if (service.inputText(action.text)) {
+                    "Текст введён."
+                } else {
+                    "Не удалось ввести текст."
+                }
+            }
+
+            JarvisAction.Back -> {
+                val service = JarvisAccessibilityService.instance
+                    ?: return@withContext "Служба специальных возможностей не запущена."
+
+                if (service.performBack()) {
+                    "Команда «Назад» выполнена."
+                } else {
+                    "Не удалось выполнить команду «Назад»."
+                }
+            }
+
+            JarvisAction.Home -> {
+                val service = JarvisAccessibilityService.instance
+                    ?: return@withContext "Служба специальных возможностей не запущена."
+
+                if (service.performHome()) {
+                    "Переход на главный экран выполнен."
+                } else {
+                    "Не удалось перейти на главный экран."
+                }
+            }
+
+            is JarvisAction.SendToDevice -> {
+                "Передача на другое устройство пока не подключена к движку. Сначала необходимо установить сопряжение."
+            }
+
             is JarvisAction.CreateSkill -> {
                 repository.addSkill(
                     name = action.name,
@@ -358,35 +197,41 @@ class JarvisEngine(
                     prompt = action.prompt,
                     enabled = false
                 )
-                "Навык сохранён. Он отключён до отдельного подтверждения."
+
+                "Навык «${action.name}» сохранён и отключён. Его можно проверить и включить отдельно."
             }
 
             is JarvisAction.PrepareUpgrade -> {
+                val json = try {
+                    JSONArray(action.patchFilesJson)
+                } catch (_: Exception) {
+                    return@withContext "Некорректный формат списка файлов обновления."
+                }
+
+                if (json.length() > 50) {
+                    return@withContext "В одном обновлении допускается не более 50 файлов."
+                }
+
+                for (index in 0 until json.length()) {
+                    val path = json.optString(index)
+
+                    if (
+                        path.isBlank() ||
+                        path.startsWith("/") ||
+                        path.contains("..") ||
+                        path.contains("\\")
+                    ) {
+                        return@withContext "Обновление содержит недопустимый путь файла."
+                    }
+                }
+
                 repository.addUpgrade(
                     title = action.title,
                     description = action.description,
-                    patchFilesJson = action.patchFilesJson
+                    patchFilesJson = json.toString()
                 )
-                "Обновление подготовлено к проверке. Оно не установлено."
-            }
 
-            is JarvisAction.OpenApp -> {
-                if (!appAccessRepository.isPackageAllowed(action.packageName)) {
-                    "Доступ к этому приложению не разрешён."
-                } else {
-                    "Для открытия приложения требуется подключённый Accessibility Service."
-                }
-            }
-
-            is JarvisAction.TapText,
-            is JarvisAction.InputText,
-            JarvisAction.Back,
-            JarvisAction.Home -> {
-                "Действие ожидает подключения и проверки Accessibility Service."
-            }
-
-            is JarvisAction.SendToDevice -> {
-                "Передача ожидает подключения сопряжённого устройства."
+                "Обновление подготовлено и сохранено как заявка. Файлы приложения не изменялись и APK не устанавливался."
             }
         }
     }
