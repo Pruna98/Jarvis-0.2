@@ -1,6 +1,7 @@
 
 package com.example.jarvis.core
 
+import com.example.jarvis.JarvisAccessibilityService
 import com.example.jarvis.ai.LlmClient
 import com.example.jarvis.ai.LlmMessage
 import com.example.jarvis.ai.LocalModelEngine
@@ -9,7 +10,6 @@ import com.example.jarvis.database.JarvisRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import org.json.JSONObject
 
 data class PendingJarvisAction(
     val id: String,
@@ -28,6 +28,12 @@ class JarvisEngine(
     private val localModel: LocalModelEngine,
     private val appAccessRepository: AppAccessRepository
 ) {
+
+    companion object {
+        private const val MAX_PATCH_JSON_LENGTH = 50_000
+        private const val MAX_PATCH_FILES = 30
+        private const val MAX_PATCH_CONTENT_LENGTH = 20_000
+    }
 
     suspend fun handleUserMessage(
         userMessage: String
@@ -61,7 +67,7 @@ class JarvisEngine(
             }
 
             else -> {
-                generateAiResponse(input)
+                generateAiResponse()
             }
         }
 
@@ -70,9 +76,7 @@ class JarvisEngine(
         JarvisEngineResponse(response)
     }
 
-    private suspend fun generateAiResponse(
-        userMessage: String
-    ): String {
+    private suspend fun generateAiResponse(): String {
 
         val history = repository.getRecentInteractions(20)
 
@@ -83,12 +87,20 @@ class JarvisEngine(
                 role = "system",
                 content = """
                     Ты — JarvisAgent, персональный ИИ-помощник.
-                    Отвечай на русском языке, если пользователь не просит другой язык.
+
+                    Отвечай на русском языке, если пользователь
+                    не просит другой язык.
+
                     Будь точным, полезным и честным.
+
                     Не утверждай, что выполнил действие на устройстве,
                     если оно фактически не было выполнено.
-                    Не запрашивай пароли, секретные ключи и коды подтверждения.
-                    Не выполняй опасные действия без явного согласия пользователя.
+
+                    Не запрашивай пароли, секретные ключи
+                    и коды подтверждения.
+
+                    Не выполняй опасные действия
+                    без явного согласия пользователя.
                 """.trimIndent()
             )
         )
@@ -109,19 +121,16 @@ class JarvisEngine(
                 }
             }
 
-        messages.add(
-            LlmMessage(
-                role = "user",
-                content = userMessage
-            )
-        )
-
         return try {
             llmClient.ask(messages)
         } catch (exception: Exception) {
+
             if (localModel.isReady()) {
-                localModel.generate(userMessage)
-                    ?: "Не удалось получить ответ от подключённой модели."
+                localModel.generate(
+                    history.lastOrNull {
+                        it.role == "user"
+                    }?.content.orEmpty()
+                ) ?: "Не удалось получить ответ от подключённой модели."
             } else {
                 "Не удалось подключиться к языковой модели. Проверьте интернет, адрес API и настройки модели."
             }
@@ -135,14 +144,23 @@ class JarvisEngine(
         when (action) {
 
             is JarvisAction.OpenApp -> {
+
                 if (!appAccessRepository.isPackageAllowed(action.packageName)) {
                     return@withContext "Доступ к этому приложению не разрешён. Сначала разрешите его в настройках доступа Jarvis."
                 }
 
-                "Для открытия приложения требуется подключить выполнение через Android PackageManager. Команда пока не выполнена."
+                val service = JarvisAccessibilityService.instance
+                    ?: return@withContext "Служба специальных возможностей не запущена."
+
+                if (service.openApp(action.packageName)) {
+                    "Приложение открыто."
+                } else {
+                    "Не удалось открыть приложение. Возможно, оно не установлено или не имеет главного экрана."
+                }
             }
 
             is JarvisAction.TapText -> {
+
                 val service = JarvisAccessibilityService.instance
                     ?: return@withContext "Служба специальных возможностей не запущена."
 
@@ -154,6 +172,7 @@ class JarvisEngine(
             }
 
             is JarvisAction.InputText -> {
+
                 val service = JarvisAccessibilityService.instance
                     ?: return@withContext "Служба специальных возможностей не запущена."
 
@@ -165,6 +184,7 @@ class JarvisEngine(
             }
 
             JarvisAction.Back -> {
+
                 val service = JarvisAccessibilityService.instance
                     ?: return@withContext "Служба специальных возможностей не запущена."
 
@@ -176,6 +196,7 @@ class JarvisEngine(
             }
 
             JarvisAction.Home -> {
+
                 val service = JarvisAccessibilityService.instance
                     ?: return@withContext "Служба специальных возможностей не запущена."
 
@@ -191,10 +212,21 @@ class JarvisEngine(
             }
 
             is JarvisAction.CreateSkill -> {
+
+                if (
+                    action.name.isBlank() ||
+                    action.name.length > 100 ||
+                    action.description.length > 1000 ||
+                    action.prompt.isBlank() ||
+                    action.prompt.length > 10000
+                ) {
+                    return@withContext "Данные навыка некорректны или превышают допустимый размер."
+                }
+
                 repository.addSkill(
-                    name = action.name,
-                    description = action.description,
-                    prompt = action.prompt,
+                    name = action.name.trim(),
+                    description = action.description.trim(),
+                    prompt = action.prompt.trim(),
                     enabled = false
                 )
 
@@ -202,37 +234,113 @@ class JarvisEngine(
             }
 
             is JarvisAction.PrepareUpgrade -> {
-                val json = try {
-                    JSONArray(action.patchFilesJson)
-                } catch (_: Exception) {
-                    return@withContext "Некорректный формат списка файлов обновления."
-                }
 
-                if (json.length() > 50) {
-                    return@withContext "В одном обновлении допускается не более 50 файлов."
-                }
+                val validationError = validatePatchFiles(
+                    action.patchFilesJson
+                )
 
-                for (index in 0 until json.length()) {
-                    val path = json.optString(index)
-
-                    if (
-                        path.isBlank() ||
-                        path.startsWith("/") ||
-                        path.contains("..") ||
-                        path.contains("\\")
-                    ) {
-                        return@withContext "Обновление содержит недопустимый путь файла."
-                    }
+                if (validationError != null) {
+                    return@withContext validationError
                 }
 
                 repository.addUpgrade(
                     title = action.title,
                     description = action.description,
-                    patchFilesJson = json.toString()
+                    patchFilesJson = action.patchFilesJson
                 )
 
                 "Обновление подготовлено и сохранено как заявка. Файлы приложения не изменялись и APK не устанавливался."
             }
+        }
+    }
+
+    private fun validatePatchFiles(
+        patchFilesJson: String
+    ): String? {
+
+        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) {
+            return "Размер набора патчей превышает допустимый предел."
+        }
+
+        val files = try {
+            JSONArray(patchFilesJson)
+        } catch (_: Exception) {
+            return "Некорректный JSON патчей."
+        }
+
+        if (files.length() > MAX_PATCH_FILES) {
+            return "В одном обновлении допускается не более $MAX_PATCH_FILES файлов."
+        }
+
+        for (index in 0 until files.length()) {
+
+            val item = files.optJSONObject(index)
+                ?: return "Некорректная запись патча №${index + 1}."
+
+            val path = item.optString("path")
+            val content = item.optString("content")
+
+            if (!isSafeRelativePath(path)) {
+                return "Недопустимый путь файла: $path"
+            }
+
+            if (content.length > MAX_PATCH_CONTENT_LENGTH) {
+                return "Содержимое файла слишком большое: $path"
+            }
+
+            if (item.length() != 2) {
+                return "Патч может содержать только поля path и content."
+            }
+        }
+
+        return null
+    }
+
+    private fun isSafeRelativePath(
+        path: String
+    ): Boolean {
+
+        if (path.isBlank() || path.length > 240) {
+            return false
+        }
+
+        if (path.startsWith("/") || path.startsWith("\\")) {
+            return false
+        }
+
+        if (
+            '\\' in path ||
+            ':' in path ||
+            '\u0000' in path
+        ) {
+            return false
+        }
+
+        val segments = path.split("/")
+
+        if (
+            segments.any {
+                it.isBlank() ||
+                    it == "." ||
+                    it == ".."
+            }
+        ) {
+            return false
+        }
+
+        val normalized = path.lowercase()
+
+        val forbidden = listOf(
+            ".git/",
+            "local.properties",
+            "keystore",
+            ".jks",
+            ".keystore",
+            "gradle-wrapper.jar"
+        )
+
+        return forbidden.none {
+            normalized.contains(it)
         }
     }
 }
