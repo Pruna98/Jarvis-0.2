@@ -93,10 +93,10 @@ class JarvisEngine(
         val goalKey = normalizeGoal(currentGoal)
         val proven = repository.getBestScenarioForGoal(goalKey)
 
-        val experienceContext = experiences.joinToString("\\n") { item ->
+        val experienceContext = experiences.joinToString("\n") { item ->
             "- Цель: ${item.goal}; оценка: ${item.userRating}/5; успешность: ${item.successful}; сценарий: ${item.summary}"
         }.ifBlank { "Пока нет накопленного опыта." }
-        val skillsContext = skills.joinToString("\\n") { "- ${it.name}: ${it.description}. Инструкция: ${it.prompt}" }
+        val skillsContext = skills.joinToString("\n") { "- ${it.name}: ${it.description}. Инструкция: ${it.prompt}" }
             .ifBlank { "Активных навыков пока нет." }
         val provenContext = proven?.let {
             "Лучший подтверждённый сценарий для похожей цели: ${it.summary}. Оценка пользователя: ${it.userRating}/5."
@@ -243,7 +243,7 @@ class JarvisEngine(
 
     private fun isSafeRelativePath(path: String): Boolean {
         if (path.isBlank() || path.length > 240 || path.startsWith("/") || path.startsWith("\\")) return false
-        if ('\\' in path || ':' in path || '\\u0000' in path) return false
+        if ('\\' in path || ':' in path || '\u0000' in path) return false
         val segments = path.split("/")
         if (segments.any { it.isBlank() || it == "." || it == ".." || it.equals(".git", true) }) return false
         val normalized = path.lowercase()
