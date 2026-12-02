@@ -1,5 +1,6 @@
 package com.example.jarvis.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -43,7 +44,7 @@ data class ScenarioExperienceEntity(
     val scenarioJson: String,
     val summary: String,
     val successful: Boolean,
-    val userRating: Int = 0,
-    val resultNote: String = "",
+    @ColumnInfo(defaultValue = "0") val userRating: Int = 0,
+    @ColumnInfo(defaultValue = "''") val resultNote: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
