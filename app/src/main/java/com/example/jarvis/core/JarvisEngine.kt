@@ -34,6 +34,7 @@ class JarvisEngine(
         private const val MAX_PATCH_JSON_LENGTH = 50_000
         private const val MAX_PATCH_FILES = 30
         private const val MAX_PATCH_CONTENT_LENGTH = 20_000
+        private const val MAX_PLANNED_ACTIONS = 12
     }
 
     suspend fun handleUserMessage(userMessage: String): JarvisEngineResponse =
@@ -44,7 +45,7 @@ class JarvisEngine(
             repository.rememberInteraction("user", input)
             val rating = parseRatingCommand(input)
             if (rating != null) {
-                val experiences = repository.getRecentScenarioExperiences(10)
+                val experiences = repository.getRecentScenarioExperiences(20)
                 val latest = experiences.firstOrNull { it.userRating == 0 }
                 if (latest == null) {
                     val answer = "Пока нет сценария, ожидающего вашей оценки. Сначала поставьте мне задачу."
@@ -67,17 +68,17 @@ class JarvisEngine(
             }
 
             val lower = input.lowercase(Locale.ROOT)
-            val answer = when {
+            val response = when {
                 lower in listOf("привет", "здравствуй", "здравствуйте") ->
-                    "Здравствуйте. Я Джарвис. Готов к работе."
+                    JarvisEngineResponse("Здравствуйте. Я Джарвис. Готов к работе.")
                 lower == "кто ты" ->
-                    "Я JarvisAgent — персональный помощник, который учится на проверенном опыте и ваших предпочтениях."
+                    JarvisEngineResponse("Я JarvisAgent — персональный помощник, который учится на проверенном опыте и ваших предпочтениях.")
                 lower == "очистить память" ->
-                    "Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление."
+                    JarvisEngineResponse("Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление.")
                 else -> generateAiResponse(input)
             }
-            repository.rememberInteraction("assistant", answer)
-            JarvisEngineResponse(answer)
+            repository.rememberInteraction("assistant", response.message)
+            response
         }
 
     private fun parseRatingCommand(input: String): Int? {
@@ -86,47 +87,45 @@ class JarvisEngine(
         return match.groupValues[1].toIntOrNull()
     }
 
-    private suspend fun generateAiResponse(currentGoal: String): String {
+    private suspend fun generateAiResponse(currentGoal: String): JarvisEngineResponse {
         val history = repository.getRecentInteractions(20)
         val experiences = repository.getRecentScenarioExperiences(12)
         val skills = repository.getEnabledSkills()
         val goalKey = normalizeGoal(currentGoal)
         val proven = repository.getBestScenarioForGoal(goalKey)
 
-        val experienceContext = experiences.joinToString("\n") { item ->
+        val experienceContext = experiences.joinToString("\\n") { item ->
             "- Цель: ${item.goal}; оценка: ${item.userRating}/5; успешность: ${item.successful}; сценарий: ${item.summary}"
         }.ifBlank { "Пока нет накопленного опыта." }
-        val skillsContext = skills.joinToString("\n") { "- ${it.name}: ${it.description}. Инструкция: ${it.prompt}" }
+        val skillsContext = skills.joinToString("\\n") { "- ${it.name}: ${it.description}. Инструкция: ${it.prompt}" }
             .ifBlank { "Активных навыков пока нет." }
         val provenContext = proven?.let {
-            "Лучший подтверждённый сценарий для похожей цели: ${it.summary}. Оценка пользователя: ${it.userRating}/5."
+            "Лучший подтверждённый сценарий: ${it.summary}. Оценка: ${it.userRating}/5."
         } ?: "Для этой цели нет точно совпадающего подтверждённого сценария."
 
         val systemPrompt = """
-            Вы — Джарвис, персональный действующий ИИ-агент пользователя. Всегда обращайтесь к пользователю на «вы» и говорите по-русски.
-            Ваша главная задача — достигать целей, а не просто вести беседу.
-            Для каждой задачи:
-            1. Сформулируйте конечную цель и критерии проверки результата.
-            2. Предложите основной сценарий и рассмотрите минимум одну разумную альтернативу, если она существует.
-            3. Сравните их по точности достижения цели, надёжности, времени, числу действий и предпочтениям пользователя.
-            4. Если альтернатива объективно лучше и меняет путь выполнения, объясните отличие и спросите, какой путь выбрать.
-            5. Не прерывайте уже начатую операцию ради альтернативы: сначала доведите текущий этап до безопасной точки.
-            6. Никогда не заявляйте, что действие выполнено или проверено, если приложение фактически этого не подтвердило.
-            7. Не обещайте 100% успеха. При неопределённости обозначьте её и предложите проверку или уточнение.
-            8. Не выполняйте финансовые операции, покупки, отправку сообщений, удаление данных, публикации или другие необратимые/чувствительные действия без отдельного подтверждения.
-            Важно: у вас пока нет универсального доступа к управлению всеми приложениями. Не выдумывайте доступные действия. Если выполнить действие технически нельзя из текущих возможностей приложения, прямо скажите об ограничении и подготовьте безопасный план.
-            В конце предложите пользователю оценить результат командой «Оценка 1» ... «Оценка 5». При оценке 4–5 сценарий станет положительным опытом; 1–2 — неудачным; 3 — нейтральным.
-            Учитывайте подтверждённый опыт и активные навыки, но не копируйте слепо прошлые решения.
+            Вы — Джарвис, персональный действующий ИИ-агент. Всегда обращайтесь к пользователю на «вы» и говорите по-русски.
+            Ваша главная задача — достигать целей, а не только разговаривать.
+            Проанализируйте цель, доступные возможности Android, опыт пользователя и разумные альтернативы.
+            Сравнивайте пути по точности результата, надёжности, времени, числу действий и предпочтениям пользователя.
+            Если нашли существенно лучший путь, сначала доведите текущий этап до безопасной точки, затем объясните разницу и спросите, какой путь выбрать.
+            Не спрашивайте разрешение на каждый шаг: сформируйте единый сценарий, требующий одного подтверждения перед выполнением.
+            Не утверждайте, что действие уже выполнено. После действий результат должен быть отдельно проверен.
+            Не обещайте 100% успеха. Не выполняйте платежи, покупки, отправку сообщений, удаление данных, публикации, ввод паролей/кодов и другие чувствительные или необратимые операции.
+            Доступные типы действий: open_app(packageName), tap_text(text), input_text(text), back, home.
+            Не придумывайте packageName. Если не знаете точный пакет приложения, не создавайте действие open_app.
+            Верните только JSON без markdown в формате:
+            {"message":"краткий ответ пользователю и план","actions":[{"type":"open_app","packageName":"точный.пакет"},{"type":"tap_text","text":"точная надпись"}],"alternatives":["альтернативный путь и его преимущество"]}
+            Если безопасных исполнимых действий нет, верните пустой массив actions и объясните ограничение.
+            Максимум $MAX_PLANNED_ACTIONS действий. Не включайте чувствительные операции.
+            В message попросите оценить результат после выполнения командой «Оценка 1» ... «Оценка 5».
         """.trimIndent()
 
         val context = """
-            ТЕКУЩАЯ ЦЕЛЬ: $currentGoal
-
-            ПОДТВЕРЖДЁННЫЙ ОПЫТ:
+            ЦЕЛЬ: $currentGoal
+            ОПЫТ:
             $experienceContext
-
             $provenContext
-
             АКТИВНЫЕ НАВЫКИ:
             $skillsContext
         """.trimIndent()
@@ -141,29 +140,93 @@ class JarvisEngine(
             }
         }
 
-        val answer = try {
+        val raw = try {
             llmClient.ask(messages)
         } catch (_: Exception) {
-            if (localModel.isReady()) {
+            val fallback = if (localModel.isReady()) {
                 localModel.generate(currentGoal) ?: "Не удалось получить ответ от языковой модели."
             } else {
                 "Не удалось подключиться к языковой модели. Проверьте интернет, адрес API и настройки модели. Я сохранил ваш запрос, но не буду делать вид, что выполнил задачу."
             }
+            return JarvisEngineResponse(fallback)
         }
 
-        val summary = answer.take(1500)
+        val parsed = parsePlannerResponse(raw)
+        val message = parsed.first
+        val actions = parsed.second
+        val scenarioJson = JSONObject()
+            .put("goal", currentGoal)
+            .put("assistantPlan", message)
+            .put("actions", JSONArray().apply {
+                actions.forEach { action -> put(action.description) }
+            })
+            .toString()
+
         repository.rememberScenario(
             goalKey = goalKey,
             goal = currentGoal,
-            scenarioJson = JSONObject()
-                .put("goal", currentGoal)
-                .put("assistantPlan", answer)
-                .toString(),
-            summary = summary,
+            scenarioJson = scenarioJson,
+            summary = message.take(1500),
             successful = false,
-            resultNote = "Ожидает проверки и оценки пользователя"
+            resultNote = if (actions.isEmpty()) "План предложен; действий для выполнения нет" else "Ожидает подтверждения, выполнения и оценки пользователя"
         )
-        return answer
+        return JarvisEngineResponse(message, actions)
+    }
+
+    private fun parsePlannerResponse(raw: String): Pair<String, List<PendingJarvisAction>> {
+        val cleaned = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val json = try {
+            JSONObject(cleaned)
+        } catch (_: Exception) {
+            return raw to emptyList()
+        }
+        val message = json.optString("message").ifBlank { "План подготовлен." }
+        val array = json.optJSONArray("actions") ?: JSONArray()
+        val actions = mutableListOf<PendingJarvisAction>()
+        for (index in 0 until minOf(array.length(), MAX_PLANNED_ACTIONS)) {
+            val item = array.optJSONObject(index) ?: continue
+            val type = item.optString("type").lowercase(Locale.ROOT)
+            val action: JarvisAction = when (type) {
+                "open_app" -> {
+                    val packageName = item.optString("packageName").trim()
+                    if (!packageName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))) continue
+                    JarvisAction.OpenApp(packageName)
+                }
+                "tap_text" -> {
+                    val text = item.optString("text").trim()
+                    if (text.isBlank() || text.length > 200) continue
+                    JarvisAction.TapText(text)
+                }
+                "input_text" -> {
+                    val text = item.optString("text")
+                    if (text.isBlank() || text.length > 1000) continue
+                    JarvisAction.InputText(text)
+                }
+                "back" -> JarvisAction.Back
+                "home" -> JarvisAction.Home
+                else -> continue
+            }
+            val description = when (action) {
+                is JarvisAction.OpenApp -> "Открыть приложение ${action.packageName}"
+                is JarvisAction.TapText -> "Нажать элемент «${action.text}»"
+                is JarvisAction.InputText -> "Ввести текст: «${action.text}»"
+                JarvisAction.Back -> "Перейти назад"
+                JarvisAction.Home -> "Перейти на главный экран"
+                else -> "Действие"
+            }
+            actions.add(PendingJarvisAction("plan_$index", action, description))
+        }
+        val alternatives = json.optJSONArray("alternatives")
+        val finalMessage = if (alternatives != null && alternatives.length() > 0) {
+            message + "\\n\\nЯ также рассмотрел альтернативы: " +
+                (0 until alternatives.length()).mapNotNull { alternatives.optString(it).takeIf(String::isNotBlank) }.joinToString("; ") +
+                ". Если альтернативный путь заметно лучше, я сначала завершу текущий безопасный этап и уточню у вас, стоит ли переключиться."
+        } else message
+        return finalMessage to actions
     }
 
     private fun normalizeGoal(value: String): String {
@@ -204,10 +267,11 @@ class JarvisEngine(
                 JarvisAction.Home -> {
                     val service = JarvisAccessibilityService.instance
                         ?: return@withContext "Служба специальных возможностей не запущена."
-                    if (service.performHome()) "Переход на главный экран выполнен." else "Не удалось перейти на главный экран."
+                    val ok = service.performHome()
+                    if (ok) "Переход на главный экран выполнен." else "Не удалось перейти на главный экран."
                 }
                 is JarvisAction.SendToDevice ->
-                    "Передача на другое устройство пока не подключена к движку. Сначала необходимо установить сопряжение."
+                    "Передача на другое устройство пока не подключена к движку."
                 is JarvisAction.CreateSkill -> {
                     if (action.name.isBlank() || action.name.length > 100 ||
                         action.description.length > 1000 || action.prompt.isBlank() || action.prompt.length > 10000
@@ -246,7 +310,7 @@ class JarvisEngine(
         if ('\\' in path || ':' in path || '\u0000' in path) return false
         val segments = path.split("/")
         if (segments.any { it.isBlank() || it == "." || it == ".." || it.equals(".git", true) }) return false
-        val normalized = path.lowercase()
+        val normalized = path.lowercase(Locale.ROOT)
         val forbidden = listOf("local.properties", "keystore", ".jks", ".keystore", "gradle-wrapper.jar")
         return forbidden.none { normalized.contains(it) }
     }
