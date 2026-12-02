@@ -47,12 +47,20 @@ jobs:
         run: gradle --version
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug :tester:assembleDebug --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: JarvisAgent-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Jarvis Tester APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JarvisTester-0.1
+          path: tester/build/outputs/apk/debug/tester-debug.apk
           if-no-files-found: error
           retention-days: 14
