@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     private var inputText by mutableStateOf("")
     private var isBusy by mutableStateOf(false)
     private var voiceRunning by mutableStateOf(false)
-    private var pendingAction by mutableStateOf<PendingJarvisAction?>(null)
+    private var pendingPlan by mutableStateOf<List<PendingJarvisAction>>(emptyList())
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -205,23 +205,24 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    pendingAction?.let { action ->
+                    if (pendingPlan.isNotEmpty()) {
                         AlertDialog(
                             onDismissRequest = {
-                                pendingAction = null
+                                pendingPlan = emptyList()
                             },
                             title = {
-                                Text("Подтверждение действия")
+                                Text("Подтверждение сценария")
                             },
                             text = {
-                                Text(action.description)
+                                Text(pendingPlan.mapIndexed { index, item -> "${index + 1}. ${item.description}" }.joinToString("\n"))
                             },
                             confirmButton = {
                                 TextButton(
                                     onClick = {
-                                        pendingAction = null
+                                        val approvedPlan = pendingPlan
+                                        pendingPlan = emptyList()
                                         lifecycleScope.launch {
-                                            executeAction(action)
+                                            executePlan(approvedPlan)
                                         }
                                     }
                                 ) {
@@ -231,7 +232,7 @@ class MainActivity : ComponentActivity() {
                             dismissButton = {
                                 TextButton(
                                     onClick = {
-                                        pendingAction = null
+                                        pendingPlan = emptyList()
                                         chatMessages.add(
                                             ChatMessage(
                                                 role = "Джарвис",
@@ -333,16 +334,7 @@ class MainActivity : ComponentActivity() {
             }
 
             if (response.pendingActions.isNotEmpty()) {
-                pendingAction = response.pendingActions.first()
-
-                if (response.pendingActions.size > 1) {
-                    chatMessages.add(
-                        ChatMessage(
-                            role = "Джарвис",
-                            content = "Остальные предложенные действия пока не обработаны. Подтверждайте их по одному после отдельного запроса."
-                        )
-                    )
-                }
+                pendingPlan = response.pendingActions
             }
         } catch (exception: Exception) {
             chatMessages.add(
@@ -356,19 +348,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun executeAction(action: PendingJarvisAction) {
+    private suspend fun executePlan(actions: List<PendingJarvisAction>) {
+        if (actions.isEmpty()) return
         isBusy = true
-
         try {
-            val result = jarvis.engine.executeApprovedAction(action.action)
-            chatMessages.add(ChatMessage("Джарвис", result))
+            for ((index, pending) in actions.withIndex()) {
+                chatMessages.add(ChatMessage("Джарвис", "Выполняю шаг ${index + 1} из ${actions.size}: ${pending.description}"))
+                val result = jarvis.engine.executeApprovedAction(pending.action)
+                chatMessages.add(ChatMessage("Джарвис", result))
+                val failed = result.contains("не удалось", ignoreCase = true) ||
+                    result.contains("не разрешён", ignoreCase = true) ||
+                    result.contains("не запущена", ignoreCase = true) ||
+                    result.contains("не установлено", ignoreCase = true)
+                if (failed) {
+                    chatMessages.add(ChatMessage("Джарвис", "Остановил сценарий на безопасной точке: предыдущий шаг не подтвердился."))
+                    break
+                }
+            }
+            chatMessages.add(ChatMessage("Джарвис", "Пожалуйста, проверьте конечный результат и оцените сценарий командой «Оценка 1–5»."))
         } catch (exception: Exception) {
-            chatMessages.add(
-                ChatMessage(
-                    role = "Джарвис",
-                    content = "Не удалось выполнить действие: ${exception.message ?: "неизвестная ошибка"}"
-                )
-            )
+            chatMessages.add(ChatMessage("Джарвис", "Сценарий остановлен из-за ошибки: ${exception.message ?: "неизвестная ошибка"}"))
         } finally {
             isBusy = false
         }
