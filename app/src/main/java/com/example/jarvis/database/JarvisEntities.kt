@@ -1,65 +1,49 @@
-
 package com.example.jarvis.database
 
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(
-    tableName = "interactions",
-    indices = [
-        Index(value = ["createdAt"])
-    ]
-)
+@Entity(tableName = "interactions", indices = [Index(value = ["createdAt"])])
 data class InteractionEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val role: String,
-
     val content: String,
-
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(
-    tableName = "skills",
-    indices = [
-        Index(value = ["name"], unique = true)
-    ]
-)
+@Entity(tableName = "skills", indices = [Index(value = ["name"], unique = true)])
 data class SkillEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-
     val description: String,
-
     val prompt: String,
-
     val enabled: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
 
+@Entity(tableName = "upgrades", indices = [Index(value = ["createdAt"])])
+data class UpgradeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String,
+    val patchFilesJson: String = "[]",
+    val status: String = "PENDING",
     val createdAt: Long = System.currentTimeMillis()
 )
 
 @Entity(
-    tableName = "upgrades",
-    indices = [
-        Index(value = ["createdAt"])
-    ]
+    tableName = "scenario_experiences",
+    indices = [Index(value = ["goalKey"]), Index(value = ["createdAt"])]
 )
-data class UpgradeEntity(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-
-    val title: String,
-
-    val description: String,
-
-    val patchFilesJson: String = "[]",
-
-    val status: String = "PENDING",
-
+data class ScenarioExperienceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val goalKey: String,
+    val goal: String,
+    val scenarioJson: String,
+    val summary: String,
+    val successful: Boolean,
+    val userRating: Int = 0,
+    val resultNote: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )

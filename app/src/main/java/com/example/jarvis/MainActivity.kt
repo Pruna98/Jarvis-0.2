@@ -328,6 +328,8 @@ class MainActivity : ComponentActivity() {
 
             if (response.message.isNotBlank()) {
                 chatMessages.add(ChatMessage("Джарвис", response.message))
+                // Голосовой ответ: ElevenLabs с системным Android TTS как резервом.
+                jarvis.tts.speak(response.message)
             }
 
             if (response.pendingActions.isNotEmpty()) {
