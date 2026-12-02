@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "JarvisAgent"
-include(":app")
+include(":app", ":tester")
