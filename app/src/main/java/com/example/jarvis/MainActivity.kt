@@ -334,7 +334,8 @@ private fun JarvisDashboard(
     var pulse by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         while (true) {
-            withFrameNanos { pulse = (it / 1_000_000_000f) % 6.28f }
+            delay(125)
+            pulse = (pulse + 0.08f) % 6.28f
         }
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding().background(
