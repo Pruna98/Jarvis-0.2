@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.os.Debug
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
@@ -32,16 +31,16 @@ data class DeviceSnapshot(
 
 class DeviceStateMonitor(context: Context) {
     private val appContext = context.applicationContext
-    private var lastCpuTimeNanos: Long? = null
+    private var lastCpuTimeMillis: Long? = null
     private var lastElapsedNanos: Long? = null
 
     @Synchronized
     fun snapshot(): DeviceSnapshot {
-        val cpuNow = Debug.threadCpuTimeNanos()
+        val cpuNow = android.os.Process.getElapsedCpuTime() * 1_000_000L
         val elapsedNow = SystemClock.elapsedRealtimeNanos()
-        val previousCpu = lastCpuTimeNanos
+        val previousCpu = lastCpuTimeMillis
         val previousElapsed = lastElapsedNanos
-        lastCpuTimeNanos = cpuNow
+        lastCpuTimeMillis = cpuNow
         lastElapsedNanos = elapsedNow
 
         val cpuPercent = if (previousCpu != null && previousElapsed != null && elapsedNow > previousElapsed) {
