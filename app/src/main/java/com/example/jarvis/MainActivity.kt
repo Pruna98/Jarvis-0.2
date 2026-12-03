@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.jarvis.core.PendingJarvisAction
+import com.example.jarvis.ai.ModelSettingsStore
+import androidx.compose.ui.platform.LocalContext
 import com.example.jarvis.voice.JarvisVoiceService
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -117,7 +119,8 @@ class MainActivity : ComponentActivity() {
                         if (voiceRunning) stopVoiceService() else requestMicrophoneAndStart()
                     },
                     onSend = { sendCurrentMessage() },
-                    onRate = { score -> sendMessage("Оценка $score") }
+                    onRate = { score -> sendMessage("Оценка $score") },
+                    modelPerformance = jarvis.llmClient.performanceSummary()
                 )
                 if (pendingPlan.isNotEmpty()) {
                     AlertDialog(
@@ -297,7 +300,8 @@ private fun JarvisDashboard(
     onRefresh: () -> Unit,
     onVoiceToggle: () -> Unit,
     onSend: () -> Unit,
-    onRate: (Int) -> Unit
+    onRate: (Int) -> Unit,
+    modelPerformance: String
 ) {
     val pager = rememberPagerState(pageCount = { 3 })
     var pulse by remember { mutableFloatStateOf(0f) }
@@ -313,7 +317,7 @@ private fun JarvisDashboard(
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend, onRate)
-                else -> AnalyticsPage(messages)
+                else -> AnalyticsPage(messages, modelPerformance)
             }
         }
         Row(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -472,14 +476,36 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPage(messages: List<ChatMessage>) {
-    Column(Modifier.fillMaxSize().padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("АНАЛИТИКА", color = Cyan, fontSize = 22.sp, letterSpacing = 4.sp)
-        Text("Опыт, сценарии и обратная связь", color = Muted)
+private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String) {
+    val context = LocalContext.current
+    val settings = remember { ModelSettingsStore(context) }
+    val initial = remember { settings.snapshot() }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var selectedMode by remember { mutableStateOf(initial.mode) }
+    var selectedModel by remember { mutableStateOf(initial.fixedModel) }
+    var paidEnabled by remember { mutableStateOf(initial.paidEnabled) }
+    var modelMenuExpanded by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("АНАЛИТИКА", color = Cyan, fontSize = 22.sp, letterSpacing = 4.sp)
+                Text("Опыт, сценарии и обратная связь", color = Muted)
+            }
+            IconButton(onClick = { settingsOpen = true }) { Text("⚙", color = Cyan, fontSize = 26.sp) }
+        }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ОЦЕНКА РЕЗУЛЬТАТА", color = Cyan, letterSpacing = 2.sp)
                 Text("После выполнения задачи поставьте оценку от 1 до 5 на главном экране. Джарвис сохранит её в Room и учтёт в следующих сценариях.", color = Color.White)
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("СРАВНЕНИЕ ПУТЕЙ", color = Cyan, letterSpacing = 2.sp)
+                Text("Джарвис рассматривает несколько способов достижения цели и сравнивает точность, надёжность, число действий, риски и время. Скорость бесплатных моделей оценивается по фактически измеренным ответам, а не по рекламным цифрам.", color = Color.White)
+                Text("ИЗМЕРЕННАЯ СКОРОСТЬ МОДЕЛЕЙ", color = Cyan, letterSpacing = 1.sp)
+                Text(modelPerformance, color = Muted, fontSize = 12.sp)
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
@@ -489,5 +515,77 @@ private fun AnalyticsPage(messages: List<ChatMessage>) {
                 Text("История и оценки хранятся локально. Подробные графики появятся после подключения агрегированных метрик.", color = Muted, fontSize = 12.sp)
             }
         }
+    }
+
+    if (settingsOpen) {
+        AlertDialog(
+            onDismissRequest = { settingsOpen = false },
+            title = { Text("Настройки моделей") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("БЕСПЛАТНЫЕ МОДЕЛИ", color = Cyan, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedMode == ModelSettingsStore.Mode.AUTO,
+                            onClick = {
+                                selectedMode = ModelSettingsStore.Mode.AUTO
+                                settings.setMode(selectedMode)
+                            }
+                        )
+                        Column {
+                            Text("Автоматический подбор")
+                            Text("Джарвис использует несколько бесплатных моделей и запоминает фактическую скорость ответов.", color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedMode == ModelSettingsStore.Mode.FIXED,
+                            onClick = {
+                                selectedMode = ModelSettingsStore.Mode.FIXED
+                                settings.setMode(selectedMode)
+                            }
+                        )
+                        Text("Одна конкретная модель")
+                    }
+                    Box {
+                        OutlinedButton(
+                            onClick = { modelMenuExpanded = true },
+                            enabled = selectedMode == ModelSettingsStore.Mode.FIXED,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(ModelSettingsStore.FREE_MODELS.firstOrNull { it.id == selectedModel }?.title ?: selectedModel)
+                        }
+                        DropdownMenu(expanded = modelMenuExpanded, onDismissRequest = { modelMenuExpanded = false }) {
+                            ModelSettingsStore.FREE_MODELS.forEach { model ->
+                                DropdownMenuItem(
+                                    text = { Text(model.title) },
+                                    onClick = {
+                                        selectedModel = model.id
+                                        settings.setFixedModel(model.id)
+                                        modelMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Divider()
+                    Text("ПЛАТНАЯ МОДЕЛЬ", color = Cyan, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Разрешить платные запросы")
+                            Text("По умолчанию выключено. Без ручного включения платный API не вызывается, даже если бесплатные модели недоступны.", color = Muted, fontSize = 11.sp)
+                        }
+                        Switch(checked = paidEnabled, onCheckedChange = {
+                            paidEnabled = it
+                            settings.setPaidEnabled(it)
+                        })
+                    }
+                    if (paidEnabled) {
+                        Text("Внимание: платные запросы разрешены. Отключите переключатель, чтобы вернуться к режиму только бесплатных моделей.", color = Color(0xFFFFB45C), fontSize = 11.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { settingsOpen = false }) { Text("Готово") } }
+        )
     }
 }
