@@ -109,13 +109,16 @@ class JarvisVoiceService : Service() {
     }
 
     private fun initializeSpeechRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            publishResponse("Распознавание речи недоступно на этом устройстве.")
+        // Fail closed: never fall back to a cloud speech recognizer.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        ) {
+            publishResponse("Локальное распознавание речи недоступно. Облачное распознавание отключено ради конфиденциальности.")
             stopVoiceService()
             return
         }
         speechRecognizer?.destroy()
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: android.os.Bundle?) { isListening = true }
             override fun onBeginningOfSpeech() {}
