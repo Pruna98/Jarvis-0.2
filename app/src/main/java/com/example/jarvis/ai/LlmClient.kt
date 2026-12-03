@@ -163,33 +163,31 @@ class LlmClient(context: Context) {
     }
 
     fun configurationStatus(): String {
-        val selection = settings.snapshot()
-        return buildList {
-            add("GPT API: ${if (selection.paidEnabled) "включён вручную" else "выключен"}")
-            add("Ключ OpenAI: ${if (selection.apiKey.isNotBlank()) "сохранён локально (значение скрыто)" else "не добавлен"}")
-            add("Личные архивы, история и профиль голоса в GPT не передаются.")
-        }.joinToString("\n")
+        val state = settings.snapshot()
+        return listOf(
+            "Gemini: " + if (state.geminiEnabled && state.geminiApiKey.isNotBlank()) "включена" else "выключена или нет ключа",
+            "Groq: " + if (state.groqEnabled && state.groqApiKey.isNotBlank()) "включён" else "выключен или нет ключа",
+            "GPT: " + if (state.paidEnabled && state.apiKey.isNotBlank()) "включён вручную" else "выключен",
+            "API-ключи зашифрованы Android Keystore.",
+            "Автоматическая передача архива, Room и истории запрещена."
+        ).joinToString("\\n")
     }
 
     fun performanceSummary(): String =
-        if (isPaidEnabled()) "GPT-4.1 mini: измерение будет доступно после первого запроса."
-        else "Облачная модель отключена. Доступны только реализованные локальные функции."
+        "Скорость Gemma E2B/E4B и облачных моделей будет указана после реальных замеров."
 
     suspend fun testConnection(): String {
-        if (!isPaidEnabled()) return "GPT выключен. Проверка не выполнялась и сетевой запрос не отправлялся."
-        return try {
-            val answer = ask(
-                listOf(
-                    LlmMessage("system", "Ответьте только словом OK."),
-                    LlmMessage("user", "Проверка соединения.")
-                )
-            )
-            "УСПЕХ: OpenAI API ответил. Модель: GPT-4.1 mini. Ответ: ${answer.take(80)}"
-        } catch (error: Exception) {
-            "ОШИБКА GPT: ${error.message?.take(350) ?: error.javaClass.simpleName}"
-        }
+        val enabled = enabledCloudModels()
+        if (enabled.isEmpty()) return "Нет включённых и настроенных облачных моделей. Сетевые запросы не выполнялись."
+        return enabled.map { model ->
+            try {
+                val answer = ask(model, listOf(LlmMessage("user", "Ответьте только словом OK.")))
+                model.name + ": доступна (ответ: " + answer.take(30) + ")"
+            } catch (error: Exception) {
+                model.name + ": ошибка — " + (error.message?.take(160) ?: error.javaClass.simpleName)
+            }
+        }.joinToString("\\n")
     }
-
     fun shutdown() {
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
