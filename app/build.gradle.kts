@@ -89,4 +89,5 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
 }
