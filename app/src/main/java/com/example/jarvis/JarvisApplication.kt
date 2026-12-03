@@ -13,6 +13,10 @@ import com.example.jarvis.updater.ApkInstaller
 import com.example.jarvis.updater.SelfUpgradeManager
 import com.example.jarvis.updater.UpdateVerifier
 import com.example.jarvis.voice.ElevenLabsTts
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class JarvisApplication : Application() {
 
@@ -54,6 +58,10 @@ class JarvisApplication : Application() {
 
         database = JarvisDatabase.getDatabase(this)
         repository = JarvisRepository(database.jarvisDao())
+        // Default archive retention is six months. Important and permanent entries are never purged.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { repository.purgeExpiredArchiveEntries() }
+        }
 
         llmClient = LlmClient(this)
         localModel = GemmaLocalModelEngine(this)
