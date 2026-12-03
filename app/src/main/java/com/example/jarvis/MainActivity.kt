@@ -499,12 +499,14 @@ private fun StatusPage(
         while (true) {
             delay(8_000)
             device = monitor.snapshot()
+            paidEnabled = app.llmClient.isPaidEnabled()
+            enabledCloud = app.llmClient.enabledCloudModels()
         }
     }
     val app = context.applicationContext as JarvisApplication
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
-    val paidEnabled = remember { app.llmClient.isPaidEnabled() }
-    val enabledCloud = remember { app.llmClient.enabledCloudModels() }
+    var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
+    var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .background(Color.Black).padding(horizontal = 14.dp)
@@ -591,7 +593,7 @@ private fun StatusPage(
         if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
-            TextButton(onClick = { device = monitor.snapshot(); refresh() }) { Text("Обновить", color = Cyan) }
+            TextButton(onClick = { device = monitor.snapshot(); paidEnabled = app.llmClient.isPaidEnabled(); enabledCloud = app.llmClient.enabledCloudModels(); refresh() }) { Text("Обновить", color = Cyan) }
         }
         OutlinedButton(onClick = { showTestPanel = true; onRunDiagnostics() }, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
             Text(if (diagnosticsRunning) "Проверка…" else "Тест", color = Cyan)
@@ -870,11 +872,13 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
                     when (providerDialog) {
                         "Gemini" -> {
                             geminiKey = providerDraft.trim()
+                            geminiEnabled = geminiKey.isNotBlank()
                             settings.setGeminiApiKey(geminiKey)
                             if (geminiKey.isBlank()) { geminiEnabled = false; settings.setGeminiEnabled(false) }
                         }
                         "Groq" -> {
                             groqKey = providerDraft.trim()
+                            groqEnabled = groqKey.isNotBlank()
                             settings.setGroqApiKey(groqKey)
                             if (groqKey.isBlank()) { groqEnabled = false; settings.setGroqEnabled(false) }
                         }
