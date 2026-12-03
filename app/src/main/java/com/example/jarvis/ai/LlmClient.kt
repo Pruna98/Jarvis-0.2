@@ -55,7 +55,7 @@ class LlmClient(context: Context) {
             listOf(selection.fixedModel)
         } else {
             ModelSettingsStore.FREE_MODELS
-                .sortedBy { preferences.getLong("latency_${it.id}", Long.MAX_VALUE) }
+                .sortedBy { preferences.getLong("latency_${it.id}", -1L).let { latency -> if (latency < 0L) Long.MIN_VALUE else latency } }
                 .map { it.id }
         }
 
