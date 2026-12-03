@@ -41,6 +41,8 @@ import com.example.jarvis.core.PendingJarvisAction
 import com.example.jarvis.ai.ModelSettingsStore
 import androidx.compose.ui.platform.LocalContext
 import com.example.jarvis.voice.JarvisVoiceService
+import com.example.jarvis.device.DeviceStateMonitor
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -306,7 +308,7 @@ private fun JarvisDashboard(
     diagnosticsRunning: Boolean,
     onRunDiagnostics: () -> Unit
 ) {
-    val pager = rememberPagerState(pageCount = { 3 })
+    val pager = rememberPagerState(initialPage = 1, pageCount = { 3 })
     var pulse by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -314,19 +316,13 @@ private fun JarvisDashboard(
         }
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding().background(
-        Brush.verticalGradient(listOf(Color(0xFF06151C), Night, Color.Black))
+        Color.Black
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend, onRate)
                 else -> AnalyticsPage(messages, modelPerformance)
-            }
-        }
-        Row(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(3) { index ->
-                Box(Modifier.size(if (pager.currentPage == index) 22.dp else 7.dp, 7.dp)
-                    .background(if (pager.currentPage == index) Cyan else Muted.copy(alpha = .45f), CircleShape))
             }
         }
         if (setupVisible) {
@@ -361,39 +357,75 @@ private fun MainPage(
     busy: Boolean, voiceRunning: Boolean, pulse: Float, onVoiceToggle: () -> Unit,
     onSend: () -> Unit, onRate: (Int) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 26.dp, bottom = 6.dp)) {
-        Box(Modifier.weight(.34f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CoreVisual(pulse, Modifier.fillMaxHeight().fillMaxWidth(.88f))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("J.A.R.V.I.S.", color = Cyan, fontSize = 21.sp, fontWeight = FontWeight.Light, letterSpacing = 5.sp)
-                Text(if (voiceRunning) "VOICE SYSTEM ACTIVE" else "SYSTEM STANDBY", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("ДИАЛОГ", color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp)
-            TextButton(onClick = onVoiceToggle) { Text(if (voiceRunning) "ОТКЛЮЧИТЬ ГОЛОС" else "ВКЛЮЧИТЬ ГОЛОС") }
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Cyan.copy(alpha = .22f), RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (messages.isEmpty()) item { Text("На связи. Обратитесь: «Джарвис, …» или введите команду.", color = Muted) }
-            items(messages) { msg ->
-                Column {
-                    Text(msg.role.uppercase(), color = if (msg.role == "Вы") Muted else Cyan, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                    Text(msg.content, color = Color(0xFFE3F4F6), fontSize = 14.sp)
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        CoreVisual(pulse, Modifier.fillMaxSize())
+        Column(
+            Modifier.fillMaxSize()
+                .padding(horizontal = 18.dp)
+                .padding(top = 18.dp, bottom = 8.dp)
+        ) {
+            Spacer(Modifier.weight(.28f))
+            LazyColumn(
+                Modifier.weight(.58f).fillMaxWidth().padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (messages.isEmpty()) {
+                    item {
+                        Text(
+                            "Я на связи. Скажите «Джарвис» или введите команду.",
+                            color = Color(0xFFB7CDD4),
+                            fontSize = 15.sp
+                        )
+                    }
                 }
+                items(messages) { msg ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            msg.role,
+                            color = if (msg.role == "Вы") Muted else Cyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(msg.content, color = Color(0xFFF0FAFC), fontSize = 15.sp)
+                    }
+                }
+                if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 12.sp) }
             }
-            if (busy) item { Text("АНАЛИЗ ЗАПРОСА…", color = Cyan, fontSize = 11.sp) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(value = input, onValueChange = onInputChange, modifier = Modifier.weight(1f).background(Color(0xFF0B2028), RoundedCornerShape(14.dp)).padding(14.dp), enabled = !busy, singleLine = true, decorationBox = { inner ->
-                if (input.isBlank()) Text("Введите команду…", color = Muted)
-                inner()
-            })
-            Button(onClick = onSend, enabled = !busy && input.isNotBlank()) { Text("➤") }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            (1..5).forEach { score ->
-                TextButton(onClick = { onRate(score) }) { Text("$score", color = Cyan) }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BasicTextField(
+                    value = input,
+                    onValueChange = onInputChange,
+                    modifier = Modifier.weight(1f)
+                        .background(Color(0xCC08151C), RoundedCornerShape(22.dp))
+                        .padding(horizontal = 18.dp, vertical = 15.dp),
+                    enabled = !busy,
+                    singleLine = true,
+                    decorationBox = { inner ->
+                        if (input.isBlank()) Text("Сообщение Джарвису…", color = Muted)
+                        inner()
+                    }
+                )
+                Button(
+                    onClick = onSend,
+                    enabled = !busy && input.isNotBlank(),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(14.dp)
+                ) { Text("➤") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = onVoiceToggle) {
+                    Text(if (voiceRunning) "Голос активен · выключить" else "Включить голос", color = Cyan)
+                }
+                Spacer(Modifier.width(10.dp))
+                (1..5).forEach { score ->
+                    TextButton(onClick = { onRate(score) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                        Text("$score", color = Muted)
+                    }
+                }
             }
         }
     }
@@ -434,24 +466,133 @@ private fun StatusPage(
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("СИСТЕМА", color = Cyan, fontSize = 22.sp, letterSpacing = 4.sp)
-        Text("Состояние компонентов и разрешений", color = Muted)
-        StatusCard("Микрофон", mic, if (mic) "Доступ разрешён" else "Требуется разрешение", requestMic)
-        StatusCard("Уведомления", notifications, if (notifications) "Доступ разрешён" else "Требуется разрешение", requestNotifications)
-        StatusCard("Специальные возможности", accessibility, if (accessibility) "Служба включена" else "Нужно включить в настройках Android", openAccessibility)
-        StatusCard("Голосовой сервис", voice, if (voice) "Ожидает обращение «Джарвис» в начале команды" else "Остановлен", refresh)
-        StatusCard("GPT — подключение по вашему выбору", true, "Платный API выключен по умолчанию; личная память и архивы не передаются", refresh)
-        StatusCard("Память Room", true, "Локальная база данных приложения", refresh)
-        StatusCard("Локальная озвучка", true, "Системный синтез речи Android; внешние TTS-сервисы отключены", refresh)
-        OutlinedButton(onClick = refresh) { Text("Обновить разрешения") }
-        Button(onClick = onRunDiagnostics, enabled = !diagnosticsRunning) {
-            Text(if (diagnosticsRunning) "ВЫПОЛНЯЕТСЯ ПРОВЕРКА…" else "ЗАПУСТИТЬ ПОЛНЫЙ ТЕСТ")
+    val context = LocalContext.current
+    val monitor = remember { DeviceStateMonitor(context) }
+    var device by remember { mutableStateOf(monitor.snapshot()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(8_000)
+            device = monitor.snapshot()
         }
-        Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            Text(diagnosticsText, modifier = Modifier.padding(14.dp), color = Color(0xFFE7F8FA), fontSize = 12.sp)
+    }
+    val app = context.applicationContext as JarvisApplication
+    val paidEnabled = remember { app.llmClient.isPaidEnabled() }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .background(Color.Black).padding(horizontal = 14.dp)
+            .padding(top = 30.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                Text("Текущее состояние системы", color = Muted, fontSize = 12.sp)
+            }
+            Text("● Состояние", color = Color(0xFF42E69A), fontSize = 11.sp)
         }
-        Text("Результаты тестов сохраняются в локальную память Room. Секретные ключи никогда не отображаются.", color = Muted, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricTile("CPU", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.weight(1f))
+            MetricTile("ОЗУ", "${device.availableRamMb / 1024} ГБ", "Свободно", Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricTile("Заряд", device.batteryPercent?.let { "$it%" } ?: "—", if (device.charging) "Заряжается" else "Не на зарядке", Modifier.weight(1f))
+            MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: ${device.thermalStatus}", Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatsPanel("Локальные модели") {
+                    ModelStateRow("Gemma E2B", "Модель ещё не установлена")
+                    ModelStateRow("Gemma E4B", "Модель ещё не установлена")
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatsPanel("Облачные модели") {
+                    ModelStateRow("Gemini", "Провайдер не подключён")
+                    ModelStateRow("Groq", "Провайдер не подключён")
+                    ModelStateRow("GPT", if (paidEnabled) "Включён" else "Выключен")
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                StatsPanel("Устройство") {
+                    InfoLine("Память", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ свободно / всего")
+                    InfoLine("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                    InfoLine("Спец. возможности", if (accessibility) "Включены" else "Выключены")
+                    InfoLine("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                StatsPanel("Активность") {
+                    InfoLine("Голосовой сервис", if (voice) "Работает" else "Остановлен")
+                    InfoLine("Зарядка", if (device.charging) "Подключена" else "Отключена")
+                    InfoLine("Тепловой статус", device.thermalStatus)
+                    InfoLine("Свободная RAM", "${device.availableRamMb} МБ")
+                }
+            }
+        }
+        if (device.thermalStatus in listOf("Повышенная температура", "Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) {
+            Surface(color = Color(0xFF321B12), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("Телефон сообщает: ${device.thermalStatus.lowercase()}. Джарвис предупреждает о нагреве; охлаждение остаётся под вашим контролем.", color = Color(0xFFFFC08A), modifier = Modifier.padding(12.dp), fontSize = 12.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
+            TextButton(onClick = refresh) { Text("Обновить", color = Cyan) }
+        }
+        OutlinedButton(onClick = onRunDiagnostics, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
+            Text(if (diagnosticsRunning) "Проверка…" else "Открыть диагностику", color = Cyan)
+        }
+        if (diagnosticsText != "Диагностика ещё не запускалась.") {
+            Text(diagnosticsText, color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = Color(0xB80B1C2B),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .55f))
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 9.sp, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun StatsPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = Color(0xB80A1B2A),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ModelStateRow(name: String, state: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(state, color = Muted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = Muted, fontSize = 9.sp)
+        Text(value, color = Color.White, fontSize = 10.sp)
     }
 }
 
@@ -483,96 +624,91 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
     val context = LocalContext.current
     val settings = remember { ModelSettingsStore(context) }
     val initial = remember { settings.snapshot() }
-    var settingsOpen by remember { mutableStateOf(false) }
     var paidEnabled by remember { mutableStateOf(initial.paidEnabled) }
     var apiKey by remember { mutableStateOf(initial.apiKey) }
-    var editingKey by remember { mutableStateOf(initial.apiKey.isBlank()) }
     var draftKey by remember { mutableStateOf(initial.apiKey) }
+    var editingKey by remember { mutableStateOf(initial.apiKey.isBlank()) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("АНАЛИТИКА", color = Cyan, fontSize = 22.sp, letterSpacing = 4.sp)
-                Text("Опыт, сценарии и обратная связь", color = Muted)
-            }
-            IconButton(onClick = { settingsOpen = true }) { Text("⚙", color = Cyan, fontSize = 26.sp) }
-        }
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ОЦЕНКА РЕЗУЛЬТАТА", color = Cyan, letterSpacing = 2.sp)
-                Text("После выполнения задачи поставьте оценку от 1 до 5 на главном экране. Джарвис сохранит её в Room и учтёт в следующих сценариях.", color = Color.White)
-            }
-        }
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ПОДКЛЮЧЕНИЕ GPT", color = Cyan, letterSpacing = 2.sp)
-                Text(if (paidEnabled) "Ручной режим GPT включён." else "GPT выключен. Используются только доступные локальные функции.", color = Color.White)
-                Text("Личные архивы, история речи, голосовой профиль и память Room не передаются в GPT. При включённом режиме отправляется только текст текущей команды, которую вы сами вводите.", color = Muted, fontSize = 12.sp)
-                Text("Модель: GPT-4.1 mini", color = Muted, fontSize = 12.sp)
-            }
-        }
-        Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ПОСЛЕДНИЕ СОБЫТИЯ", color = Cyan, letterSpacing = 2.sp)
-                Text("Сообщений в текущем сеансе: ${messages.size}", color = Color.White)
-                Text("История и оценки хранятся локально. ${modelPerformance}", color = Muted, fontSize = 12.sp)
-            }
-        }
-    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .background(Color.Black).padding(horizontal = 16.dp)
+            .padding(top = 34.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Text("Оценка работы и развитие Джарвиса", color = Muted, fontSize = 12.sp)
 
-    if (settingsOpen) {
-        AlertDialog(
-            onDismissRequest = { settingsOpen = false },
-            title = { Text("Настройки GPT") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("ПЛАТНАЯ МОДЕЛЬ OPENAI", color = Cyan, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Разрешить отправку текущей команды в GPT")
-                            Text("Выключено по умолчанию. При выключении приложение не обращается к OpenAI.", color = Muted, fontSize = 11.sp)
-                        }
-                        Switch(checked = paidEnabled, onCheckedChange = {
-                            paidEnabled = it
-                            settings.setPaidEnabled(it)
-                        }, enabled = apiKey.isNotBlank())
+        Surface(
+            color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("ОЦЕНКА ВЫПОЛНЕННЫХ ЗАДАЧ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Оценки 1–5 сохраняются в локальной памяти и помогают выявлять удачные и неудачные сценарии.", color = Color.White, fontSize = 13.sp)
+                Text("Сообщений в текущем сеансе: ${messages.size}", color = Muted, fontSize = 10.sp)
+            }
+        }
+        AnalyticsSuggestion("НОВЫЕ НАВЫКИ", "Предложения появятся после анализа повторяющихся задач и выявления полезных автоматизаций.")
+        AnalyticsSuggestion("РАСШИРЕНИЕ ВОЗМОЖНОСТЕЙ", "Джарвис сможет предложить новые разрешения, если для конкретной задачи обнаружит реальную необходимость. Самостоятельно их не включает.")
+        AnalyticsSuggestion("ОШИБКИ И НЕРЕШЁННЫЕ ВОПРОСЫ", "Здесь будут собираться повторяющиеся сбои, ограничения моделей и задачи, требующие вашего решения.")
+        Surface(
+            color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("GPT · ПЛАТНАЯ МОДЕЛЬ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Равноправная модель; по умолчанию выключена", color = Muted, fontSize = 10.sp)
                     }
-                    Divider()
-                    Text("API-КЛЮЧ", color = Cyan, fontWeight = FontWeight.Bold)
-                    if (!editingKey) {
-                        Text(if (apiKey.isBlank()) "Ключ не добавлен." else "Ключ сохранён локально на этом телефоне. Значение скрыто.", color = Muted, fontSize = 12.sp)
-                        TextButton(onClick = { draftKey = apiKey; editingKey = true }) {
-                            Text(if (apiKey.isBlank()) "Добавить ключ" else "Изменить ключ")
-                        }
-                    } else {
-                        OutlinedTextField(
-                            value = draftKey,
-                            onValueChange = { draftKey = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Ключ OpenAI API") },
-                            singleLine = true,
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = {
-                                apiKey = draftKey.trim()
-                                settings.setApiKey(apiKey)
-                                editingKey = false
-                                if (apiKey.isBlank()) {
-                                    paidEnabled = false
-                                    settings.setPaidEnabled(false)
-                                }
-                            }) { Text("Сохранить") }
-                            TextButton(onClick = {
-                                draftKey = apiKey
-                                editingKey = false
-                            }) { Text("Отмена") }
-                        }
-                    }
-                    Text("Важно: GPT — облачный платный сервис. В него не передаются архивы и локальная память; отправка текущей команды происходит только при включённом переключателе.", color = Color(0xFFFFB45C), fontSize = 11.sp)
+                    Switch(
+                        checked = paidEnabled,
+                        onCheckedChange = { paidEnabled = it; settings.setPaidEnabled(it) },
+                        enabled = apiKey.isNotBlank()
+                    )
                 }
-            },
-            confirmButton = { TextButton(onClick = { settingsOpen = false }) { Text("Готово") } }
-        )
+                if (!editingKey) {
+                    Text(if (apiKey.isBlank()) "Ключ не добавлен" else "Ключ сохранён локально · значение скрыто", color = Muted, fontSize = 11.sp)
+                    TextButton(onClick = { draftKey = apiKey; editingKey = true }) {
+                        Text(if (apiKey.isBlank()) "Добавить API-ключ" else "Изменить API-ключ", color = Cyan)
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = draftKey,
+                        onValueChange = { draftKey = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("OpenAI API key") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            apiKey = draftKey.trim()
+                            settings.setApiKey(apiKey)
+                            if (apiKey.isBlank()) { paidEnabled = false; settings.setPaidEnabled(false) }
+                            editingKey = false
+                        }) { Text("Сохранить", color = Cyan) }
+                        TextButton(onClick = { draftKey = apiKey; editingKey = false }) { Text("Отмена", color = Muted) }
+                    }
+                }
+            }
+        }
+        Text("Измерения производительности: $modelPerformance", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun AnalyticsSuggestion(title: String, description: String) {
+    Surface(
+        color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = Color.White, fontSize = 12.sp)
+        }
     }
 }
