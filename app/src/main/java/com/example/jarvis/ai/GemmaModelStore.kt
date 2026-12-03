@@ -101,7 +101,7 @@ class GemmaModelStore(context: Context) {
                 partial.delete()
                 throw IllegalStateException("Размер модели не совпадает с ожидаемым: получено $downloaded байт.")
             }
-            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             if (!actualHash.equals(variant.sha256, ignoreCase = true)) {
                 partial.delete()
                 throw SecurityException("Проверка SHA-256 не пройдена. Файл модели удалён.")
