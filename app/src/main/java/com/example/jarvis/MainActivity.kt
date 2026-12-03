@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private var micGranted by mutableStateOf(false)
     private var notificationsGranted by mutableStateOf(true)
     private var accessibilityGranted by mutableStateOf(false)
+    private var diagnosticsText by mutableStateOf("Диагностика ещё не запускалась.")
+    private var diagnosticsRunning by mutableStateOf(false)
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -106,6 +108,9 @@ class MainActivity : ComponentActivity() {
                     onRequestNotifications = { requestNotificationPermission() },
                     onOpenAccessibility = { openAccessibilitySettings() },
                     onRefresh = { refreshReadiness() },
+                    diagnosticsText = diagnosticsText,
+                    diagnosticsRunning = diagnosticsRunning,
+                    onRunDiagnostics = { runDiagnostics() },
                     onVoiceToggle = {
                         if (voiceRunning) stopVoiceService() else requestMicrophoneAndStart()
                     },
@@ -151,6 +156,35 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         try { unregisterReceiver(voiceResponseReceiver) } catch (_: IllegalArgumentException) {}
         super.onStop()
+    }
+
+    private fun runDiagnostics() {
+        if (diagnosticsRunning) return
+        lifecycleScope.launch {
+            diagnosticsRunning = true
+            val results = mutableListOf<String>()
+            try {
+                refreshReadiness()
+                results += "Микрофон: ${if (micGranted) "OK — разрешение выдано" else "ОШИБКА — нет разрешения"}"
+                results += "Распознавание речи: ${if (android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity)) "доступно" else "ОШИБКА — сервис распознавания не найден"}"
+                results += "Уведомления: ${if (notificationsGranted) "OK" else "нет разрешения"}"
+                results += "Accessibility: ${if (accessibilityGranted) "OK — служба включена" else "ОШИБКА — служба выключена"}"
+                results += "LLM config:\\n${jarvis.llmClient.configurationStatus()}"
+                results += "LLM request: ${jarvis.llmClient.testConnection()}"
+                val marker = "JARVIS_DIAGNOSTIC_${System.currentTimeMillis()}"
+                jarvis.repository.rememberInteraction("diagnostic", marker)
+                val found = jarvis.repository.getRecentInteractions(50).any { it.content == marker }
+                results += "Room: ${if (found) "OK — запись и чтение подтверждены" else "ОШИБКА — запись не найдена"}"
+                results += "ElevenLabs config: ${jarvis.tts.configurationStatus()}"
+                diagnosticsText = results.joinToString("\\n\\n")
+                jarvis.repository.rememberInteraction("diagnostic", diagnosticsText)
+            } catch (error: Exception) {
+                results += "Ошибка тестера: ${error.message ?: error.javaClass.simpleName}"
+                diagnosticsText = results.joinToString("\\n")
+            } finally {
+                diagnosticsRunning = false
+            }
+        }
     }
 
     private fun refreshReadiness() {
@@ -270,12 +304,12 @@ private fun JarvisDashboard(
             withFrameNanos { pulse = (it / 1_000_000_000f) % 6.28f }
         }
     }
-    Box(Modifier.fillMaxSize().background(
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars).imePadding().background(
         Brush.verticalGradient(listOf(Color(0xFF06151C), Night, Color.Black))
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend, onRate)
                 else -> AnalyticsPage(messages)
             }
@@ -318,8 +352,8 @@ private fun MainPage(
     busy: Boolean, voiceRunning: Boolean, pulse: Float, onVoiceToggle: () -> Unit,
     onSend: () -> Unit, onRate: (Int) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 34.dp, bottom = 12.dp)) {
-        Box(Modifier.weight(.48f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 26.dp, bottom = 6.dp)) {
+        Box(Modifier.weight(.34f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             CoreVisual(pulse, Modifier.fillMaxHeight().fillMaxWidth(.88f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("J.A.R.V.I.S.", color = Cyan, fontSize = 21.sp, fontWeight = FontWeight.Light, letterSpacing = 5.sp)
@@ -330,7 +364,7 @@ private fun MainPage(
             Text("ДИАЛОГ", color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp)
             TextButton(onClick = onVoiceToggle) { Text(if (voiceRunning) "ОТКЛЮЧИТЬ ГОЛОС" else "ВКЛЮЧИТЬ ГОЛОС") }
         }
-        LazyColumn(Modifier.weight(.52f).fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Cyan.copy(alpha = .22f), RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Cyan.copy(alpha = .22f), RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (messages.isEmpty()) item { Text("На связи. Обратитесь: «Джарвис, …» или введите команду.", color = Muted) }
             items(messages) { msg ->
                 Column {
@@ -388,7 +422,8 @@ private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun StatusPage(
     mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean,
-    refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit
+    refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
+    diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("СИСТЕМА", color = Cyan, fontSize = 22.sp, letterSpacing = 4.sp)
@@ -400,8 +435,14 @@ private fun StatusPage(
         StatusCard("OpenAI API", true, "Настройки сборки подключены; доступность ключа проверяется запросом", refresh)
         StatusCard("Память Room", true, "Локальная база данных приложения", refresh)
         StatusCard("ElevenLabs", true, "При ошибке используется системный синтез речи", refresh)
-        OutlinedButton(onClick = refresh) { Text("Обновить диагностику") }
-        Text("Примечание: зелёный статус API/Room/ElevenLabs показывает наличие компонента, а не успешность реального запроса.", color = Muted, fontSize = 11.sp)
+        OutlinedButton(onClick = refresh) { Text("Обновить разрешения") }
+        Button(onClick = onRunDiagnostics, enabled = !diagnosticsRunning) {
+            Text(if (diagnosticsRunning) "ВЫПОЛНЯЕТСЯ ПРОВЕРКА…" else "ЗАПУСТИТЬ ПОЛНЫЙ ТЕСТ")
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(diagnosticsText, modifier = Modifier.padding(14.dp), color = Color(0xFFE7F8FA), fontSize = 12.sp)
+        }
+        Text("Результаты тестов сохраняются в локальную память Room. Секретные ключи никогда не отображаются.", color = Muted, fontSize = 11.sp)
     }
 }
 
