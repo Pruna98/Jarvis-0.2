@@ -518,7 +518,7 @@ private fun StatusPage(
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text("Текущее состояние системы", color = Muted, fontSize = 12.sp)
             }
-            Text("● Состояние", color = Color(0xFF42E69A), fontSize = 11.sp)
+            Text(if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна", color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile("CPU", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.weight(1f))
