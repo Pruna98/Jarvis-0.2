@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SkillEntity::class,
         UpgradeEntity::class,
         ScenarioExperienceEntity::class,
-        ArchiveEntryEntity::class
+        ArchiveEntryEntity::class,
+        ArchiveSegmentEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class JarvisDatabase : RoomDatabase() {
@@ -70,6 +71,53 @@ abstract class JarvisDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS archive_segments (
+                        segmentKey TEXT NOT NULL PRIMARY KEY,
+                        fromTimestamp INTEGER NOT NULL,
+                        toTimestamp INTEGER NOT NULL,
+                        entryCount INTEGER NOT NULL,
+                        compressedPayload BLOB NOT NULL,
+                        originalBytes INTEGER NOT NULL,
+                        compressedBytes INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                // Rebuild active archive without the incorrect per-entry retention field.
+                database.execSQL(
+                    """
+                    CREATE TABLE archive_entries_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        category TEXT NOT NULL,
+                        contactName TEXT,
+                        title TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        important INTEGER NOT NULL,
+                        audioFilePath TEXT
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL(
+                    """
+                    INSERT INTO archive_entries_new
+                        (id, category, contactName, title, content, createdAt, important, audioFilePath)
+                    SELECT id, category, contactName, title, content, createdAt, important, audioFilePath
+                    FROM archive_entries
+                    """.trimIndent()
+                )
+                database.execSQL("DROP TABLE archive_entries")
+                database.execSQL("ALTER TABLE archive_entries_new RENAME TO archive_entries")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_archive_entries_createdAt ON archive_entries(createdAt)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_archive_entries_category_createdAt ON archive_entries(category, createdAt)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_archive_entries_important_createdAt ON archive_entries(important, createdAt)")
+            }
+        }
+
         fun getDatabase(context: Context): JarvisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -77,7 +125,7 @@ abstract class JarvisDatabase : RoomDatabase() {
                     JarvisDatabase::class.java,
                     "jarvis_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }
