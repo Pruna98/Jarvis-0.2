@@ -691,6 +691,12 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
     var apiKey by remember { mutableStateOf(initial.apiKey) }
     var draftKey by remember { mutableStateOf(initial.apiKey) }
     var editingKey by remember { mutableStateOf(initial.apiKey.isBlank()) }
+    var geminiEnabled by remember { mutableStateOf(initial.geminiEnabled) }
+    var geminiKey by remember { mutableStateOf(initial.geminiApiKey) }
+    var groqEnabled by remember { mutableStateOf(initial.groqEnabled) }
+    var groqKey by remember { mutableStateOf(initial.groqApiKey) }
+    var providerDialog by remember { mutableStateOf<String?>(null) }
+    var providerDraft by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -715,6 +721,31 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
         AnalyticsSuggestion("НОВЫЕ НАВЫКИ", "Предложения появятся после анализа повторяющихся задач и выявления полезных автоматизаций.")
         AnalyticsSuggestion("РАСШИРЕНИЕ ВОЗМОЖНОСТЕЙ", "Джарвис сможет предложить новые разрешения, если для конкретной задачи обнаружит реальную необходимость. Самостоятельно их не включает.")
         AnalyticsSuggestion("ОШИБКИ И НЕРЕШЁННЫЕ ВОПРОСЫ", "Здесь будут собираться повторяющиеся сбои, ограничения моделей и задачи, требующие вашего решения.")
+        Surface(
+            color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("БЕСПЛАТНЫЕ ОБЛАЧНЫЕ МОДЕЛИ", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Gemini", color = Color.White, fontSize = 12.sp)
+                        Text(if (geminiKey.isBlank()) "API-ключ не добавлен" else "Ключ сохранён зашифрованно", color = Muted, fontSize = 9.sp)
+                    }
+                    Switch(checked = geminiEnabled, onCheckedChange = { geminiEnabled = it; settings.setGeminiEnabled(it) }, enabled = geminiKey.isNotBlank())
+                    TextButton(onClick = { providerDraft = geminiKey; providerDialog = "Gemini" }) { Text("Ключ", color = Cyan) }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Groq", color = Color.White, fontSize = 12.sp)
+                        Text(if (groqKey.isBlank()) "API-ключ не добавлен" else "Ключ сохранён зашифрованно", color = Muted, fontSize = 9.sp)
+                    }
+                    Switch(checked = groqEnabled, onCheckedChange = { groqEnabled = it; settings.setGroqEnabled(it) }, enabled = groqKey.isNotBlank())
+                    TextButton(onClick = { providerDraft = groqKey; providerDialog = "Groq" }) { Text("Ключ", color = Cyan) }
+                }
+            }
+        }
         Surface(
             color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
@@ -759,6 +790,43 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
             }
         }
         Text("Измерения производительности: $modelPerformance", color = Muted, fontSize = 10.sp)
+    }
+    if (providerDialog != null) {
+        AlertDialog(
+            onDismissRequest = { providerDialog = null },
+            title = { Text("API-ключ " + providerDialog) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = providerDraft,
+                        onValueChange = { providerDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Ключ " + providerDialog) },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                    )
+                    Text("Ключ будет храниться зашифрованно на этом устройстве. Бесплатные лимиты определяет провайдер.", color = Muted, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when (providerDialog) {
+                        "Gemini" -> {
+                            geminiKey = providerDraft.trim()
+                            settings.setGeminiApiKey(geminiKey)
+                            if (geminiKey.isBlank()) { geminiEnabled = false; settings.setGeminiEnabled(false) }
+                        }
+                        "Groq" -> {
+                            groqKey = providerDraft.trim()
+                            settings.setGroqApiKey(groqKey)
+                            if (groqKey.isBlank()) { groqEnabled = false; settings.setGroqEnabled(false) }
+                        }
+                    }
+                    providerDialog = null
+                }) { Text("Сохранить") }
+            },
+            dismissButton = { TextButton(onClick = { providerDialog = null }) { Text("Отмена") } }
+        )
     }
 }
 
