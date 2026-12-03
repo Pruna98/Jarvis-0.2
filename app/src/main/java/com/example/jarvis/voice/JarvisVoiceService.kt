@@ -12,6 +12,12 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.example.jarvis.JarvisApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.min
 
@@ -20,23 +26,25 @@ class JarvisVoiceService : Service() {
     companion object {
         const val ACTION_START = "com.example.jarvis.voice.START"
         const val ACTION_STOP = "com.example.jarvis.voice.STOP"
-        const val ACTION_COMMAND = "com.example.jarvis.voice.COMMAND"
-        const val EXTRA_COMMAND = "command"
+        const val ACTION_RESPONSE = "com.example.jarvis.voice.RESPONSE"
+        const val EXTRA_RESPONSE = "response"
         private const val CHANNEL_ID = "jarvis_voice_channel"
         private const val NOTIFICATION_ID = 1001
         private const val WAKE_WORD = "джарвис"
-        private const val RETRY_BASE_MS = 700L
-        private const val RETRY_MAX_MS = 8_000L
+        private const val RETRY_BASE_MS = 900L
+        private const val RETRY_MAX_MS = 12_000L
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var isStopping = false
     private var retryAttempt = 0
+    private var isProcessingCommand = false
 
     private val restartRunnable = Runnable {
-        if (!isStopping) startListening()
+        if (!isStopping && !isProcessingCommand) startListening()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -48,25 +56,27 @@ class JarvisVoiceService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, null -> {
-                isStopping = false
-                retryAttempt = 0
-                if (!hasMicrophonePermission()) {
-                    stopSelf()
-                    return START_NOT_STICKY
+                if (isStopping || speechRecognizer == null) {
+                    isStopping = false
+                    retryAttempt = 0
+                    if (!hasMicrophonePermission()) {
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                    createNotificationChannel()
+                    val notification = createNotification()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            notification,
+                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    initializeSpeechRecognizer()
+                    startListening()
                 }
-                createNotificationChannel()
-                val notification = createNotification()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        notification,
-                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, notification)
-                }
-                initializeSpeechRecognizer()
-                startListening()
             }
         }
         return START_STICKY
@@ -79,9 +89,7 @@ class JarvisVoiceService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Голосовой помощник Jarvis",
-            NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, "Голосовой помощник Jarvis", NotificationManager.IMPORTANCE_LOW
         ).apply { description = "Уведомление активного голосового помощника" }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
@@ -93,8 +101,7 @@ class JarvisVoiceService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        return builder
-            .setContentTitle("JarvisAgent")
+        return builder.setContentTitle("JarvisAgent")
             .setContentText("Ожидание обращения «Джарвис»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
@@ -103,6 +110,7 @@ class JarvisVoiceService : Service() {
 
     private fun initializeSpeechRecognizer() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            publishResponse("Распознавание речи недоступно на этом устройстве.")
             stopVoiceService()
             return
         }
@@ -124,8 +132,6 @@ class JarvisVoiceService : Service() {
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.trim().orEmpty()
                 processRecognizedSpeech(recognized)
-                retryAttempt = 0
-                scheduleRestart(RETRY_BASE_MS)
             }
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
@@ -133,18 +139,17 @@ class JarvisVoiceService : Service() {
     }
 
     private fun scheduleRestart(delay: Long? = null) {
-        if (isStopping) return
+        if (isStopping || isProcessingCommand) return
         handler.removeCallbacks(restartRunnable)
         val backoff = delay ?: min(
-            RETRY_BASE_MS * (1L shl retryAttempt.coerceAtMost(4)),
-            RETRY_MAX_MS
+            RETRY_BASE_MS * (1L shl retryAttempt.coerceAtMost(4)), RETRY_MAX_MS
         )
         retryAttempt = (retryAttempt + 1).coerceAtMost(5)
         handler.postDelayed(restartRunnable, backoff)
     }
 
     private fun startListening() {
-        if (isStopping || isListening) return
+        if (isStopping || isListening || isProcessingCommand) return
         val recognizer = speechRecognizer ?: return
         if (!hasMicrophonePermission()) {
             stopVoiceService()
@@ -167,13 +172,49 @@ class JarvisVoiceService : Service() {
 
     private fun processRecognizedSpeech(recognizedText: String) {
         val normalized = recognizedText.lowercase(Locale("ru", "RU")).trim()
-        if (!normalized.startsWith(WAKE_WORD)) return
+        if (!normalized.startsWith(WAKE_WORD)) {
+            scheduleRestart(RETRY_BASE_MS)
+            return
+        }
         val command = normalized.removePrefix(WAKE_WORD).trim()
-            .trimStart(',', '.', '!', '?', ':')
-        if (command.isBlank()) return
-        sendBroadcast(Intent(ACTION_COMMAND).apply {
+            .trimStart(',', '.', '!', '?', ':', ';', '—', '-')
+        if (command.isBlank()) {
+            scheduleRestart(RETRY_BASE_MS)
+            return
+        }
+        processCommandInService(command)
+    }
+
+    private fun processCommandInService(command: String) {
+        if (isProcessingCommand) return
+        isProcessingCommand = true
+        handler.removeCallbacks(restartRunnable)
+        serviceScope.launch {
+            var answer = ""
+            try {
+                val app = application as JarvisApplication
+                val result = app.engine.handleUserMessage(command)
+                answer = result.message
+                if (result.pendingActions.isNotEmpty()) {
+                    answer += "\n\nЯ подготовил безопасный сценарий с действиями. Чтобы просмотреть и подтвердить его, откройте приложение и отправьте эту задачу ещё раз. Без подтверждения действия не выполнялись."
+                }
+                publishResponse(answer)
+                if (answer.isNotBlank()) app.tts.speak(answer)
+            } catch (error: Exception) {
+                answer = "Не удалось обработать голосовую команду: ${error.message ?: "ошибка"}"
+                publishResponse(answer)
+            } finally {
+                isProcessingCommand = false
+                retryAttempt = 0
+                scheduleRestart(RETRY_BASE_MS)
+            }
+        }
+    }
+
+    private fun publishResponse(text: String) {
+        sendBroadcast(Intent(ACTION_RESPONSE).apply {
             setPackage(packageName)
-            putExtra(EXTRA_COMMAND, command)
+            putExtra(EXTRA_RESPONSE, text)
         })
     }
 
@@ -194,6 +235,7 @@ class JarvisVoiceService : Service() {
         speechRecognizer?.cancel()
         speechRecognizer?.destroy()
         speechRecognizer = null
+        serviceScope.cancel()
         super.onDestroy()
     }
 }
