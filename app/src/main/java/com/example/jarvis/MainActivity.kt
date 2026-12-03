@@ -502,9 +502,11 @@ private fun StatusPage(
             enabledCloud = app.llmClient.enabledCloudModels()
         }
     }
-    Column(
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        CoreVisual(0f, Modifier.fillMaxSize())
+        Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .background(Color.Black).padding(horizontal = 14.dp)
+            .padding(horizontal = 14.dp)
             .padding(top = 30.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -594,6 +596,7 @@ private fun StatusPage(
             Text(if (diagnosticsRunning) "Проверка…" else "Тест", color = Cyan)
         }
     }
+        }
     if (showTestPanel) {
         AlertDialog(
             onDismissRequest = { showTestPanel = false },
