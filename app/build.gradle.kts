@@ -29,13 +29,6 @@ fun buildConfigString(value: String): String {
     return "\"$escaped\""
 }
 
-val llmBaseUrl = readSecret("LLM_BASE_URL", "LLM_BASE_URL")
-    .ifBlank { "https://api.openai.com/v1" }
-val llmApiKey = readSecret("LLM_API_KEY", "LLM_API_KEY")
-val llmModel = readSecret("LLM_MODEL", "LLM_MODEL").ifBlank { "gpt-4.1-mini" }
-val openRouterApiKey = readSecret("OPENROUTER_API_KEY", "OPENROUTER_API_KEY")
-val elevenLabsApiKey = readSecret("ELEVENLABS_API_KEY", "ELEVENLABS_API_KEY")
-val elevenLabsVoiceId = readSecret("ELEVENLABS_VOICE_ID", "ELEVENLABS_VOICE_ID")
 
 android {
     namespace = "com.example.jarvis"
@@ -49,12 +42,6 @@ android {
         versionName = "0.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "LLM_BASE_URL", buildConfigString(llmBaseUrl))
-        buildConfigField("String", "LLM_API_KEY", buildConfigString(llmApiKey))
-        buildConfigField("String", "LLM_MODEL", buildConfigString(llmModel))
-        buildConfigField("String", "OPENROUTER_API_KEY", buildConfigString(openRouterApiKey))
-        buildConfigField("String", "ELEVENLABS_API_KEY", buildConfigString(elevenLabsApiKey))
-        buildConfigField("String", "ELEVENLABS_VOICE_ID", buildConfigString(elevenLabsVoiceId))
     }
 
     buildTypes {
