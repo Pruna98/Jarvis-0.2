@@ -57,7 +57,7 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
                 val activeConversation = conversation ?: return@withContext null
                 val output = StringBuilder()
                 activeConversation.sendMessageAsync(prompt).collect { message ->
-                    output.append(message.text)
+                    output.append(message.toString())
                 }
                 output.toString().trim().takeIf { it.isNotBlank() }
             } catch (error: Exception) {
