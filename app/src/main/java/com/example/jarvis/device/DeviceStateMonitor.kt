@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.StatFs
@@ -26,7 +28,8 @@ data class DeviceSnapshot(
     val batteryPercent: Int?,
     val charging: Boolean,
     val batteryTemperatureC: Double?,
-    val thermalStatus: String
+    val thermalStatus: String,
+    val internetConnected: Boolean
 )
 
 class DeviceStateMonitor(context: Context) {
@@ -71,6 +74,11 @@ class DeviceStateMonitor(context: Context) {
             ?: Int.MIN_VALUE
         val batteryTemp = if (tempTenths != Int.MIN_VALUE) tempTenths / 10.0 else null
 
+        val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val capabilities = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val internetConnected = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
         val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
         val thermal = if (android.os.Build.VERSION.SDK_INT >= 29) {
             when (powerManager.currentThermalStatus) {
@@ -94,7 +102,8 @@ class DeviceStateMonitor(context: Context) {
             batteryPercent = batteryPercent,
             charging = charging,
             batteryTemperatureC = batteryTemp,
-            thermalStatus = thermal
+            thermalStatus = thermal,
+            internetConnected = internetConnected
         )
     }
 }
