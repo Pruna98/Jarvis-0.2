@@ -17,6 +17,8 @@ data class LlmMessage(
     val content: String
 )
 
+enum class CloudModel { GEMINI, GROQ, GPT }
+
 class LlmClient(context: Context) {
     private val settings = ModelSettingsStore(context)
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -29,6 +31,33 @@ class LlmClient(context: Context) {
         .build()
 
     fun isPaidEnabled(): Boolean = settings.snapshot().paidEnabled
+
+    fun enabledCloudModels(): List<CloudModel> {
+        val state = settings.snapshot()
+        return buildList {
+            if (state.geminiEnabled && state.geminiApiKey.isNotBlank()) add(CloudModel.GEMINI)
+            if (state.groqEnabled && state.groqApiKey.isNotBlank()) add(CloudModel.GROQ)
+            if (state.paidEnabled && state.apiKey.isNotBlank()) add(CloudModel.GPT)
+        }
+    }
+
+    suspend fun askGemini(messages: List<LlmMessage>): String = withContext(Dispatchers.IO) {
+        val state = settings.snapshot()
+        if (!state.geminiEnabled || state.geminiApiKey.isBlank()) throw IOException("Gemini выключена или не настроена.")
+        requestGemini(state.geminiApiKey, messages)
+    }
+
+    suspend fun askGroq(messages: List<LlmMessage>): String = withContext(Dispatchers.IO) {
+        val state = settings.snapshot()
+        if (!state.groqEnabled || state.groqApiKey.isBlank()) throw IOException("Groq выключен или не настроен.")
+        requestChatCompletion(state.groqApiKey, messages, "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b")
+    }
+
+    suspend fun ask(model: CloudModel, messages: List<LlmMessage>): String = when (model) {
+        CloudModel.GEMINI -> askGemini(messages)
+        CloudModel.GROQ -> askGroq(messages)
+        CloudModel.GPT -> ask(messages)
+    }
 
     suspend fun ask(messages: List<LlmMessage>): String = withContext(Dispatchers.IO) {
         require(messages.isNotEmpty()) { "Список сообщений пуст" }
@@ -44,18 +73,18 @@ class LlmClient(context: Context) {
         requestChatCompletion(selection.apiKey, messages)
     }
 
-    private fun requestChatCompletion(apiKey: String, messages: List<LlmMessage>): String {
+    private fun requestChatCompletion(apiKey: String, messages: List<LlmMessage>, endpoint: String = "https://api.openai.com/v1/chat/completions", model: String = "gpt-4.1-mini"): String {
         val messageArray = JSONArray()
         messages.forEach { message ->
             messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
         }
         val requestJson = JSONObject()
-            .put("model", "gpt-4.1-mini")
+            .put("model", model)
             .put("messages", messageArray)
             .put("temperature", 0.7)
 
         val request = Request.Builder()
-            .url("https://api.openai.com/v1/chat/completions")
+            .url(endpoint)
             .post(requestJson.toString().toRequestBody(jsonMediaType))
             .header("Authorization", "Bearer $apiKey")
             .header("Content-Type", "application/json")
