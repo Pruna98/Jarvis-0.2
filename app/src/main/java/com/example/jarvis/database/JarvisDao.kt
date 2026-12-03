@@ -92,16 +92,18 @@ interface JarvisDao {
     @Query("DELETE FROM archive_entries WHERE id = :id")
     suspend fun deleteArchiveEntry(id: Long)
 
-    @Query("""
-        DELETE FROM archive_entries
-        WHERE important = 0
-          AND retentionPolicy != 'PERMANENT'
-          AND createdAt < CASE retentionPolicy
-              WHEN 'WEEK' THEN :now - 604800000
-              WHEN 'MONTH' THEN :now - 2592000000
-              WHEN 'THREE_MONTHS' THEN :now - 7776000000
-              ELSE :now - 15552000000
-          END
-    """)
-    suspend fun purgeExpiredArchiveEntries(now: Long): Int
+    @Query("SELECT * FROM archive_entries WHERE createdAt < :cutoff ORDER BY createdAt ASC LIMIT :limit")
+    suspend fun getArchiveEntriesForCompaction(cutoff: Long, limit: Int): List<ArchiveEntryEntity>
+
+    @Query("DELETE FROM archive_entries WHERE id IN (:ids)")
+    suspend fun deleteArchiveEntriesByIds(ids: List<Long>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertArchiveSegment(segment: ArchiveSegmentEntity)
+
+    @Query("SELECT * FROM archive_segments ORDER BY fromTimestamp ASC")
+    suspend fun getArchiveSegments(): List<ArchiveSegmentEntity>
+
+    @Query("SELECT COUNT(*) FROM archive_segments")
+    suspend fun getArchiveSegmentCount(): Int
 }
