@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                 jarvis.repository.rememberInteraction("diagnostic", marker)
                 val found = jarvis.repository.getRecentInteractions(50).any { it.content == marker }
                 results += "Room: ${if (found) "OK — запись и чтение подтверждены" else "ОШИБКА — запись не найдена"}"
-                results += "ElevenLabs config: ${jarvis.tts.configurationStatus()}"
+                results += "Локальный синтез речи: ${jarvis.tts.configurationStatus()}"
                 diagnosticsText = results.joinToString("\\n\\n")
                 jarvis.repository.rememberInteraction("diagnostic", diagnosticsText)
             } catch (error: Exception) {
