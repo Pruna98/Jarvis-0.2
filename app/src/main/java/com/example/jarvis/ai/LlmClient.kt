@@ -110,7 +110,7 @@ class LlmClient(context: Context) {
             .header("Content-Type", "application/json")
             .build()
 
-        client.newCall(request).execute().use { response ->
+        return client.newCall(request).execute().use { response ->
             val responseBody = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val errorMessage = try {
