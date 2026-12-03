@@ -199,8 +199,14 @@ class JarvisVoiceService : Service() {
                 val app = application as JarvisApplication
                 val result = app.engine.handleUserMessage(command)
                 answer = result.message
-                if (result.pendingActions.isNotEmpty()) {
-                    answer += "\n\nЯ подготовил безопасный сценарий с действиями. Чтобы просмотреть и подтвердить его, откройте приложение и отправьте эту задачу ещё раз. Без подтверждения действия не выполнялись."
+                val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
+                val needsConfirmation = result.pendingActions - automatic.toSet()
+                automatic.forEach { action ->
+                    val actionResult = app.engine.executeApprovedAction(action.action)
+                    answer += "\\n\\n" + actionResult
+                }
+                if (needsConfirmation.isNotEmpty()) {
+                    answer += "\\n\\nОстались действия, требующие подтверждения. Откройте приложение, чтобы просмотреть и подтвердить их."
                 }
                 publishResponse(answer)
                 if (answer.isNotBlank()) app.tts.speak(answer)
