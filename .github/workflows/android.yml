@@ -1,11 +1,16 @@
 
 name: JarvisAgent Android Build
 
+concurrency:
+  group: jarvis-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
       - main
       - "release/**"
+      - "feature/**"
 
   pull_request:
     branches:
@@ -21,13 +26,6 @@ jobs:
     name: Create Android APK
     runs-on: ubuntu-latest
 
-    env:
-      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
-      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-      LLM_MODEL: ${{ secrets.LLM_MODEL }}
-      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-      ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,7 +39,7 @@ jobs:
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.14.3"
 
       - name: Check Gradle installation
         run: gradle --version

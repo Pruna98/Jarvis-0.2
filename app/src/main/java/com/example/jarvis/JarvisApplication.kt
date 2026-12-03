@@ -3,7 +3,7 @@ package com.example.jarvis
 
 import android.app.Application
 import com.example.jarvis.ai.LlmClient
-import com.example.jarvis.ai.UnavailableLocalModelEngine
+import com.example.jarvis.ai.GemmaLocalModelEngine
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisDatabase
 import com.example.jarvis.database.JarvisRepository
@@ -25,7 +25,7 @@ class JarvisApplication : Application() {
     lateinit var llmClient: LlmClient
         private set
 
-    lateinit var localModel: UnavailableLocalModelEngine
+    lateinit var localModel: GemmaLocalModelEngine
         private set
 
     lateinit var appAccessRepository: AppAccessRepository
@@ -55,8 +55,8 @@ class JarvisApplication : Application() {
         database = JarvisDatabase.getDatabase(this)
         repository = JarvisRepository(database.jarvisDao())
 
-        llmClient = LlmClient()
-        localModel = UnavailableLocalModelEngine()
+        llmClient = LlmClient(this)
+        localModel = GemmaLocalModelEngine(this)
 
         appAccessRepository = AppAccessRepository(this)
 

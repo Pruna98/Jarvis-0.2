@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
 
@@ -29,12 +30,6 @@ fun buildConfigString(value: String): String {
     return "\"$escaped\""
 }
 
-val llmBaseUrl = readSecret("LLM_BASE_URL", "LLM_BASE_URL")
-    .ifBlank { "https://api.openai.com/v1" }
-val llmApiKey = readSecret("LLM_API_KEY", "LLM_API_KEY")
-val llmModel = readSecret("LLM_MODEL", "LLM_MODEL").ifBlank { "gpt-4o-mini" }
-val elevenLabsApiKey = readSecret("ELEVENLABS_API_KEY", "ELEVENLABS_API_KEY")
-val elevenLabsVoiceId = readSecret("ELEVENLABS_VOICE_ID", "ELEVENLABS_VOICE_ID")
 
 android {
     namespace = "com.example.jarvis"
@@ -44,15 +39,10 @@ android {
         applicationId = "com.example.jarvis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "LLM_BASE_URL", buildConfigString(llmBaseUrl))
-        buildConfigField("String", "LLM_API_KEY", buildConfigString(llmApiKey))
-        buildConfigField("String", "LLM_MODEL", buildConfigString(llmModel))
-        buildConfigField("String", "ELEVENLABS_API_KEY", buildConfigString(elevenLabsApiKey))
-        buildConfigField("String", "ELEVENLABS_VOICE_ID", buildConfigString(elevenLabsVoiceId))
     }
 
     buildTypes {
@@ -69,17 +59,20 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions { jvmTarget = "17" }
-
     buildFeatures {
         compose = true
         buildConfig = true
     }
 
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -96,8 +89,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
 }

@@ -1,4 +1,3 @@
-
 package com.example.jarvis.voice
 
 import android.app.Notification
@@ -7,97 +6,92 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.example.jarvis.JarvisApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.min
 
 class JarvisVoiceService : Service() {
 
     companion object {
         const val ACTION_START = "com.example.jarvis.voice.START"
         const val ACTION_STOP = "com.example.jarvis.voice.STOP"
-        const val ACTION_COMMAND = "com.example.jarvis.voice.COMMAND"
-
-        const val EXTRA_COMMAND = "command"
-
+        const val ACTION_RESPONSE = "com.example.jarvis.voice.RESPONSE"
+        const val EXTRA_RESPONSE = "response"
         private const val CHANNEL_ID = "jarvis_voice_channel"
         private const val NOTIFICATION_ID = 1001
-
         private const val WAKE_WORD = "джарвис"
+        private const val RETRY_BASE_MS = 900L
+        private const val RETRY_MAX_MS = 12_000L
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var isStopping = false
+    private var retryAttempt = 0
+    private var isProcessingCommand = false
+
+    private val restartRunnable = Runnable {
+        if (!isStopping && !isProcessingCommand) startListening()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(
-        intent: Intent?,
-        flags: Int,
-        startId: Int
-    ): Int {
-
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopVoiceService()
                 return START_NOT_STICKY
             }
-
             ACTION_START, null -> {
-                isStopping = false
-
-                if (!hasMicrophonePermission()) {
-                    stopSelf()
-                    return START_NOT_STICKY
+                if (isStopping || speechRecognizer == null) {
+                    isStopping = false
+                    retryAttempt = 0
+                    if (!hasMicrophonePermission()) {
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                    createNotificationChannel()
+                    val notification = createNotification()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            notification,
+                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    initializeSpeechRecognizer()
+                    startListening()
                 }
-
-                createNotificationChannel()
-
-                val notification = createNotification()
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        notification,
-                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                    )
-                } else {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        notification
-                    )
-                }
-
-                initializeSpeechRecognizer()
-                startListening()
             }
         }
-
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
-    private fun hasMicrophonePermission(): Boolean {
-        return checkSelfPermission(
-            android.Manifest.permission.RECORD_AUDIO
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    }
+    private fun hasMicrophonePermission(): Boolean =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-
         val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Голосовой помощник Jarvis",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Уведомление активного голосового помощника"
-        }
-
-        getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(channel)
+            CHANNEL_ID, "Голосовой помощник Джарвис", NotificationManager.IMPORTANCE_LOW
+        ).apply { description = "Уведомление активного голосового помощника" }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     private fun createNotification(): Notification {
@@ -107,170 +101,151 @@ class JarvisVoiceService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-
-        return builder
-            .setContentTitle("JarvisAgent")
-            .setContentText("Голосовой помощник активен")
+        return builder.setContentTitle("Джарвис")
+            .setContentText("Ожидание обращения «Джарвис»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
             .build()
     }
 
     private fun initializeSpeechRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        // Fail closed: never fall back to a cloud speech recognizer.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        ) {
+            publishResponse("Локальное распознавание речи недоступно. Облачное распознавание отключено ради конфиденциальности.")
             stopVoiceService()
             return
         }
-
         speechRecognizer?.destroy()
-
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-
-        speechRecognizer?.setRecognitionListener(
-            object : RecognitionListener {
-
-                override fun onReadyForSpeech(params: android.os.Bundle?) {
-                    isListening = true
-                }
-
-                override fun onBeginningOfSpeech() {
-                }
-
-                override fun onRmsChanged(rmsdB: Float) {
-                }
-
-                override fun onBufferReceived(buffer: ByteArray?) {
-                }
-
-                override fun onEndOfSpeech() {
-                    isListening = false
-                }
-
-                override fun onError(error: Int) {
-                    isListening = false
-
-                    // Не запускаем бесконечные циклы повторного
-                    // распознавания после системной ошибки.
-                }
-
-                override fun onResults(results: android.os.Bundle?) {
-                    isListening = false
-
-                    val phrases = results?.getStringArrayList(
-                        SpeechRecognizer.RESULTS_RECOGNITION
-                    )
-
-                    val recognized = phrases
-                        ?.firstOrNull()
-                        ?.trim()
-                        .orEmpty()
-
-                    processRecognizedSpeech(recognized)
-
-                    if (!isStopping) {
-                        startListening()
-                    }
-                }
-
-                override fun onPartialResults(
-                    partialResults: android.os.Bundle?
-                ) {
-                }
-
-                override fun onEvent(
-                    eventType: Int,
-                    params: android.os.Bundle?
-                ) {
-                }
+        speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: android.os.Bundle?) { isListening = true }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { isListening = false }
+            override fun onError(error: Int) {
+                isListening = false
+                scheduleRestart()
             }
+            override fun onResults(results: android.os.Bundle?) {
+                isListening = false
+                val recognized = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.trim().orEmpty()
+                processRecognizedSpeech(recognized)
+            }
+            override fun onPartialResults(partialResults: android.os.Bundle?) {}
+            override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
+        })
+    }
+
+    private fun scheduleRestart(delay: Long? = null) {
+        if (isStopping || isProcessingCommand) return
+        handler.removeCallbacks(restartRunnable)
+        val backoff = delay ?: min(
+            RETRY_BASE_MS * (1L shl retryAttempt.coerceAtMost(4)), RETRY_MAX_MS
         )
+        retryAttempt = (retryAttempt + 1).coerceAtMost(5)
+        handler.postDelayed(restartRunnable, backoff)
     }
 
     private fun startListening() {
-        if (isStopping || isListening) return
-
+        if (isStopping || isListening || isProcessingCommand) return
         val recognizer = speechRecognizer ?: return
-
         if (!hasMicrophonePermission()) {
             stopVoiceService()
             return
         }
-
-        val intent = Intent(
-            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-        ).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE,
-                Locale("ru", "RU").toLanguageTag()
-            )
-
-            putExtra(
-                RecognizerIntent.EXTRA_MAX_RESULTS,
-                3
-            )
-
-            putExtra(
-                RecognizerIntent.EXTRA_PARTIAL_RESULTS,
-                false
-            )
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("ru", "RU").toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-
         try {
             recognizer.startListening(intent)
             isListening = true
         } catch (_: Exception) {
             isListening = false
+            scheduleRestart()
         }
     }
 
-    private fun processRecognizedSpeech(
-        recognizedText: String
-    ) {
-        val normalized = recognizedText
-            .lowercase(Locale("ru", "RU"))
-            .trim()
-
-        if (!normalized.startsWith(WAKE_WORD)) return
-
-        val command = normalized
-            .removePrefix(WAKE_WORD)
-            .trim()
-            .trimStart(',', '.', '!', '?', ':')
-
-        if (command.isBlank()) return
-
-        val broadcast = Intent(ACTION_COMMAND).apply {
-            setPackage(packageName)
-            putExtra(EXTRA_COMMAND, command)
+    private fun processRecognizedSpeech(recognizedText: String) {
+        val normalized = recognizedText.lowercase(Locale("ru", "RU")).trim()
+        if (!normalized.startsWith(WAKE_WORD)) {
+            scheduleRestart(RETRY_BASE_MS)
+            return
         }
+        val command = normalized.removePrefix(WAKE_WORD).trim()
+            .trimStart(',', '.', '!', '?', ':', ';', '—', '-')
+        if (command.isBlank()) {
+            scheduleRestart(RETRY_BASE_MS)
+            return
+        }
+        processCommandInService(command)
+    }
 
-        sendBroadcast(broadcast)
+    private fun processCommandInService(command: String) {
+        if (isProcessingCommand) return
+        isProcessingCommand = true
+        handler.removeCallbacks(restartRunnable)
+        serviceScope.launch {
+            var answer = ""
+            try {
+                val app = application as JarvisApplication
+                val result = app.engine.handleUserMessage(command)
+                answer = result.message
+                val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
+                val needsConfirmation = result.pendingActions - automatic.toSet()
+                automatic.forEach { action ->
+                    val actionResult = app.engine.executeApprovedAction(action.action)
+                    answer += "\\n\\n" + actionResult
+                }
+                if (needsConfirmation.isNotEmpty()) {
+                    answer += "\\n\\nОстались действия, требующие подтверждения. Откройте приложение, чтобы просмотреть и подтвердить их."
+                }
+                publishResponse(answer)
+                if (answer.isNotBlank()) app.tts.speak(answer)
+            } catch (error: Exception) {
+                answer = "Не удалось обработать голосовую команду: ${error.message ?: "ошибка"}"
+                publishResponse(answer)
+            } finally {
+                isProcessingCommand = false
+                retryAttempt = 0
+                scheduleRestart(RETRY_BASE_MS)
+            }
+        }
+    }
+
+    private fun publishResponse(text: String) {
+        sendBroadcast(Intent(ACTION_RESPONSE).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_RESPONSE, text)
+        })
     }
 
     private fun stopVoiceService() {
         isStopping = true
         isListening = false
-
+        handler.removeCallbacksAndMessages(null)
         speechRecognizer?.cancel()
         speechRecognizer?.destroy()
         speechRecognizer = null
-
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
         isStopping = true
-
+        handler.removeCallbacksAndMessages(null)
         speechRecognizer?.cancel()
         speechRecognizer?.destroy()
         speechRecognizer = null
-
+        serviceScope.cancel()
         super.onDestroy()
     }
 }
