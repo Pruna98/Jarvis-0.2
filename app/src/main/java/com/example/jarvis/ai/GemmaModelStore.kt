@@ -78,6 +78,7 @@ class GemmaModelStore(context: Context) {
             val total = body.contentLength().takeIf { it > 0L } ?: variant.expectedBytes
             val digest = MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
+            var lastReported = 0L
             body.byteStream().use { input ->
                 FileOutputStream(partial).use { output ->
                     val buffer = ByteArray(1024 * 1024)
@@ -87,7 +88,10 @@ class GemmaModelStore(context: Context) {
                         output.write(buffer, 0, count)
                         digest.update(buffer, 0, count)
                         downloaded += count
-                        onProgress(downloaded, total)
+                        if (downloaded - lastReported >= 16L * 1024L * 1024L || downloaded == total) {
+                            onProgress(downloaded, total)
+                            lastReported = downloaded
+                        }
                     }
                     output.fd.sync()
                 }
