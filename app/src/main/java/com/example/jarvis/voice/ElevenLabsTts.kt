@@ -50,6 +50,12 @@ class ElevenLabsTts(
         }
     }
 
+    fun configurationStatus(): String = when {
+        apiKey.isBlank() -> "ElevenLabs: ключ не задан; будет использован системный синтез речи."
+        voiceId.isBlank() -> "ElevenLabs: Voice ID не задан; будет использован системный синтез речи."
+        else -> "ElevenLabs: ключ и Voice ID заданы. Фактический запрос проверяется во время озвучивания; системный синтез доступен как резерв."
+    }
+
     suspend fun speak(text: String): Boolean {
         val value = text.trim()
 
