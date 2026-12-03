@@ -142,6 +142,7 @@ class JarvisEngine(
             }
         } else emptyList()
 
+        val cloudFailures = selected.filter { model -> cloudAnswers.none { it.first == model } }
         val finalRaw = when {
             localAnswer != null && cloudAnswers.isNotEmpty() -> {
                 val comparison = buildString {
@@ -159,7 +160,15 @@ class JarvisEngine(
             }
             localAnswer != null -> localAnswer
             cloudAnswers.isNotEmpty() -> cloudAnswers.first().second
-            else -> "Не удалось надёжно выполнить запрос: локальная модель не установлена или недоступна, а подходящие облачные модели выключены, не настроены либо недоступны. Установите Gemma или включите доступную модель. Я не буду придумывать ответ."
+            else -> {
+                val cloudReason = if (selected.isEmpty()) {
+                    "подходящие облачные модели выключены или не настроены"
+                } else {
+                    "облачные модели не ответили: " + cloudFailures.joinToString(", ") { it.name }
+                }
+                "Не удалось надёжно выполнить запрос: локальная модель не установлена или недоступна; " +
+                    cloudReason + ". Установите Gemma, проверьте подключение или настройки моделей. Я не буду придумывать ответ."
+            }
         }
 
         val parsed = parsePlannerResponse(finalRaw)
