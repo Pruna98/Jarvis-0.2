@@ -55,7 +55,7 @@ class JarvisApplication : Application() {
         database = JarvisDatabase.getDatabase(this)
         repository = JarvisRepository(database.jarvisDao())
 
-        llmClient = LlmClient()
+        llmClient = LlmClient(this)
         localModel = UnavailableLocalModelEngine()
 
         appAccessRepository = AppAccessRepository(this)
