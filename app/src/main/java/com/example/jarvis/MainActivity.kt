@@ -491,6 +491,7 @@ private fun StatusPage(
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadMessage by remember { mutableStateOf("") }
     var device by remember { mutableStateOf(monitor.snapshot()) }
+    var showTestPanel by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(8_000)
@@ -586,14 +587,19 @@ private fun StatusPage(
         if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
-            TextButton(onClick = refresh) { Text("Обновить", color = Cyan) }
+            TextButton(onClick = { device = monitor.snapshot(); refresh() }) { Text("Обновить", color = Cyan) }
         }
-        OutlinedButton(onClick = onRunDiagnostics, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
-            Text(if (diagnosticsRunning) "Проверка…" else "Открыть диагностику", color = Cyan)
+        OutlinedButton(onClick = { showTestPanel = true; onRunDiagnostics() }, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
+            Text(if (diagnosticsRunning) "Проверка…" else "Тест", color = Cyan)
         }
-        if (diagnosticsText != "Диагностика ещё не запускалась.") {
-            Text(diagnosticsText, color = Muted, fontSize = 11.sp)
-        }
+    }
+    if (showTestPanel) {
+        AlertDialog(
+            onDismissRequest = { showTestPanel = false },
+            title = { Text("Тестирование Джарвиса") },
+            text = { Text(diagnosticsText, color = Color.White) },
+            confirmButton = { TextButton(onClick = { showTestPanel = false }) { Text("Закрыть") } }
+        )
     }
 }
 
