@@ -176,6 +176,30 @@ class LlmClient {
         }
     }
 
+
+    fun configurationStatus(): String = buildList {
+        add("Адрес API: ${if (baseUrl.isNotBlank()) "задан" else "ОТСУТСТВУЕТ"}")
+        add("Модель: ${if (model.isNotBlank()) model else "ОТСУТСТВУЕТ"}")
+        add("Ключ API: ${if (apiKey.isNotBlank()) "задан (значение скрыто)" else "ОТСУТСТВУЕТ"}")
+    }.joinToString("\\n")
+
+    suspend fun testConnection(): String {
+        if (apiKey.isBlank()) return "ОШИБКА: LLM_API_KEY не попал в APK. Проверьте GitHub Secret и пересоберите приложение."
+        if (model.isBlank()) return "ОШИБКА: LLM_MODEL не задан."
+        return try {
+            val answer = ask(
+                listOf(
+                    LlmMessage("system", "Ответьте только словом OK."),
+                    LlmMessage("user", "Проверка соединения.")
+                )
+            )
+            "УСПЕХ: API ответил. Модель: $model. Ответ: ${answer.take(120)}"
+        } catch (error: Exception) {
+            val detail = error.message?.take(350) ?: error.javaClass.simpleName
+            "ОШИБКА LLM: $detail"
+        }
+    }
+
     fun shutdown() {
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
