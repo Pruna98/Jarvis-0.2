@@ -15,14 +15,10 @@ class JarvisRepository(private val dao: JarvisDao) {
         content: String,
         contactName: String? = null,
         important: Boolean = false,
-        retentionPolicy: String = "SIX_MONTHS",
         audioFilePath: String? = null,
         createdAt: Long = System.currentTimeMillis()
     ): Long {
         require(category in setOf("DAY", "NIGHT", "CALL", "NOTE")) { "Неизвестная категория архива" }
-        require(retentionPolicy in setOf("WEEK", "MONTH", "THREE_MONTHS", "SIX_MONTHS", "PERMANENT")) {
-            "Неизвестный срок хранения"
-        }
         require(title.length <= 200 && content.length <= 100_000) { "Запись архива слишком большая" }
         return dao.insertArchiveEntry(
             ArchiveEntryEntity(
@@ -32,22 +28,130 @@ class JarvisRepository(private val dao: JarvisDao) {
                 content = content,
                 createdAt = createdAt,
                 important = important,
-                retentionPolicy = retentionPolicy,
                 audioFilePath = audioFilePath
             )
         )
     }
 
     fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>> = dao.observeArchive(limit)
-    suspend fun getArchiveByCategory(category: String, limit: Int = 500) = dao.getArchiveByCategory(category, limit)
-    suspend fun getImportantArchive(limit: Int = 500) = dao.getImportantArchive(limit)
-    suspend fun getArchiveByDateRange(from: Long, to: Long, limit: Int = 500) =
-        dao.getArchiveByDateRange(from, to, limit)
-    suspend fun searchArchive(query: String, limit: Int = 200) = dao.searchArchive(query.trim(), limit)
+
+    suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity> =
+        (dao.getArchiveByCategory(category, limit) + readCompressedArchive().filter { it.category == category })
+            .sortedByDescending { it.createdAt }.take(limit)
+
+    suspend fun getImportantArchive(limit: Int = 500): List<ArchiveEntryEntity> =
+        (dao.getImportantArchive(limit) + readCompressedArchive().filter { it.important })
+            .sortedByDescending { it.createdAt }.take(limit)
+
+    suspend fun getArchiveByDateRange(from: Long, to: Long, limit: Int = 500): List<ArchiveEntryEntity> =
+        (dao.getArchiveByDateRange(from, to, limit) + readCompressedArchive().filter { it.createdAt in from..to })
+            .sortedByDescending { it.createdAt }.take(limit)
+
+    suspend fun searchArchive(query: String, limit: Int = 200): List<ArchiveEntryEntity> {
+        val term = query.trim()
+        if (term.isBlank()) return emptyList()
+        val active = dao.searchArchive(term, limit)
+        val archived = readCompressedArchive().filter {
+            it.title.contains(term, true) ||
+                it.content.contains(term, true) ||
+                it.contactName?.contains(term, true) == true
+        }
+        return (active + archived).distinctBy { it.id }.sortedByDescending { it.createdAt }.take(limit)
+    }
+
     suspend fun setArchiveImportant(id: Long, important: Boolean) = dao.setArchiveImportant(id, important)
     suspend fun deleteArchiveEntry(id: Long) = dao.deleteArchiveEntry(id)
-    suspend fun purgeExpiredArchiveEntries(now: Long = System.currentTimeMillis()) =
-        dao.purgeExpiredArchiveEntries(now)
+
+    /**
+     * Переносит старые записи в долговременный GZIP-архив.
+     * Сначала сохраняется сжатый сегмент, и только после успешной записи удаляются
+     * исходные строки из активной таблицы. Поэтому сбой не приводит к потере данных.
+     */
+    suspend fun compactArchive(cutoff: Long, batchSize: Int = 200): Int {
+        require(batchSize in 1..1000)
+        var moved = 0
+        while (true) {
+            val entries = dao.getArchiveEntriesForCompaction(cutoff, batchSize)
+            if (entries.isEmpty()) break
+            val payload = encodeArchiveEntries(entries)
+            val first = entries.minBy { it.createdAt }
+            val last = entries.maxBy { it.createdAt }
+            val segmentKey = "entries-${entries.minOf { it.id }}-${entries.maxOf { it.id }}"
+            val originalBytes = payload.first.size.toLong()
+            val compressed = gzip(payload.first)
+            dao.insertArchiveSegment(
+                ArchiveSegmentEntity(
+                    segmentKey = segmentKey,
+                    fromTimestamp = first.createdAt,
+                    toTimestamp = last.createdAt,
+                    entryCount = entries.size,
+                    compressedPayload = compressed,
+                    originalBytes = originalBytes,
+                    compressedBytes = compressed.size.toLong()
+                )
+            )
+            dao.deleteArchiveEntriesByIds(entries.map { it.id })
+            moved += entries.size
+        }
+        return moved
+    }
+
+    suspend fun getCompressedArchiveStats(): Pair<Int, Long> {
+        val segments = dao.getArchiveSegments()
+        return segments.size to segments.sumOf { it.compressedBytes }
+    }
+
+    private suspend fun readCompressedArchive(): List<ArchiveEntryEntity> =
+        dao.getArchiveSegments().flatMap { segment ->
+            runCatching { decodeArchiveEntries(gunzip(segment.compressedPayload)) }.getOrDefault(emptyList())
+        }
+
+    private fun encodeArchiveEntries(entries: List<ArchiveEntryEntity>): Pair<ByteArray, Unit> {
+        val array = org.json.JSONArray()
+        entries.forEach { entry ->
+            array.put(
+                org.json.JSONObject()
+                    .put("id", entry.id)
+                    .put("category", entry.category)
+                    .put("contactName", entry.contactName)
+                    .put("title", entry.title)
+                    .put("content", entry.content)
+                    .put("createdAt", entry.createdAt)
+                    .put("important", entry.important)
+                    .put("audioFilePath", entry.audioFilePath)
+            )
+        }
+        return array.toString().toByteArray(Charsets.UTF_8) to Unit
+    }
+
+    private fun decodeArchiveEntries(bytes: ByteArray): List<ArchiveEntryEntity> {
+        val array = org.json.JSONArray(String(bytes, Charsets.UTF_8))
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            ArchiveEntryEntity(
+                id = item.optLong("id"),
+                category = item.optString("category"),
+                contactName = item.optString("contactName").takeUnless { it == "null" || it.isBlank() },
+                title = item.optString("title"),
+                content = item.optString("content"),
+                createdAt = item.optLong("createdAt"),
+                important = item.optBoolean("important"),
+                audioFilePath = item.optString("audioFilePath").takeUnless { it == "null" || it.isBlank() }
+            )
+        }
+    }
+
+    private fun gzip(bytes: ByteArray): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(output).use { it.write(bytes) }
+        return output.toByteArray()
+    }
+
+    private fun gunzip(bytes: ByteArray): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPInputStream(bytes.inputStream()).use { it.copyTo(output) }
+        return output.toByteArray()
+    }
 
     fun observeSkills(): Flow<List<SkillEntity>> = dao.observeSkills()
     suspend fun addSkill(name: String, description: String, prompt: String, enabled: Boolean = false): Long =
