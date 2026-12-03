@@ -121,6 +121,36 @@ class LlmClient(context: Context) {
         }
     }
 
+    private fun requestGemini(apiKey: String, messages: List<LlmMessage>): String {
+        val systemText = messages.filter { it.role == "system" }.joinToString("\\n") { it.content }
+        val contents = JSONArray()
+        messages.filter { it.role != "system" }.forEach { message ->
+            contents.put(JSONObject().put("role", if (message.role == "assistant") "model" else "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", message.content))))
+        }
+        if (contents.length() == 0) throw IOException("Для Gemini нет пользовательского сообщения.")
+        val payload = JSONObject().put("contents", contents)
+            .put("generationConfig", JSONObject().put("temperature", 0.3).put("maxOutputTokens", 2048))
+        if (systemText.isNotBlank()) payload.put("systemInstruction", JSONObject()
+            .put("parts", JSONArray().put(JSONObject().put("text", systemText))))
+        val request = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .header("x-goog-api-key", apiKey)
+            .header("Content-Type", "application/json").build()
+        return client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                throw IOException(detail?.takeIf { it.isNotBlank() } ?: ("Ошибка Gemini API: HTTP " + response.code))
+            }
+            val parts = JSONObject(body).optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("content")?.optJSONArray("parts") ?: throw IOException("Gemini не вернула текст.")
+            val answer = buildString { for (i in 0 until parts.length()) append(parts.optJSONObject(i)?.optString("text").orEmpty()) }.trim()
+            if (answer.isBlank()) throw IOException("Gemini вернула пустой ответ.")
+            answer
+        }
+    }
     suspend fun ask(systemPrompt: String, userPrompt: String): String =
         ask(listOf(LlmMessage("system", systemPrompt), LlmMessage("user", userPrompt)))
 
