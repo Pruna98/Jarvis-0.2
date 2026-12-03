@@ -440,10 +440,10 @@ private fun StatusPage(
         StatusCard("Микрофон", mic, if (mic) "Доступ разрешён" else "Требуется разрешение", requestMic)
         StatusCard("Уведомления", notifications, if (notifications) "Доступ разрешён" else "Требуется разрешение", requestNotifications)
         StatusCard("Специальные возможности", accessibility, if (accessibility) "Служба включена" else "Нужно включить в настройках Android", openAccessibility)
-        StatusCard("Голосовой сервис", voice, if (voice) "Ожидает фразу «Джарвис»" else "Остановлен", refresh)
-        StatusCard("OpenRouter — бесплатные модели", true, "Автоматический подбор или выбор одной бесплатной модели; платный маршрут отдельно отключён", refresh)
+        StatusCard("Голосовой сервис", voice, if (voice) "Ожидает обращение «Джарвис» в начале команды" else "Остановлен", refresh)
+        StatusCard("GPT — подключение по вашему выбору", true, "Платный API выключен по умолчанию; личная память и архивы не передаются", refresh)
         StatusCard("Память Room", true, "Локальная база данных приложения", refresh)
-        StatusCard("ElevenLabs", true, "При ошибке используется системный синтез речи", refresh)
+        StatusCard("Локальная озвучка", true, "Системный синтез речи Android; внешние TTS-сервисы отключены", refresh)
         OutlinedButton(onClick = refresh) { Text("Обновить разрешения") }
         Button(onClick = onRunDiagnostics, enabled = !diagnosticsRunning) {
             Text(if (diagnosticsRunning) "ВЫПОЛНЯЕТСЯ ПРОВЕРКА…" else "ЗАПУСТИТЬ ПОЛНЫЙ ТЕСТ")
@@ -484,10 +484,10 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
     val settings = remember { ModelSettingsStore(context) }
     val initial = remember { settings.snapshot() }
     var settingsOpen by remember { mutableStateOf(false) }
-    var selectedMode by remember { mutableStateOf(initial.mode) }
-    var selectedModel by remember { mutableStateOf(initial.fixedModel) }
     var paidEnabled by remember { mutableStateOf(initial.paidEnabled) }
-    var modelMenuExpanded by remember { mutableStateOf(false) }
+    var apiKey by remember { mutableStateOf(initial.apiKey) }
+    var editingKey by remember { mutableStateOf(initial.apiKey.isBlank()) }
+    var draftKey by remember { mutableStateOf(initial.apiKey) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -505,17 +505,17 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("СРАВНЕНИЕ ПУТЕЙ", color = Cyan, letterSpacing = 2.sp)
-                Text("Джарвис рассматривает несколько способов достижения цели и сравнивает точность, надёжность, число действий, риски и время. Скорость бесплатных моделей оценивается по фактически измеренным ответам, а не по рекламным цифрам.", color = Color.White)
-                Text("ИЗМЕРЕННАЯ СКОРОСТЬ МОДЕЛЕЙ", color = Cyan, letterSpacing = 1.sp)
-                Text(modelPerformance, color = Muted, fontSize = 12.sp)
+                Text("ПОДКЛЮЧЕНИЕ GPT", color = Cyan, letterSpacing = 2.sp)
+                Text(if (paidEnabled) "Ручной режим GPT включён." else "GPT выключен. Используются только доступные локальные функции.", color = Color.White)
+                Text("Личные архивы, история речи, голосовой профиль и память Room не передаются в GPT. При включённом режиме отправляется только текст текущей команды, которую вы сами вводите.", color = Muted, fontSize = 12.sp)
+                Text("Модель: GPT-4.1 mini", color = Muted, fontSize = 12.sp)
             }
         }
         Surface(color = Panel, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ПОСЛЕДНИЕ СОБЫТИЯ", color = Cyan, letterSpacing = 2.sp)
                 Text("Сообщений в текущем сеансе: ${messages.size}", color = Color.White)
-                Text("История и оценки хранятся локально. Подробные графики появятся после подключения агрегированных метрик.", color = Muted, fontSize = 12.sp)
+                Text("История и оценки хранятся локально. ${modelPerformance}", color = Muted, fontSize = 12.sp)
             }
         }
     }
@@ -523,69 +523,53 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
     if (settingsOpen) {
         AlertDialog(
             onDismissRequest = { settingsOpen = false },
-            title = { Text("Настройки моделей") },
+            title = { Text("Настройки GPT") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("БЕСПЛАТНЫЕ МОДЕЛИ", color = Cyan, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = selectedMode == ModelSettingsStore.Mode.AUTO,
-                            onClick = {
-                                selectedMode = ModelSettingsStore.Mode.AUTO
-                                settings.setMode(selectedMode)
-                            }
-                        )
-                        Column {
-                            Text("Автоматический подбор")
-                            Text("Джарвис использует несколько бесплатных моделей и запоминает фактическую скорость ответов.", color = Muted, fontSize = 11.sp)
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = selectedMode == ModelSettingsStore.Mode.FIXED,
-                            onClick = {
-                                selectedMode = ModelSettingsStore.Mode.FIXED
-                                settings.setMode(selectedMode)
-                            }
-                        )
-                        Text("Одна конкретная модель")
-                    }
-                    Box {
-                        OutlinedButton(
-                            onClick = { modelMenuExpanded = true },
-                            enabled = selectedMode == ModelSettingsStore.Mode.FIXED,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(ModelSettingsStore.FREE_MODELS.firstOrNull { it.id == selectedModel }?.title ?: selectedModel)
-                        }
-                        DropdownMenu(expanded = modelMenuExpanded, onDismissRequest = { modelMenuExpanded = false }) {
-                            ModelSettingsStore.FREE_MODELS.forEach { model ->
-                                DropdownMenuItem(
-                                    text = { Text(model.title) },
-                                    onClick = {
-                                        selectedModel = model.id
-                                        settings.setFixedModel(model.id)
-                                        modelMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Divider()
-                    Text("ПЛАТНАЯ МОДЕЛЬ", color = Cyan, fontWeight = FontWeight.Bold)
+                    Text("ПЛАТНАЯ МОДЕЛЬ OPENAI", color = Cyan, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Разрешить платные запросы")
-                            Text("По умолчанию выключено. Без ручного включения платный API не вызывается, даже если бесплатные модели недоступны.", color = Muted, fontSize = 11.sp)
+                            Text("Разрешить отправку текущей команды в GPT")
+                            Text("Выключено по умолчанию. При выключении приложение не обращается к OpenAI.", color = Muted, fontSize = 11.sp)
                         }
                         Switch(checked = paidEnabled, onCheckedChange = {
                             paidEnabled = it
                             settings.setPaidEnabled(it)
-                        })
+                        }, enabled = apiKey.isNotBlank())
                     }
-                    if (paidEnabled) {
-                        Text("Внимание: платные запросы разрешены. Отключите переключатель, чтобы вернуться к режиму только бесплатных моделей.", color = Color(0xFFFFB45C), fontSize = 11.sp)
+                    Divider()
+                    Text("API-КЛЮЧ", color = Cyan, fontWeight = FontWeight.Bold)
+                    if (!editingKey) {
+                        Text(if (apiKey.isBlank()) "Ключ не добавлен." else "Ключ сохранён локально на этом телефоне. Значение скрыто.", color = Muted, fontSize = 12.sp)
+                        TextButton(onClick = { draftKey = apiKey; editingKey = true }) {
+                            Text(if (apiKey.isBlank()) "Добавить ключ" else "Изменить ключ")
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = draftKey,
+                            onValueChange = { draftKey = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Ключ OpenAI API") },
+                            singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                apiKey = draftKey.trim()
+                                settings.setApiKey(apiKey)
+                                editingKey = false
+                                if (apiKey.isBlank()) {
+                                    paidEnabled = false
+                                    settings.setPaidEnabled(false)
+                                }
+                            }) { Text("Сохранить") }
+                            TextButton(onClick = {
+                                draftKey = apiKey
+                                editingKey = false
+                            }) { Text("Отмена") }
+                        }
                     }
+                    Text("Важно: GPT — облачный платный сервис. В него не передаются архивы и локальная память; отправка текущей команды происходит только при включённом переключателе.", color = Color(0xFFFFB45C), fontSize = 11.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { settingsOpen = false }) { Text("Готово") } }
