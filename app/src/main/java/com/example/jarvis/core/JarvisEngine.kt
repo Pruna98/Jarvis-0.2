@@ -96,10 +96,10 @@ class JarvisEngine(
         val skills = repository.getEnabledSkills()
         val goalKey = normalizeGoal(currentGoal)
         val proven = repository.getBestScenarioForGoal(goalKey)
-        val experienceContext = experiences.joinToString("\\n") {
+        val experienceContext = experiences.joinToString("\n") {
             "- Цель: " + it.goal + "; оценка: " + it.userRating + "/5; успешность: " + it.successful + "; сценарий: " + it.summary
         }.ifBlank { "Пока нет накопленного опыта." }
-        val skillsContext = skills.joinToString("\\n") { "- " + it.name + ": " + it.description + ". Инструкция: " + it.prompt }
+        val skillsContext = skills.joinToString("\n") { "- " + it.name + ": " + it.description + ". Инструкция: " + it.prompt }
             .ifBlank { "Активных навыков пока нет." }
         val provenContext = if (proven != null) {
             "Лучший подтверждённый сценарий: " + proven.summary + ". Оценка: " + proven.userRating + "/5."
@@ -120,17 +120,17 @@ class JarvisEngine(
             Типы действий: open_app(packageName), tap_text(text), input_text(text), back, home.
             Максимум """ + MAX_PLANNED_ACTIONS + """ действий. При отсутствии безопасных действий верните пустой массив.
         """.trimIndent()
-        val localContext = "ЦЕЛЬ: " + currentGoal + "\\nОПЫТ: " + experienceContext +
-            "\\n" + provenContext + "\\nАКТИВНЫЕ НАВЫКИ: " + skillsContext +
-            "\\nФАКТИЧЕСКИЕ ИЗМЕРЕНИЯ: " + llmClient.performanceSummary()
-        val localPrompt = systemPrompt + "\\n" + localContext + "\\nСформируйте план для текущей задачи."
+        val localContext = "ЦЕЛЬ: " + currentGoal + "\nОПЫТ: " + experienceContext +
+            "\n" + provenContext + "\nАКТИВНЫЕ НАВЫКИ: " + skillsContext +
+            "\nФАКТИЧЕСКИЕ ИЗМЕРЕНИЯ: " + llmClient.performanceSummary()
+        val localPrompt = systemPrompt + "\n" + localContext + "\nСформируйте план для текущей задачи."
 
         // Координатор сначала пробует локальную модель. Архив и контекст остаются внутри устройства.
         val localAnswer = try { localModel.generate(localPrompt) } catch (_: Exception) { null }
         val available = llmClient.enabledCloudModels()
         val selected = chooseCloudModels(currentGoal, available, localAnswer == null)
         val cloudPrompt = listOf(
-            LlmMessage("system", systemPrompt + "\\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения."),
+            LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения."),
             LlmMessage("user", currentGoal)
         )
         val cloudAnswers = if (selected.isNotEmpty()) {
@@ -145,8 +145,8 @@ class JarvisEngine(
         val finalRaw = when {
             localAnswer != null && cloudAnswers.isNotEmpty() -> {
                 val comparison = buildString {
-                    append("ЗАДАЧА: ").append(currentGoal).append("\\nЛОКАЛЬНЫЙ ОТВЕТ: ").append(localAnswer)
-                    cloudAnswers.forEach { (model, answer) -> append("\\nОТВЕТ ").append(model.name).append(": ").append(answer) }
+                    append("ЗАДАЧА: ").append(currentGoal).append("\nЛОКАЛЬНЫЙ ОТВЕТ: ").append(localAnswer)
+                    cloudAnswers.forEach { (model, answer) -> append("\nОТВЕТ ").append(model.name).append(": ").append(answer) }
                 }
                 val judgePrompt = """
                     Вы — координатор и независимый оценщик. Сравните варианты по точности, логике, практической пользе, полноте, рискам и проверяемости.
@@ -154,7 +154,7 @@ class JarvisEngine(
                     Не считайте утверждения проверенными только потому, что их повторили несколько моделей.
                     Сохраните безопасные действия только если они конкретны и соответствуют разрешённым типам.
                     Верните только JSON с полями message, actions, alternatives.
-                """.trimIndent() + "\\n" + comparison
+                """.trimIndent() + "\n" + comparison
                 try { localModel.generate(judgePrompt) ?: localAnswer } catch (_: Exception) { localAnswer }
             }
             localAnswer != null -> localAnswer
@@ -243,7 +243,7 @@ class JarvisEngine(
         }
         val alternatives = json.optJSONArray("alternatives")
         val finalMessage = if (alternatives != null && alternatives.length() > 0) {
-            message + "\\n\\nЯ также рассмотрел альтернативы: " +
+            message + "\n\nЯ также рассмотрел альтернативы: " +
                 (0 until alternatives.length()).mapNotNull { alternatives.optString(it).takeIf(String::isNotBlank) }.joinToString("; ") +
                 ". Если альтернативный путь заметно лучше, я сначала завершу текущий безопасный этап и уточню у вас, стоит ли переключиться."
         } else message
