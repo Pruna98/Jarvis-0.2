@@ -495,6 +495,7 @@ private fun StatusPage(
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
+    var showArchive by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(8_000)
@@ -515,8 +516,8 @@ private fun StatusPage(
             Column {
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text("Текущее состояние системы", color = Muted, fontSize = 12.sp)
-            ArchiveSettingsPanel(app)
             }
+            TextButton(onClick = { showArchive = true }) { Text("Архив", color = Cyan) }
             Text(if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна", color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -600,6 +601,9 @@ private fun StatusPage(
         }
     }
         }
+    if (showArchive) {
+        ArchiveBrowserDialog(app = app, onDismiss = { showArchive = false })
+    }
     if (showTestPanel) {
         AlertDialog(
             onDismissRequest = { showTestPanel = false },
