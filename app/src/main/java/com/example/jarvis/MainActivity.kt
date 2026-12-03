@@ -515,6 +515,7 @@ private fun StatusPage(
             Column {
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text("Текущее состояние системы", color = Muted, fontSize = 12.sp)
+            ArchiveSettingsPanel(app)
             }
             Text(if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна", color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
         }
