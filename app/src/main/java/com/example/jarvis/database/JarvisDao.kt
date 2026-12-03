@@ -67,4 +67,41 @@ interface JarvisDao {
 
     @Query("DELETE FROM scenario_experiences")
     suspend fun clearScenarioExperiences()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertArchiveEntry(entry: ArchiveEntryEntity): Long
+
+    @Query("SELECT * FROM archive_entries ORDER BY createdAt DESC LIMIT :limit")
+    fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>>
+
+    @Query("SELECT * FROM archive_entries WHERE category = :category ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity>
+
+    @Query("SELECT * FROM archive_entries WHERE important = 1 ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getImportantArchive(limit: Int = 500): List<ArchiveEntryEntity>
+
+    @Query("SELECT * FROM archive_entries WHERE createdAt BETWEEN :from AND :to ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getArchiveByDateRange(from: Long, to: Long, limit: Int = 500): List<ArchiveEntryEntity>
+
+    @Query("SELECT * FROM archive_entries WHERE title LIKE '%' || :query || '%' OR content LIKE '%' || :query || '%' OR contactName LIKE '%' || :query || '%' ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun searchArchive(query: String, limit: Int = 200): List<ArchiveEntryEntity>
+
+    @Query("UPDATE archive_entries SET important = :important WHERE id = :id")
+    suspend fun setArchiveImportant(id: Long, important: Boolean)
+
+    @Query("DELETE FROM archive_entries WHERE id = :id")
+    suspend fun deleteArchiveEntry(id: Long)
+
+    @Query("""
+        DELETE FROM archive_entries
+        WHERE important = 0
+          AND retentionPolicy != 'PERMANENT'
+          AND createdAt < CASE retentionPolicy
+              WHEN 'WEEK' THEN :now - 604800000
+              WHEN 'MONTH' THEN :now - 2592000000
+              WHEN 'THREE_MONTHS' THEN :now - 7776000000
+              ELSE :now - 15552000000
+          END
+    """)
+    suspend fun purgeExpiredArchiveEntries(now: Long): Int
 }
