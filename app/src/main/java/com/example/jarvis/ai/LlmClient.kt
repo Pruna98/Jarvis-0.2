@@ -106,7 +106,6 @@ class LlmClient(context: Context) {
     fun configurationStatus(): String {
         val selection = settings.snapshot()
         return buildList {
-            add("OpenRouter: полностью удалён.")
             add("GPT API: ${if (selection.paidEnabled) "включён вручную" else "выключен"}")
             add("Ключ OpenAI: ${if (selection.apiKey.isNotBlank()) "сохранён локально (значение скрыто)" else "не добавлен"}")
             add("Личные архивы, история и профиль голоса в GPT не передаются.")
