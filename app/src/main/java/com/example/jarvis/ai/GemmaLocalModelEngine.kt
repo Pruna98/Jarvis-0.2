@@ -47,6 +47,7 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
                 lastError = "Файл ${variant.title} ещё не загружен."
                 return@withContext null
             }
+            if (variant == GemmaVariant.E4B && loadedVariant != null && loadedVariant != variant) closeCurrent()
             if (variant == GemmaVariant.E4B && !hasMemoryHeadroom()) {
                 lastError = "Для безопасной загрузки E4B сейчас недостаточно свободной оперативной памяти."
                 return@withContext null
@@ -78,9 +79,11 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
             val complexity = taskText.length > 900 ||
                 listOf("сравни", "проанализируй", "спланируй", "архитектур", "ошибк", "код", "несколько этапов")
                     .any { taskText.contains(it, ignoreCase = true) }
-            if (complexity && modelStore.isInstalled(GemmaVariant.E4B) && hasMemoryHeadroom()) {
-                GemmaVariant.E4B
-            } else if (modelStore.isInstalled(GemmaVariant.E2B)) {
+            if (complexity && modelStore.isInstalled(GemmaVariant.E4B)) {
+                if (loadedVariant != null && loadedVariant != GemmaVariant.E4B) closeCurrent()
+                if (hasMemoryHeadroom()) return@withContext GemmaVariant.E4B
+            }
+            if (modelStore.isInstalled(GemmaVariant.E2B)) {
                 GemmaVariant.E2B
             } else if (modelStore.isInstalled(GemmaVariant.E4B) && hasMemoryHeadroom()) {
                 GemmaVariant.E4B
