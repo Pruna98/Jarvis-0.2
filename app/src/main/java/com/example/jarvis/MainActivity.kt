@@ -301,7 +301,10 @@ private fun JarvisDashboard(
     onVoiceToggle: () -> Unit,
     onSend: () -> Unit,
     onRate: (Int) -> Unit,
-    modelPerformance: String
+    modelPerformance: String,
+    diagnosticsText: String,
+    diagnosticsRunning: Boolean,
+    onRunDiagnostics: () -> Unit
 ) {
     val pager = rememberPagerState(pageCount = { 3 })
     var pulse by remember { mutableFloatStateOf(0f) }
