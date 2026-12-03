@@ -32,7 +32,7 @@ fun buildConfigString(value: String): String {
 val llmBaseUrl = readSecret("LLM_BASE_URL", "LLM_BASE_URL")
     .ifBlank { "https://api.openai.com/v1" }
 val llmApiKey = readSecret("LLM_API_KEY", "LLM_API_KEY")
-val llmModel = readSecret("LLM_MODEL", "LLM_MODEL").ifBlank { "gpt-4o-mini" }
+val llmModel = readSecret("LLM_MODEL", "LLM_MODEL").ifBlank { "gpt-4.1-mini" }
 val elevenLabsApiKey = readSecret("ELEVENLABS_API_KEY", "ELEVENLABS_API_KEY")
 val elevenLabsVoiceId = readSecret("ELEVENLABS_VOICE_ID", "ELEVENLABS_VOICE_ID")
 
@@ -44,8 +44,8 @@ android {
         applicationId = "com.example.jarvis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "LLM_BASE_URL", buildConfigString(llmBaseUrl))
