@@ -89,7 +89,7 @@ class JarvisVoiceService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
-            CHANNEL_ID, "Голосовой помощник Jarvis", NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, "Голосовой помощник Джарвис", NotificationManager.IMPORTANCE_LOW
         ).apply { description = "Уведомление активного голосового помощника" }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
@@ -101,7 +101,7 @@ class JarvisVoiceService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        return builder.setContentTitle("JarvisAgent")
+        return builder.setContentTitle("Джарвис")
             .setContentText("Ожидание обращения «Джарвис»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
@@ -161,6 +161,7 @@ class JarvisVoiceService : Service() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("ru", "RU").toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
