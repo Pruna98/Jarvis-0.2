@@ -75,7 +75,7 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
 
     override suspend fun generate(prompt: String): String? {
         val selected = withContext(dispatcher) {
-            val taskText = prompt.substringAfter("ЦЕЛЬ:", prompt).substringBefore("\\nОПЫТ:")
+            val taskText = prompt.substringAfter("ЦЕЛЬ:", prompt).substringBefore("\nОПЫТ:")
             val complexity = taskText.length > 900 ||
                 listOf("сравни", "проанализируй", "спланируй", "архитектур", "ошибк", "код", "несколько этапов")
                     .any { taskText.contains(it, ignoreCase = true) }
