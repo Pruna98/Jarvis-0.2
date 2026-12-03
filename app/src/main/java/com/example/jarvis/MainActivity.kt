@@ -46,6 +46,7 @@ import com.example.jarvis.voice.JarvisVoiceService
 import com.example.jarvis.device.DeviceStateMonitor
 import com.example.jarvis.ai.GemmaModelStore
 import com.example.jarvis.ai.GemmaVariant
+import com.example.jarvis.ai.CloudModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -498,6 +499,7 @@ private fun StatusPage(
     }
     val app = context.applicationContext as JarvisApplication
     val paidEnabled = remember { app.llmClient.isPaidEnabled() }
+    val enabledCloud = remember { app.llmClient.enabledCloudModels() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .background(Color.Black).padding(horizontal = 14.dp)
@@ -513,7 +515,7 @@ private fun StatusPage(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile("CPU", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.weight(1f))
-            MetricTile("ОЗУ", "${device.availableRamMb / 1024} ГБ", "Свободно", Modifier.weight(1f))
+            MetricTile("ОЗУ", "${String.format(java.util.Locale.US, "%.1f", device.availableRamMb / 1024.0)} / ${String.format(java.util.Locale.US, "%.1f", device.totalRamMb / 1024.0)} ГБ", "Свободно / всего", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricTile("Заряд", device.batteryPercent?.let { "$it%" } ?: "—", if (device.charging) "Заряжается" else "Не на зарядке", Modifier.weight(1f))
@@ -552,9 +554,9 @@ private fun StatusPage(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatsPanel("Облачные модели") {
-                    ModelStateRow("Gemini", "Провайдер не подключён")
-                    ModelStateRow("Groq", "Провайдер не подключён")
-                    ModelStateRow("GPT", if (paidEnabled) "Включён" else "Выключен")
+                    ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена / нет ключа")
+                    ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен / нет ключа")
+                    ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
                 }
             }
         }
@@ -640,7 +642,7 @@ private fun GemmaModelCard(
             when {
                 downloading -> "Загрузка: ${(progress * 100).toInt()}%"
                 installed -> "Установлена · файл проверен"
-                variant == GemmaVariant.E4B -> "3,66 ГБ · требуется много свободной RAM"
+                variant == GemmaVariant.E4B -> "3,66 ГБ · минимум 12 ГБ RAM; запуск зависит от свободной памяти"
                 else -> "2,59 ГБ · компактная модель"
             },
             color = Muted,
