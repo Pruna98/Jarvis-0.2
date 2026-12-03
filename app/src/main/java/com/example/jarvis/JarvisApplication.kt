@@ -7,6 +7,7 @@ import com.example.jarvis.ai.GemmaLocalModelEngine
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisDatabase
 import com.example.jarvis.database.JarvisRepository
+import com.example.jarvis.database.ArchiveSettingsStore
 import com.example.jarvis.core.JarvisEngine
 import com.example.jarvis.pairing.PairingManager
 import com.example.jarvis.updater.ApkInstaller
@@ -24,6 +25,9 @@ class JarvisApplication : Application() {
         private set
 
     lateinit var repository: JarvisRepository
+        private set
+
+    lateinit var archiveSettings: ArchiveSettingsStore
         private set
 
     lateinit var llmClient: LlmClient
@@ -58,9 +62,12 @@ class JarvisApplication : Application() {
 
         database = JarvisDatabase.getDatabase(this)
         repository = JarvisRepository(database.jarvisDao())
-        // Default archive retention is six months. Important and permanent entries are never purged.
+        archiveSettings = ArchiveSettingsStore(this)
+        // The global active period only controls when records are compressed.
+        // No archive entry is automatically deleted.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { repository.purgeExpiredArchiveEntries() }
+            val cutoff = archiveSettings.getCompressionCutoff()
+            if (cutoff != null) runCatching { repository.compactArchive(cutoff) }
         }
 
         llmClient = LlmClient(this)
