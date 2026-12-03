@@ -74,9 +74,10 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
 
     override suspend fun generate(prompt: String): String? {
         val selected = withContext(dispatcher) {
-            val complexity = prompt.length > 1800 ||
+            val taskText = prompt.substringAfter("ЦЕЛЬ:", prompt).substringBefore("\\nОПЫТ:")
+            val complexity = taskText.length > 900 ||
                 listOf("сравни", "проанализируй", "спланируй", "архитектур", "ошибк", "код", "несколько этапов")
-                    .any { prompt.contains(it, ignoreCase = true) }
+                    .any { taskText.contains(it, ignoreCase = true) }
             if (complexity && modelStore.isInstalled(GemmaVariant.E4B) && hasMemoryHeadroom()) {
                 GemmaVariant.E4B
             } else if (modelStore.isInstalled(GemmaVariant.E2B)) {
