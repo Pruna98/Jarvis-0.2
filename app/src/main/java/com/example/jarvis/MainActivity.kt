@@ -495,6 +495,10 @@ private fun StatusPage(
     var showTestPanel by remember { mutableStateOf(false) }
     var benchmarkRunning by remember { mutableStateOf(false) }
     var benchmarkText by remember { mutableStateOf("Сравнительный тест Gemma ещё не запускался.") }
+    val app = context.applicationContext as JarvisApplication
+    val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
+    var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
+    var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(8_000)
@@ -503,10 +507,6 @@ private fun StatusPage(
             enabledCloud = app.llmClient.enabledCloudModels()
         }
     }
-    val app = context.applicationContext as JarvisApplication
-    val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
-    var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
-    var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .background(Color.Black).padding(horizontal = 14.dp)
