@@ -174,7 +174,7 @@ class LlmClient(context: Context) {
                 )
             )
             val model = preferences.getString("last_successful_model", "бесплатная модель")
-            "УСПЕХ: бесплатный API ответил. Модель: $model. Ответ: ${answer.take(80)}"
+            "УСПЕХ: API ответил. Активная модель: $model. Ответ: ${answer.take(80)}"
         } catch (error: Exception) {
             "ОШИБКА LLM: ${error.message?.take(350) ?: error.javaClass.simpleName}"
         }
