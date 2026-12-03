@@ -343,8 +343,8 @@ private fun JarvisDashboard(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend, onRate)
-                else -> AnalyticsPage(messages, modelPerformance)
+                1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend)
+                else -> AnalyticsPage(messages, modelPerformance, onRate)
             }
         }
         if (setupVisible) {
@@ -377,7 +377,7 @@ private fun JarvisDashboard(
 private fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
     busy: Boolean, voiceRunning: Boolean, pulse: Float, onVoiceToggle: () -> Unit,
-    onSend: () -> Unit, onRate: (Int) -> Unit
+    onSend: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         CoreVisual(pulse, Modifier.fillMaxSize())
@@ -442,12 +442,7 @@ private fun MainPage(
                 TextButton(onClick = onVoiceToggle) {
                     Text(if (voiceRunning) "Голос активен · выключить" else "Включить голос", color = Cyan)
                 }
-                Spacer(Modifier.width(10.dp))
-                (1..5).forEach { score ->
-                    TextButton(onClick = { onRate(score) }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                        Text("$score", color = Muted)
-                    }
-                }
+
             }
         }
     }
@@ -742,7 +737,7 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String) {
+private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String, onRate: (Int) -> Unit) {
     val context = LocalContext.current
     val settings = remember { ModelSettingsStore(context) }
     val initial = remember { settings.snapshot() }
@@ -773,7 +768,14 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ОЦЕНКА ВЫПОЛНЕННЫХ ЗАДАЧ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Оценки 1–5 сохраняются в локальной памяти и помогают выявлять удачные и неудачные сценарии.", color = Color.White, fontSize = 13.sp)
+                Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    (1..5).forEach { score ->
+                        TextButton(onClick = { onRate(score) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text(score.toString(), color = Cyan, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 Text("Сообщений в текущем сеансе: ${messages.size}", color = Muted, fontSize = 10.sp)
             }
         }
