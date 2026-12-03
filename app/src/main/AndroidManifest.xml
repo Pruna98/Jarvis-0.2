@@ -45,6 +45,8 @@
     </queries>
 
     <application
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         android:name=".JarvisApplication"
         android:allowBackup="false"
         android:icon="@drawable/ic_jarvis"
