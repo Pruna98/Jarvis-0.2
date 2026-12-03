@@ -21,13 +21,6 @@ jobs:
     name: Create Android APK
     runs-on: ubuntu-latest
 
-    env:
-      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
-      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-      LLM_MODEL: ${{ secrets.LLM_MODEL }}
-      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-      ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
