@@ -142,11 +142,12 @@ class JarvisEngine(
 
         val raw = try {
             llmClient.ask(messages)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             val fallback = if (localModel.isReady()) {
                 localModel.generate(currentGoal) ?: "Не удалось получить ответ от языковой модели."
             } else {
-                "Не удалось подключиться к языковой модели. Проверьте интернет, адрес API и настройки модели. Я сохранил ваш запрос, но не буду делать вид, что выполнил задачу."
+                val detail = error.message?.take(350) ?: error.javaClass.simpleName
+                "Не удалось связаться с языковой моделью. Причина: $detail. Проверьте интернет, LLM_BASE_URL, LLM_MODEL и LLM_API_KEY. Запрос сохранён; никаких действий не выполнено."
             }
             return JarvisEngineResponse(fallback)
         }
