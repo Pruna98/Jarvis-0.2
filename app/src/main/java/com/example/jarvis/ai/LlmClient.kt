@@ -122,7 +122,7 @@ class LlmClient(context: Context) {
     }
 
     private fun requestGemini(apiKey: String, messages: List<LlmMessage>): String {
-        val systemText = messages.filter { it.role == "system" }.joinToString("\\n") { it.content }
+        val systemText = messages.filter { it.role == "system" }.joinToString("\n") { it.content }
         val contents = JSONArray()
         messages.filter { it.role != "system" }.forEach { message ->
             contents.put(JSONObject().put("role", if (message.role == "assistant") "model" else "user")
@@ -170,7 +170,7 @@ class LlmClient(context: Context) {
             "GPT: " + if (state.paidEnabled && state.apiKey.isNotBlank()) "включён вручную" else "выключен",
             "API-ключи зашифрованы Android Keystore.",
             "Автоматическая передача архива, Room и истории запрещена."
-        ).joinToString("\\n")
+        ).joinToString("\n")
     }
 
     fun performanceSummary(): String =
@@ -186,7 +186,7 @@ class LlmClient(context: Context) {
             } catch (error: Exception) {
                 model.name + ": ошибка — " + (error.message?.take(160) ?: error.javaClass.simpleName)
             }
-        }.joinToString("\\n")
+        }.joinToString("\n")
     }
     fun shutdown() {
         client.dispatcher.cancelAll()
