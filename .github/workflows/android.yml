@@ -1,6 +1,10 @@
 
 name: JarvisAgent Android Build
 
+concurrency:
+  group: jarvis-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
