@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -425,7 +426,7 @@ private fun StatusPage(
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).padding(top = 42.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("СИСТЕМА", color = Cyan, fontSize = 22.sp, letterSpacing = 4.sp)
         Text("Состояние компонентов и разрешений", color = Muted)
         StatusCard("Микрофон", mic, if (mic) "Доступ разрешён" else "Требуется разрешение", requestMic)
