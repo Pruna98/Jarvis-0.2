@@ -145,14 +145,25 @@ class JarvisEngine(
             }
         }
 
+        // При ручном включении GPT отправляем только текущую явно сформулированную команду.
+        // Личная история, Room, навыки, архивы и контекст прошлых разговоров остаются на устройстве.
         val raw = try {
-            llmClient.ask(messages)
+            if (llmClient.isPaidEnabled()) {
+                llmClient.ask(
+                    listOf(
+                        LlmMessage("system", systemPrompt),
+                        LlmMessage("user", currentGoal)
+                    )
+                )
+            } else {
+                throw java.io.IOException("Облачный GPT выключен; личные данные остаются локально.")
+            }
         } catch (error: Exception) {
             val fallback = if (localModel.isReady()) {
                 localModel.generate(currentGoal) ?: "Не удалось получить ответ от языковой модели."
             } else {
                 val detail = error.message?.take(350) ?: error.javaClass.simpleName
-                "Не удалось связаться с языковой моделью. Причина: $detail. Проверьте интернет и OPENROUTER_API_KEY в GitHub Secrets. Платный переход отключён; никаких действий не выполнено."
+                "Не удалось связаться с языковой моделью. Причина: $detail. GPT выключен или недоступен. Проверьте локальные функции и настройки подключения. Никакие личные архивы не отправлялись."
             }
             return JarvisEngineResponse(fallback)
         }
