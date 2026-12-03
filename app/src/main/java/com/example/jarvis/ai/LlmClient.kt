@@ -47,7 +47,11 @@ class LlmClient {
         }
 
         require(model.isNotBlank()) {
-            "Не указана модель LLM"
+            "Не указана модель LLM. Проверьте LLM_MODEL в настройках сборки."
+        }
+
+        require(apiKey.isNotBlank()) {
+            "Не задан ключ LLM_API_KEY. Добавьте ключ провайдера в GitHub Secrets и пересоберите APK."
         }
 
         require(messages.isNotEmpty()) {
