@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "JarvisAgent"
+rootProject.name = "Jarvis-0.5"
 include(":app")
