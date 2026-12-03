@@ -28,11 +28,23 @@ class ElevenLabsTts(context: Context) {
             ready = status == TextToSpeech.SUCCESS
             initializationFailed = !ready
             if (ready) {
-                val result = engine?.setLanguage(Locale("ru", "RU"))
-                if (result == TextToSpeech.LANG_MISSING_DATA ||
-                    result == TextToSpeech.LANG_NOT_SUPPORTED
-                ) {
+                // Use only an already installed offline Russian voice.
+                val offlineRussianVoice = engine?.voices
+                    ?.firstOrNull {
+                        it.locale.language == "ru" && !it.isNetworkConnectionRequired
+                    }
+                if (offlineRussianVoice == null) {
                     initializationFailed = true
+                    ready = false
+                } else {
+                    engine?.voice = offlineRussianVoice
+                    val result = engine?.setLanguage(Locale("ru", "RU"))
+                    if (result == TextToSpeech.LANG_MISSING_DATA ||
+                        result == TextToSpeech.LANG_NOT_SUPPORTED
+                    ) {
+                        initializationFailed = true
+                        ready = false
+                    }
                 }
             }
         }
