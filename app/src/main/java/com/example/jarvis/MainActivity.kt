@@ -269,12 +269,7 @@ class MainActivity : ComponentActivity() {
             }
             if (response.pendingActions.isNotEmpty()) {
                 val automatic = response.pendingActions.filter { item ->
-                    when (item.action) {
-                        is com.example.jarvis.core.JarvisAction.OpenApp,
-                        com.example.jarvis.core.JarvisAction.Back,
-                        com.example.jarvis.core.JarvisAction.Home -> true
-                        else -> false
-                    }
+                    jarvis.engine.isPreapprovedSafeAction(item.action)
                 }
                 val needsConfirmation = response.pendingActions - automatic.toSet()
                 if (automatic.isNotEmpty()) {
