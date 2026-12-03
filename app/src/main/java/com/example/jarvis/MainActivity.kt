@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var accessibilityGranted by mutableStateOf(false)
     private var diagnosticsText by mutableStateOf("Диагностика ещё не запускалась.")
     private var diagnosticsRunning by mutableStateOf(false)
+    private var startupVoiceCheckDone = false
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -164,6 +165,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshReadiness()
+        if (!startupVoiceCheckDone) {
+            startupVoiceCheckDone = true
+            if (micGranted && !voiceRunning) startVoiceService()
+        }
         setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
     }
 
