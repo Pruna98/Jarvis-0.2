@@ -29,6 +29,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -438,28 +440,22 @@ private fun MainPage(
 private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val cx = size.width / 2f
-        val cy = size.height / 2f
-        val radius = size.minDimension * .27f
-        drawCircle(Cyan.copy(alpha = .08f), radius * 1.65f, Offset(cx, cy))
-        drawCircle(Cyan.copy(alpha = .22f), radius * 1.28f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
-        drawCircle(Cyan.copy(alpha = .55f), radius, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        drawCircle(Color(0xFFB7FBFF).copy(alpha = .35f), radius * .62f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-        for (i in 0 until 6) {
-            val a = pulse + i * (Math.PI.toFloat() / 3f)
-            val x = cx + cos(a) * radius * 1.12f
-            val y = cy + sin(a) * radius * 1.12f
-            drawLine(Cyan.copy(alpha = .5f), Offset(cx, cy), Offset(x, y), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(Cyan, 3.dp.toPx(), Offset(x, y))
+        val cy = size.height * .36f
+        val radius = size.minDimension * .19f
+        drawCircle(Cyan.copy(alpha = .045f), radius * 2.8f, Offset(cx, cy))
+        drawCircle(Color(0xFF1689C9).copy(alpha = .08f), radius * 1.8f, Offset(cx, cy))
+        listOf(-28f, 28f, 88f).forEachIndexed { index, angle ->
+            rotate(angle + (if (index == 1) pulse * 1.5f else 0f), Offset(cx, cy)) {
+                drawOval(
+                    color = Cyan.copy(alpha = .25f + index * .035f),
+                    topLeft = Offset(cx - radius * 1.9f, cy - radius * .62f),
+                    size = Size(radius * 3.8f, radius * 1.24f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (1.1f + index * .25f).dp.toPx())
+                )
+            }
         }
-        drawCircle(Color.White.copy(alpha = .7f), radius * (.22f + .025f * sin(pulse * 2)), Offset(cx, cy))
-        for (i in 0 until 48) {
-            val a = i * (Math.PI.toFloat() * 2f / 48f)
-            val inner = radius * 1.42f
-            val outer = inner + if (i % 4 == 0) 10.dp.toPx() else 4.dp.toPx()
-            drawLine(Cyan.copy(alpha = if (i % 4 == 0) .65f else .22f),
-                Offset(cx + cos(a) * inner, cy + sin(a) * inner),
-                Offset(cx + cos(a) * outer, cy + sin(a) * outer), 1.dp.toPx())
-        }
+        drawCircle(Color(0xFF5ADFFF).copy(alpha = .18f), radius * .42f, Offset(cx, cy))
+        drawCircle(Color(0xFFBDF8FF).copy(alpha = .72f), radius * .12f, Offset(cx, cy))
     }
 }
 
@@ -636,7 +632,7 @@ private fun GemmaModelCard(
             fontSize = 9.sp
         )
         if (downloading) {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Cyan)
+            LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth(), color = Cyan)
         } else if (!installed) {
             TextButton(onClick = onDownload, contentPadding = PaddingValues(0.dp)) {
                 Text("Загрузить модель", color = Cyan, fontSize = 10.sp)
