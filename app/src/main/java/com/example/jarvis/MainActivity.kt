@@ -558,9 +558,9 @@ private fun StatusPage(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatsPanel("Облачные модели") {
-                    ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена / нет ключа")
-                    ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен / нет ключа")
-                    ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                    ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) if (device.internetConnected) "Включена · сеть есть" else "Включена · нет сети" else "Выключена / нет ключа")
+                    ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) if (device.internetConnected) "Включён · сеть есть" else "Включён · нет сети" else "Выключен / нет ключа")
+                    ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) if (device.internetConnected) "Включён · сеть есть" else "Включён · нет сети" else "Выключен")
                 }
             }
         }
@@ -568,6 +568,7 @@ private fun StatusPage(
             Column(Modifier.weight(1f)) {
                 StatsPanel("Устройство") {
                     InfoLine("Память", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ свободно / всего")
+                    InfoLine("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
                     InfoLine("Микрофон", if (mic) "Доступен" else "Нет доступа")
                     InfoLine("Спец. возможности", if (accessibility) "Включены" else "Выключены")
                     InfoLine("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
