@@ -51,7 +51,8 @@ class GemmaModelStore(context: Context) {
 
     fun isInstalled(variant: GemmaVariant): Boolean {
         val file = modelFile(variant)
-        return file.isFile && file.length() == variant.expectedBytes
+        val marker = File(modelDir, variant.fileName + ".verified")
+        return file.isFile && file.length() == variant.expectedBytes && marker.isFile && marker.readText().trim().equals(variant.sha256, ignoreCase = true)
     }
 
     fun availableBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
@@ -109,12 +110,15 @@ class GemmaModelStore(context: Context) {
                 partial.delete()
                 throw IllegalStateException("Не удалось сохранить проверенную модель.")
             }
+            File(modelDir, variant.fileName + ".verified").writeText(variant.sha256)
         }
         target
     }
 
     fun delete(variant: GemmaVariant): Boolean {
         val file = modelFile(variant)
-        return !file.exists() || file.delete()
+        val removed = !file.exists() || file.delete()
+        File(modelDir, variant.fileName + ".verified").delete()
+        return removed
     }
 }
