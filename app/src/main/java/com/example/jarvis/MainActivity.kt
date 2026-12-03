@@ -265,7 +265,22 @@ class MainActivity : ComponentActivity() {
                 chatMessages.add(ChatMessage("Джарвис", response.message))
                 jarvis.tts.speak(response.message)
             }
-            if (response.pendingActions.isNotEmpty()) pendingPlan = response.pendingActions
+            if (response.pendingActions.isNotEmpty()) {
+                val automatic = response.pendingActions.filter { item ->
+                    when (item.action) {
+                        is com.example.jarvis.core.JarvisAction.OpenApp,
+                        com.example.jarvis.core.JarvisAction.Back,
+                        com.example.jarvis.core.JarvisAction.Home -> true
+                        else -> false
+                    }
+                }
+                val needsConfirmation = response.pendingActions - automatic.toSet()
+                if (automatic.isNotEmpty()) {
+                    chatMessages.add(ChatMessage("Джарвис", "Выполняю заранее разрешённые безопасные действия."))
+                    executePlan(automatic)
+                }
+                if (needsConfirmation.isNotEmpty()) pendingPlan = needsConfirmation
+            }
         } catch (e: Exception) {
             chatMessages.add(ChatMessage("Джарвис", "Ошибка обработки: ${e.message ?: "неизвестная ошибка"}"))
         } finally { isBusy = false }
