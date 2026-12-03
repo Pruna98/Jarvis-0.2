@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 /**
  * Локальная запись архива. Содержимое не передаётся облачным моделям автоматически.
- * retentionPolicy: WEEK, MONTH, THREE_MONTHS, SIX_MONTHS или PERMANENT.
+ * Срок активного хранения задаётся один раз для всего архива в ArchiveSettingsStore.
  */
 @Entity(
     tableName = "archive_entries",
@@ -24,6 +24,5 @@ data class ArchiveEntryEntity(
     val content: String,
     val createdAt: Long = System.currentTimeMillis(),
     val important: Boolean = false,
-    val retentionPolicy: String = "SIX_MONTHS",
     val audioFilePath: String? = null
 )
