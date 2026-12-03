@@ -42,6 +42,9 @@ import com.example.jarvis.ai.ModelSettingsStore
 import androidx.compose.ui.platform.LocalContext
 import com.example.jarvis.voice.JarvisVoiceService
 import com.example.jarvis.device.DeviceStateMonitor
+import com.example.jarvis.ai.GemmaModelStore
+import com.example.jarvis.ai.GemmaVariant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -468,6 +471,13 @@ private fun StatusPage(
 ) {
     val context = LocalContext.current
     val monitor = remember { DeviceStateMonitor(context) }
+    val modelStore = remember { GemmaModelStore(context) }
+    val scope = rememberCoroutineScope()
+    var e2bInstalled by remember { mutableStateOf(modelStore.isInstalled(GemmaVariant.E2B)) }
+    var e4bInstalled by remember { mutableStateOf(modelStore.isInstalled(GemmaVariant.E4B)) }
+    var downloading by remember { mutableStateOf<GemmaVariant?>(null) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var downloadMessage by remember { mutableStateOf("") }
     var device by remember { mutableStateOf(monitor.snapshot()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -501,8 +511,32 @@ private fun StatusPage(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatsPanel("Локальные модели") {
-                    ModelStateRow("Gemma E2B", "Модель ещё не установлена")
-                    ModelStateRow("Gemma E4B", "Модель ещё не установлена")
+                    GemmaModelCard(GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress, onDownload = {
+                        if (downloading == null) scope.launch {
+                            downloading = GemmaVariant.E2B; downloadProgress = 0f; downloadMessage = ""
+                            try {
+                                modelStore.download(GemmaVariant.E2B) { done, total ->
+                                    scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
+                                }
+                                e2bInstalled = true
+                                downloadMessage = "Gemma E2B установлена и проверена."
+                            } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E2B" }
+                            finally { downloading = null }
+                        }
+                    })
+                    GemmaModelCard(GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress, onDownload = {
+                        if (downloading == null) scope.launch {
+                            downloading = GemmaVariant.E4B; downloadProgress = 0f; downloadMessage = ""
+                            try {
+                                modelStore.download(GemmaVariant.E4B) { done, total ->
+                                    scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
+                                }
+                                e4bInstalled = true
+                                downloadMessage = "Gemma E4B установлена и проверена."
+                            } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E4B" }
+                            finally { downloading = null }
+                        }
+                    })
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -536,6 +570,7 @@ private fun StatusPage(
                 Text("Телефон сообщает: ${device.thermalStatus.lowercase()}. Джарвис предупреждает о нагреве; охлаждение остаётся под вашим контролем.", color = Color(0xFFFFC08A), modifier = Modifier.padding(12.dp), fontSize = 12.sp)
             }
         }
+        if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
             TextButton(onClick = refresh) { Text("Обновить", color = Cyan) }
@@ -576,6 +611,38 @@ private fun StatsPanel(title: String, content: @Composable ColumnScope.() -> Uni
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             content()
+        }
+    }
+}
+
+@Composable
+private fun GemmaModelCard(
+    variant: GemmaVariant,
+    installed: Boolean,
+    downloading: Boolean,
+    progress: Float,
+    onDownload: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(variant.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            when {
+                downloading -> "Загрузка: ${(progress * 100).toInt()}%"
+                installed -> "Установлена · файл проверен"
+                variant == GemmaVariant.E4B -> "3,66 ГБ · требуется много свободной RAM"
+                else -> "2,59 ГБ · компактная модель"
+            },
+            color = Muted,
+            fontSize = 9.sp
+        )
+        if (downloading) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Cyan)
+        } else if (!installed) {
+            TextButton(onClick = onDownload, contentPadding = PaddingValues(0.dp)) {
+                Text("Загрузить модель", color = Cyan, fontSize = 10.sp)
+            }
+        } else {
+            Text("Готова к запуску по запросу", color = Color(0xFF42E69A), fontSize = 9.sp)
         }
     }
 }
