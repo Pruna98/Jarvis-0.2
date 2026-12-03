@@ -441,7 +441,7 @@ private fun StatusPage(
         StatusCard("Уведомления", notifications, if (notifications) "Доступ разрешён" else "Требуется разрешение", requestNotifications)
         StatusCard("Специальные возможности", accessibility, if (accessibility) "Служба включена" else "Нужно включить в настройках Android", openAccessibility)
         StatusCard("Голосовой сервис", voice, if (voice) "Ожидает фразу «Джарвис»" else "Остановлен", refresh)
-        StatusCard("OpenAI API", true, "Настройки сборки подключены; доступность ключа проверяется запросом", refresh)
+        StatusCard("OpenRouter — бесплатные модели", true, "Автоматический подбор или выбор одной бесплатной модели; платный маршрут отдельно отключён", refresh)
         StatusCard("Память Room", true, "Локальная база данных приложения", refresh)
         StatusCard("ElevenLabs", true, "При ошибке используется системный синтез речи", refresh)
         OutlinedButton(onClick = refresh) { Text("Обновить разрешения") }
