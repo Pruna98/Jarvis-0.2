@@ -189,6 +189,11 @@ class JarvisEngine(
         val limit = if (deepReasoning || coding) 2 else 1
         return preferred.filter { it in available }.take(limit).ifEmpty { available.take(1) }
     }
+    fun isPreapprovedSafeAction(action: JarvisAction): Boolean = when (action) {
+        is JarvisAction.OpenApp, JarvisAction.Back, JarvisAction.Home -> true
+        else -> false
+    }
+
     private fun parsePlannerResponse(raw: String): Pair<String, List<PendingJarvisAction>> {
         val cleaned = raw.trim()
             .removePrefix("```json")
