@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.jarvis.voice.JarvisVoiceService
 import com.example.jarvis.device.DeviceStateMonitor
 import com.example.jarvis.ai.GemmaModelStore
+import com.example.jarvis.ai.GemmaBenchmarkRunner
 import com.example.jarvis.ai.GemmaVariant
 import com.example.jarvis.ai.CloudModel
 import kotlinx.coroutines.Dispatchers
@@ -492,6 +493,8 @@ private fun StatusPage(
     var downloadMessage by remember { mutableStateOf("") }
     var device by remember { mutableStateOf(monitor.snapshot()) }
     var showTestPanel by remember { mutableStateOf(false) }
+    var benchmarkRunning by remember { mutableStateOf(false) }
+    var benchmarkText by remember { mutableStateOf("Сравнительный тест Gemma ещё не запускался.") }
     LaunchedEffect(Unit) {
         while (true) {
             delay(8_000)
@@ -499,6 +502,7 @@ private fun StatusPage(
         }
     }
     val app = context.applicationContext as JarvisApplication
+    val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     val paidEnabled = remember { app.llmClient.isPaidEnabled() }
     val enabledCloud = remember { app.llmClient.enabledCloudModels() }
     Column(
@@ -597,8 +601,38 @@ private fun StatusPage(
         AlertDialog(
             onDismissRequest = { showTestPanel = false },
             title = { Text("Тестирование Джарвиса") },
-            text = { Text(diagnosticsText, color = Color.White) },
-            confirmButton = { TextButton(onClick = { showTestPanel = false }) { Text("Закрыть") } }
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(diagnosticsText, color = Color.White)
+                    Text(benchmarkText, color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        enabled = !benchmarkRunning,
+                        onClick = {
+                            scope.launch {
+                                benchmarkRunning = true
+                                benchmarkText = "Тестирую E2B и E4B по очереди. Не закрывайте приложение."
+                                try {
+                                    val results = benchmarkRunner.run(GemmaBenchmarkRunner.DEFAULT_TEST_PROMPT)
+                                    benchmarkText = results.joinToString("\\n\\n") { result ->
+                                        val duration = result.elapsedMs?.let { (it / 1000.0).toString() + " с" } ?: "нет ответа"
+                                        result.variant.title + ": " + duration +
+                                            "\\nRAM до/после: " + result.availableRamBeforeMb + " / " + result.availableRamAfterMb + " МБ" +
+                                            (result.failure?.let { "\\nПричина: " + it } ?: "") +
+                                            (result.answer?.let { "\\nОтвет: " + it.take(500) } ?: "")
+                                    }
+                                } catch (error: Exception) {
+                                    benchmarkText = "Ошибка тестирования: " + (error.message ?: error.javaClass.simpleName)
+                                } finally { benchmarkRunning = false }
+                            }
+                        }
+                    ) { Text(if (benchmarkRunning) "Тест…" else "Сравнить Gemma") }
+                    TextButton(onClick = { showTestPanel = false }) { Text("Закрыть") }
+                }
+            }
         )
     }
 }
