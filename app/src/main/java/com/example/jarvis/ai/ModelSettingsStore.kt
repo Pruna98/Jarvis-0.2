@@ -39,9 +39,9 @@ class ModelSettingsStore(context: Context) {
     fun snapshot(): Snapshot = Snapshot(
         paidEnabled = preferences.getBoolean(KEY_PAID_ENABLED, false),
         apiKey = readSecret(KEY_API_KEY),
-        geminiEnabled = preferences.getBoolean(KEY_GEMINI_ENABLED, true),
+        geminiEnabled = preferences.getBoolean(KEY_GEMINI_ENABLED, false),
         geminiApiKey = readSecret(KEY_GEMINI_API_KEY),
-        groqEnabled = preferences.getBoolean(KEY_GROQ_ENABLED, true),
+        groqEnabled = preferences.getBoolean(KEY_GROQ_ENABLED, false),
         groqApiKey = readSecret(KEY_GROQ_API_KEY)
     )
 
@@ -57,7 +57,7 @@ class ModelSettingsStore(context: Context) {
 
     fun setGeminiApiKey(value: String) {
         writeSecret(KEY_GEMINI_API_KEY, value)
-        if (value.isBlank()) setGeminiEnabled(false)
+        preferences.edit().putBoolean(KEY_GEMINI_ENABLED, value.isNotBlank()).apply()
     }
 
     fun setGroqEnabled(enabled: Boolean) {
@@ -66,7 +66,7 @@ class ModelSettingsStore(context: Context) {
 
     fun setGroqApiKey(value: String) {
         writeSecret(KEY_GROQ_API_KEY, value)
-        if (value.isBlank()) setGroqEnabled(false)
+        preferences.edit().putBoolean(KEY_GROQ_ENABLED, value.isNotBlank()).apply()
     }
 
     private fun readSecret(key: String): String {
