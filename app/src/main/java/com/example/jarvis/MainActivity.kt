@@ -62,11 +62,13 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             micGranted = granted
             if (granted) startVoiceService()
+            setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationsGranted = granted
+            setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         }
 
     private val voiceResponseReceiver = object : android.content.BroadcastReceiver() {
@@ -143,6 +145,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshReadiness()
+        setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
     }
 
     override fun onStop() {
@@ -293,6 +296,9 @@ private fun JarvisDashboard(
                         ReadinessLine("Микрофон", micGranted)
                         ReadinessLine("Уведомления", notificationsGranted)
                         ReadinessLine("Специальные возможности", accessibilityGranted)
+                        TextButton(onClick = onRequestMic) { Text("Запросить доступ к микрофону") }
+                        TextButton(onClick = onRequestNotifications) { Text("Разрешить уведомления") }
+                        TextButton(onClick = onOpenAccessibility) { Text("Открыть специальные возможности") }
                     }
                 },
                 confirmButton = {
