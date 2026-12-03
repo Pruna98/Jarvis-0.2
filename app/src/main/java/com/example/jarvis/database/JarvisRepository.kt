@@ -9,6 +9,46 @@ class JarvisRepository(private val dao: JarvisDao) {
     suspend fun getRecentInteractions(limit: Int = 30): List<InteractionEntity> = dao.getRecentInteractions(limit)
     suspend fun clearInteractions() = dao.clearInteractions()
 
+    suspend fun addArchiveEntry(
+        category: String,
+        title: String,
+        content: String,
+        contactName: String? = null,
+        important: Boolean = false,
+        retentionPolicy: String = "SIX_MONTHS",
+        audioFilePath: String? = null,
+        createdAt: Long = System.currentTimeMillis()
+    ): Long {
+        require(category in setOf("DAY", "NIGHT", "CALL", "NOTE")) { "Неизвестная категория архива" }
+        require(retentionPolicy in setOf("WEEK", "MONTH", "THREE_MONTHS", "SIX_MONTHS", "PERMANENT")) {
+            "Неизвестный срок хранения"
+        }
+        require(title.length <= 200 && content.length <= 100_000) { "Запись архива слишком большая" }
+        return dao.insertArchiveEntry(
+            ArchiveEntryEntity(
+                category = category,
+                contactName = contactName?.take(200),
+                title = title.trim(),
+                content = content,
+                createdAt = createdAt,
+                important = important,
+                retentionPolicy = retentionPolicy,
+                audioFilePath = audioFilePath
+            )
+        )
+    }
+
+    fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>> = dao.observeArchive(limit)
+    suspend fun getArchiveByCategory(category: String, limit: Int = 500) = dao.getArchiveByCategory(category, limit)
+    suspend fun getImportantArchive(limit: Int = 500) = dao.getImportantArchive(limit)
+    suspend fun getArchiveByDateRange(from: Long, to: Long, limit: Int = 500) =
+        dao.getArchiveByDateRange(from, to, limit)
+    suspend fun searchArchive(query: String, limit: Int = 200) = dao.searchArchive(query.trim(), limit)
+    suspend fun setArchiveImportant(id: Long, important: Boolean) = dao.setArchiveImportant(id, important)
+    suspend fun deleteArchiveEntry(id: Long) = dao.deleteArchiveEntry(id)
+    suspend fun purgeExpiredArchiveEntries(now: Long = System.currentTimeMillis()) =
+        dao.purgeExpiredArchiveEntries(now)
+
     fun observeSkills(): Flow<List<SkillEntity>> = dao.observeSkills()
     suspend fun addSkill(name: String, description: String, prompt: String, enabled: Boolean = false): Long =
         dao.insertSkill(SkillEntity(name = name, description = description, prompt = prompt, enabled = enabled))
