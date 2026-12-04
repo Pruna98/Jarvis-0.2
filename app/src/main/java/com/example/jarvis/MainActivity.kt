@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private var inputText by mutableStateOf("")
     private var isBusy by mutableStateOf(false)
     private var voiceRunning by mutableStateOf(false)
+    private var archiveVisible by mutableStateOf(false)
     private var pendingPlan by mutableStateOf<List<PendingJarvisAction>>(emptyList())
     private var setupVisible by mutableStateOf(false)
     private var micGranted by mutableStateOf(false)
@@ -89,6 +90,10 @@ class MainActivity : ComponentActivity() {
 
     private val voiceResponseReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == JarvisVoiceService.ACTION_OPEN_ARCHIVE) {
+                archiveVisible = true
+                return
+            }
             if (intent?.action != JarvisVoiceService.ACTION_RESPONSE) return
             val response = intent.getStringExtra(JarvisVoiceService.EXTRA_RESPONSE).orEmpty()
             if (response.isNotBlank()) {
@@ -130,7 +135,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onSend = { sendCurrentMessage() },
                     onRate = { score -> sendMessage("Оценка $score") },
-                    modelPerformance = jarvis.llmClient.performanceSummary()
+                    modelPerformance = jarvis.llmClient.performanceSummary(),
+                    archiveVisible = archiveVisible,
+                    onArchiveDismiss = { archiveVisible = false }
                 )
                 if (pendingPlan.isNotEmpty()) {
                     AlertDialog(
@@ -262,8 +269,14 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { processMessage(message) }
     }
 
+    private fun isArchiveCommand(message: String): Boolean = message.trim().lowercase(java.util.Locale.ROOT).let { text ->
+        listOf("открой архив", "покажи архив", "перейти в архив", "архив дня", "архив ночи", "архив звонков")
+            .any { text == it || text.startsWith("джарвис, $it") || text.startsWith("джарвис $it") }
+    }
+
     private suspend fun processMessage(message: String) {
         if (isBusy) return
+        if (isArchiveCommand(message)) { archiveVisible = true; return }
         isBusy = true
         chatMessages.add(ChatMessage("Вы", message))
         try {
@@ -326,6 +339,8 @@ private fun JarvisDashboard(
     onSend: () -> Unit,
     onRate: (Int) -> Unit,
     modelPerformance: String,
+    archiveVisible: Boolean,
+    onArchiveDismiss: () -> Unit,
     diagnosticsText: String,
     diagnosticsRunning: Boolean,
     onRunDiagnostics: () -> Unit
@@ -347,6 +362,10 @@ private fun JarvisDashboard(
                 1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend)
                 else -> AnalyticsPage(messages, modelPerformance, onRate)
             }
+        }
+        if (archiveVisible) {
+            val context = LocalContext.current
+            ArchiveBrowserDialog(app = context.applicationContext as JarvisApplication, onDismiss = onArchiveDismiss)
         }
         if (setupVisible) {
             AlertDialog(
@@ -495,7 +514,6 @@ private fun StatusPage(
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
-    var showArchive by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(8_000)
@@ -517,7 +535,6 @@ private fun StatusPage(
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text("Текущее состояние системы", color = Muted, fontSize = 12.sp)
             }
-            TextButton(onClick = { showArchive = true }) { Text("Архив", color = Cyan) }
             Text(if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна", color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -601,9 +618,6 @@ private fun StatusPage(
         }
     }
         }
-    if (showArchive) {
-        ArchiveBrowserDialog(app = app, onDismiss = { showArchive = false })
-    }
     if (showTestPanel) {
         AlertDialog(
             onDismissRequest = { showTestPanel = false },
