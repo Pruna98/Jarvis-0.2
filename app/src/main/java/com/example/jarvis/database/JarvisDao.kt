@@ -21,6 +21,15 @@ interface JarvisDao {
     suspend fun clearInteractions()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAuditEvent(event: AuditEventEntity): Long
+
+    @Query("SELECT * FROM audit_events WHERE taskId = :taskId ORDER BY createdAt ASC")
+    suspend fun getAuditEventsForTask(taskId: String): List<AuditEventEntity>
+
+    @Query("SELECT * FROM audit_events ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getRecentAuditEvents(limit: Int = 500): List<AuditEventEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSkill(skill: SkillEntity): Long
 
     @Query("SELECT * FROM skills ORDER BY createdAt DESC")
