@@ -47,3 +47,15 @@ data class ScenarioExperienceEntity(
     val resultNote: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+
+@Entity(tableName = "audit_events", indices = [Index(value = ["taskId"]), Index(value = ["createdAt"])])
+data class AuditEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: String,
+    val eventType: String,
+    val actor: String,
+    val detail: String,
+    val success: Boolean? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)
