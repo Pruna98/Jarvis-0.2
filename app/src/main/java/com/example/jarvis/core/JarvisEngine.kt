@@ -29,6 +29,7 @@ data class JarvisEngineResponse(
 )
 
 class JarvisEngine(
+    private val authority: CoordinatorAuthority,
     private val repository: JarvisRepository,
     private val llmClient: LlmClient,
     private val localModel: LocalModelEngine,
@@ -46,6 +47,9 @@ class JarvisEngine(
             val input = userMessage.trim()
             if (input.isBlank()) return@withContext JarvisEngineResponse("Я не получил текст команды.")
 
+            val taskId = java.util.UUID.randomUUID().toString()
+            authority.beginTask(taskId)
+            repository.recordAuditEvent(taskId, "task_started", "coordinator", input)
             repository.rememberInteraction("user", input)
             val rating = parseRatingCommand(input)
             if (rating != null) {
@@ -79,9 +83,11 @@ class JarvisEngine(
                     JarvisEngineResponse("Я JarvisAgent — персональный помощник, который учится на проверенном опыте и ваших предпочтениях.")
                 lower == "очистить память" ->
                     JarvisEngineResponse("Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление.")
-                else -> generateAiResponse(input)
+                else -> generateAiResponse(input, taskId)
             }
             repository.rememberInteraction("assistant", response.message)
+            repository.recordAuditEvent(taskId, "task_answered", "jarvis", response.message, true)
+            authority.revokeTask(taskId)
             response
         }
 
@@ -91,7 +97,7 @@ class JarvisEngine(
         return match.groupValues[1].toIntOrNull()
     }
 
-    private suspend fun generateAiResponse(currentGoal: String): JarvisEngineResponse {
+    private suspend fun generateAiResponse(currentGoal: String, taskId: String): JarvisEngineResponse {
         val experiences = repository.getRecentScenarioExperiences(12)
         val skills = repository.getEnabledSkills()
         val goalKey = normalizeGoal(currentGoal)
@@ -126,7 +132,15 @@ class JarvisEngine(
         val localPrompt = systemPrompt + "\n" + localContext + "\nСформируйте план для текущей задачи."
 
         // Координатор сначала пробует локальную модель. Архив и контекст остаются внутри устройства.
-        val localAnswer = try { localModel.generate(localPrompt) } catch (_: Exception) { null }
+        authority.grantToModule("gemma-local", taskId, setOf(CoordinatorCapability.LOCAL_REASONING))
+        val localAnswer = try {
+            check(authority.isAllowed("gemma-local", taskId, CoordinatorCapability.LOCAL_REASONING))
+            repository.recordAuditEvent(taskId, "model_invoked", "gemma-local", "Локальная модель получила задачу без прямого доступа к Room и файлам.")
+            localModel.generate(localPrompt)
+        } catch (error: Exception) {
+            repository.recordAuditEvent(taskId, "model_failed", "gemma-local", error.message ?: error.javaClass.simpleName, false)
+            null
+        }
         val available = llmClient.enabledCloudModels()
         val selected = chooseCloudModels(currentGoal, available, localAnswer == null)
         val cloudPrompt = listOf(
@@ -136,8 +150,16 @@ class JarvisEngine(
         val cloudAnswers = if (selected.isNotEmpty()) {
             coroutineScope {
                 selected.map { model -> async {
-                    try { model to llmClient.ask(model, cloudPrompt) }
-                    catch (error: Exception) { model to ("ОШИБКА: " + (error.message ?: error.javaClass.simpleName)) }
+                    val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
+                    authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
+                    try {
+                        check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
+                        repository.recordAuditEvent(taskId, "model_invoked", moduleId, "Передана только формулировка текущей задачи; архив и память не передавались.")
+                        model to llmClient.ask(model, cloudPrompt)
+                    } catch (error: Exception) {
+                        repository.recordAuditEvent(taskId, "model_failed", moduleId, error.message ?: error.javaClass.simpleName, false)
+                        model to ("ОШИБКА: " + (error.message ?: error.javaClass.simpleName))
+                    }
                 } }.awaitAll().filterNot { it.second.startsWith("ОШИБКА:") }
             }
         } else emptyList()
@@ -171,6 +193,8 @@ class JarvisEngine(
             }
         }
 
+        repository.recordAuditEvent(taskId, "model_selection", "coordinator", "Выбраны облачные модели: " + selected.joinToString { it.name } + ". GPT включается только по настройке пользователя.")
+        repository.recordAuditEvent(taskId, "planning_completed", "coordinator", "Локальный ответ: ${if (localAnswer != null) "получен" else "недоступен"}; облачных ответов: ${cloudAnswers.size}.", localAnswer != null || cloudAnswers.isNotEmpty())
         val parsed = parsePlannerResponse(finalRaw)
         val message = parsed.first
         val actions = parsed.second
