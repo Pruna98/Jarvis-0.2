@@ -27,6 +27,7 @@ class JarvisVoiceService : Service() {
         const val ACTION_START = "com.example.jarvis.voice.START"
         const val ACTION_STOP = "com.example.jarvis.voice.STOP"
         const val ACTION_RESPONSE = "com.example.jarvis.voice.RESPONSE"
+        const val ACTION_OPEN_ARCHIVE = "com.example.jarvis.voice.OPEN_ARCHIVE"
         const val EXTRA_RESPONSE = "response"
         private const val CHANNEL_ID = "jarvis_voice_channel"
         private const val NOTIFICATION_ID = 1001
@@ -197,6 +198,13 @@ class JarvisVoiceService : Service() {
             var answer = ""
             try {
                 val app = application as JarvisApplication
+                if (isArchiveCommand(command)) {
+                    sendBroadcast(Intent(ACTION_OPEN_ARCHIVE).setPackage(packageName))
+                    answer = "Открываю архив."
+                    publishResponse(answer)
+                    app.tts.speak(answer)
+                    return@launch
+                }
                 val result = app.engine.handleUserMessage(command)
                 answer = result.message
                 val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
@@ -219,6 +227,11 @@ class JarvisVoiceService : Service() {
                 scheduleRestart(RETRY_BASE_MS)
             }
         }
+    }
+
+    private fun isArchiveCommand(command: String): Boolean = command.trim().lowercase(Locale.ROOT).let { text ->
+        listOf("открой архив", "покажи архив", "перейти в архив", "архив дня", "архив ночи", "архив звонков")
+            .any { text == it || text.startsWith("$it ") }
     }
 
     private fun publishResponse(text: String) {
