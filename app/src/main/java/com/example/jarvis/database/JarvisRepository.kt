@@ -64,9 +64,11 @@ class JarvisRepository(private val dao: JarvisDao) {
         // Archived rows live inside immutable compressed segments. Rewrite only the
         // segment containing this id, preserving every other entry and its metadata.
         for (segment in dao.getArchiveSegments()) {
-            val entries = runCatching {
+            val entries = try {
                 decodeArchiveEntries(gunzip(segment.compressedPayload))
-            }.getOrElse { continue }
+            } catch (_: Exception) {
+                continue
+            }
             val index = entries.indexOfFirst { it.id == id }
             if (index < 0) continue
             val updated = entries.toMutableList()
