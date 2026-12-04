@@ -103,8 +103,8 @@ class JarvisRepository(private val dao: JarvisDao) {
             val first = entries.minBy { it.createdAt }
             val last = entries.maxBy { it.createdAt }
             val segmentKey = "entries-${entries.minOf { it.id }}-${entries.maxOf { it.id }}"
-            val originalBytes = payload.first.size.toLong()
-            val compressed = gzip(payload.first)
+            val originalBytes = payload.size.toLong()
+            val compressed = gzip(payload)
             dao.insertArchiveSegment(
                 ArchiveSegmentEntity(
                     segmentKey = segmentKey,
@@ -132,7 +132,7 @@ class JarvisRepository(private val dao: JarvisDao) {
             runCatching { decodeArchiveEntries(gunzip(segment.compressedPayload)) }.getOrDefault(emptyList())
         }
 
-    private fun encodeArchiveEntries(entries: List<ArchiveEntryEntity>): Pair<ByteArray, Unit> {
+    private fun encodeArchiveEntries(entries: List<ArchiveEntryEntity>): ByteArray {
         val array = org.json.JSONArray()
         entries.forEach { entry ->
             array.put(
@@ -147,7 +147,7 @@ class JarvisRepository(private val dao: JarvisDao) {
                     .put("audioFilePath", entry.audioFilePath)
             )
         }
-        return array.toString().toByteArray(Charsets.UTF_8) to Unit
+        return array.toString().toByteArray(Charsets.UTF_8)
     }
 
     private fun decodeArchiveEntries(bytes: ByteArray): List<ArchiveEntryEntity> {
