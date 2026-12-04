@@ -59,7 +59,31 @@ class JarvisRepository(private val dao: JarvisDao) {
         return (active + archived).distinctBy { it.id }.sortedByDescending { it.createdAt }.take(limit)
     }
 
-    suspend fun setArchiveImportant(id: Long, important: Boolean) = dao.setArchiveImportant(id, important)
+    suspend fun setArchiveImportant(id: Long, important: Boolean) {
+        dao.setArchiveImportant(id, important)
+        // Archived rows live inside immutable compressed segments. Rewrite only the
+        // segment containing this id, preserving every other entry and its metadata.
+        for (segment in dao.getArchiveSegments()) {
+            val entries = runCatching {
+                decodeArchiveEntries(gunzip(segment.compressedPayload))
+            }.getOrElse { continue }
+            val index = entries.indexOfFirst { it.id == id }
+            if (index < 0) continue
+            val updated = entries.toMutableList()
+            updated[index] = updated[index].copy(important = important)
+            val payload = encodeArchiveEntries(updated)
+            val compressed = gzip(payload)
+            dao.insertArchiveSegment(
+                segment.copy(
+                    compressedPayload = compressed,
+                    originalBytes = payload.size.toLong(),
+                    compressedBytes = compressed.size.toLong()
+                )
+            )
+            return
+        }
+    }
+
     suspend fun deleteArchiveEntry(id: Long) = dao.deleteArchiveEntry(id)
 
     /**
