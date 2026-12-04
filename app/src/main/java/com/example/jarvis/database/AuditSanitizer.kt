@@ -6,7 +6,7 @@ package com.example.jarvis.database
  */
 internal object AuditSanitizer {
     private val patterns = listOf(
-        Regex("(?i)(password|passwd|пароль|pin|cvv|cvc|api[_ -]?key|token|secret|authorization)\\s*[:=]\\s*[^\\s,;]+"),
+        Regex("(?i)(password|passwd|пароль|pin|cvv|cvc|api[_ -]?key|token|secret|authorization)(\\\\s+(is|это|равен|:)\\\\s*|\\\\s*[:=]\\\\s*)[^\\\\s,;]+"),
         Regex("(?i)bearer\\s+[A-Za-z0-9._~+/-]+=*"),
         Regex("\\b\\d{12,19}\\b")
     )
