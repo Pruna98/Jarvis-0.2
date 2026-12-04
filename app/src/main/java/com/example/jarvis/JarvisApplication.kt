@@ -9,6 +9,7 @@ import com.example.jarvis.database.JarvisDatabase
 import com.example.jarvis.database.JarvisRepository
 import com.example.jarvis.database.ArchiveSettingsStore
 import com.example.jarvis.core.JarvisEngine
+import com.example.jarvis.core.CoordinatorAuthority
 import com.example.jarvis.pairing.PairingManager
 import com.example.jarvis.updater.ApkInstaller
 import com.example.jarvis.updater.SelfUpgradeManager
@@ -40,6 +41,9 @@ class JarvisApplication : Application() {
         private set
 
     lateinit var engine: JarvisEngine
+        private set
+
+    lateinit var coordinatorAuthority: CoordinatorAuthority
         private set
 
     lateinit var tts: ElevenLabsTts
@@ -75,7 +79,10 @@ class JarvisApplication : Application() {
 
         appAccessRepository = AppAccessRepository(this)
 
+        coordinatorAuthority = CoordinatorAuthority()
+
         engine = JarvisEngine(
+            authority = coordinatorAuthority,
             repository = repository,
             llmClient = llmClient,
             localModel = localModel,
