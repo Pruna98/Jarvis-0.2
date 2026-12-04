@@ -4,6 +4,13 @@ import kotlinx.coroutines.flow.Flow
 
 class JarvisRepository(private val dao: JarvisDao) {
     fun observeInteractions(limit: Int = 200): Flow<List<InteractionEntity>> = dao.observeInteractions(limit)
+
+    suspend fun recordAuditEvent(taskId: String, eventType: String, actor: String, detail: String, success: Boolean? = null): Long =
+        dao.insertAuditEvent(AuditEventEntity(taskId = taskId.take(80), eventType = eventType.take(80), actor = actor.take(80), detail = AuditSanitizer.sanitize(detail).take(4000), success = success))
+
+    suspend fun getRecentAuditEvents(limit: Int = 500): List<AuditEventEntity> = dao.getRecentAuditEvents(limit.coerceIn(1, 2000))
+
+    suspend fun getAuditEventsForTask(taskId: String): List<AuditEventEntity> = dao.getAuditEventsForTask(taskId.take(80))
     suspend fun rememberInteraction(role: String, content: String): Long =
         dao.insertInteraction(InteractionEntity(role = role, content = content))
     suspend fun getRecentInteractions(limit: Int = 30): List<InteractionEntity> = dao.getRecentInteractions(limit)
