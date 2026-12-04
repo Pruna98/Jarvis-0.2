@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.example.jarvis.database.ArchiveEntryEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,8 +36,10 @@ internal fun ArchiveBrowserDialog(
     var entries by remember { mutableStateOf<List<ArchiveEntryEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(category, query, importantOnly) {
+    LaunchedEffect(category, query, importantOnly, refreshKey) {
         loading = true
         error = null
         try {
@@ -114,6 +117,25 @@ internal fun ArchiveBrowserDialog(
                             color = Color(0xFF8BAAB3)
                         )
                         Text(entry.content, color = Color.White)
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            app.repository.setArchiveImportant(entry.id, !entry.important)
+                                        }
+                                        refreshKey++
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Не удалось изменить отметку"
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                if (entry.important) "Убрать из важного" else "Добавить в важное",
+                                color = Color(0xFF55E6F2)
+                            )
+                        }
                     }
                     androidx.compose.material3.HorizontalDivider(color = Color(0x553B6878))
                 }
