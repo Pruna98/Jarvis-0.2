@@ -77,6 +77,8 @@ class JarvisApplication : Application() {
         // The global active period only controls when records are compressed.
         // No archive entry is automatically deleted.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // Complete the one-time plaintext-to-encrypted archive migration before compaction.
+            runCatching { repository.ensureArchiveEncryption() }
             val cutoff = archiveSettings.getCompressionCutoff()
             if (cutoff != null) runCatching { repository.compactArchive(cutoff) }
         }
