@@ -149,8 +149,17 @@ class JarvisEngine(
         authority.grantToModule("gemma-local", taskId, setOf(CoordinatorCapability.LOCAL_REASONING))
         val localAnswer = try {
             check(authority.isAllowed("gemma-local", taskId, CoordinatorCapability.LOCAL_REASONING))
-            repository.recordAuditEvent(taskId, "model_invoked", "gemma-local", "Локальная модель получила задачу без прямого доступа к Room и файлам.")
-            localModel.generate(localPrompt)
+            repository.recordAuditEvent(
+                taskId, "model_invoked", "gemma-local",
+                "Вызов локальной модели; архив и файловая система напрямую не предоставлялись."
+            )
+            val answer = localModel.generate(localPrompt)
+            repository.recordAuditEvent(
+                taskId, "model_response_received", "gemma-local",
+                "Ответ локальной модели получен: ${answer?.length ?: 0} символов.",
+                answer != null
+            )
+            answer
         } catch (error: Exception) {
             repository.recordAuditEvent(taskId, "model_failed", "gemma-local", error.message ?: error.javaClass.simpleName, false)
             null
@@ -168,8 +177,17 @@ class JarvisEngine(
                     authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
                     try {
                         check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
-                        repository.recordAuditEvent(taskId, "model_invoked", moduleId, "Передана только формулировка текущей задачи; архив и память не передавались.")
-                        model to llmClient.ask(model, cloudPrompt)
+                        repository.recordAuditEvent(
+                            taskId, "model_invoked", moduleId,
+                            "Отправлена только текущая формулировка задачи; архив и память не передавались."
+                        )
+                        val answer = llmClient.ask(model, cloudPrompt)
+                        repository.recordAuditEvent(
+                            taskId, "model_response_received", moduleId,
+                            "Получен ответ облачной модели: ${answer.length} символов.",
+                            answer.isNotBlank()
+                        )
+                        model to answer
                     } catch (error: Exception) {
                         repository.recordAuditEvent(taskId, "model_failed", moduleId, error.message ?: error.javaClass.simpleName, false)
                         model to ("ОШИБКА: " + (error.message ?: error.javaClass.simpleName))
@@ -212,6 +230,13 @@ class JarvisEngine(
         val parsed = parsePlannerResponse(finalRaw)
         val message = parsed.first
         val actions = parsed.second
+        repository.recordAuditEvent(
+            taskId,
+            "plan_parsed",
+            "coordinator",
+            "План обработан. Предложено действий: ${actions.size}; длина итогового ответа: ${message.length} символов. Содержимое модели в аудит не копировалось.",
+            true
+        )
         val scenarioJson = JSONObject().put("goal", currentGoal).put("assistantPlan", message)
             .put("actions", JSONArray().apply { actions.forEach { put(it.description) } }).toString()
         repository.rememberScenario(
