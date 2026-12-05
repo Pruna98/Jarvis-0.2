@@ -25,7 +25,7 @@ class NightArchiveAnalyzer(
     suspend fun run(): NightAnalysisResult {
         if (!localModel.isReady()) {
             repository.recordAuditEvent(
-                taskId = "night-analysis-\${System.currentTimeMillis()}",
+                taskId = "night-analysis-${System.currentTimeMillis()}",
                 eventType = "NIGHT_ANALYSIS_WAITING",
                 actor = "Jarvis",
                 detail = "Ночной анализ отложен: локальная модель Gemma не установлена или недоступна.",
@@ -52,15 +52,15 @@ class NightArchiveAnalyzer(
 
             val sourceText = batch.joinToString("\n\n") { entry ->
                 """
-                [Источник: \${entry.category}; id=\${entry.id}; время=\${entry.createdAt}; важно=\${entry.important}]
-                Заголовок: \${entry.title}
-                Контакт: \${entry.contactName ?: "не указан"}
-                Содержание: \${entry.content.take(MAX_ENTRY_CHARS)}
+                [Источник: ${entry.category}; id=${entry.id}; время=${entry.createdAt}; важно=${entry.important}]
+                Заголовок: ${entry.title}
+                Контакт: ${entry.contactName ?: "не указан"}
+                Содержание: ${entry.content.take(MAX_ENTRY_CHARS)}
                 """.trimIndent()
             }
             val prompt = """
                 Ты выполняешь локальный ночной аналитический разбор архива пользователя.
-                Это пакет \${index + 1}; источники ниже — фактические записи архива.
+                Это пакет ${index + 1}; источники ниже — фактические записи архива.
                 Найди только то, что действительно следует из источников:
                 1. Незавершённые задачи, обещания и договорённости пользователя.
                 2. Повторяющиеся проблемы, события и закономерности.
@@ -84,19 +84,19 @@ class NightArchiveAnalyzer(
             }
             if (result == null) {
                 repository.recordAuditEvent(
-                    taskId = "night-analysis-\${System.currentTimeMillis()}",
+                    taskId = "night-analysis-${System.currentTimeMillis()}",
                     eventType = "NIGHT_ANALYSIS_BATCH_FAILED",
                     actor = "Gemma-local",
-                    detail = "Не удалось обработать пакет \${index + 1}; пакет оставлен для повторной попытки.",
+                    detail = "Не удалось обработать пакет ${index + 1}; пакет оставлен для повторной попытки.",
                     success = false
                 )
-                return NightAnalysisResult(analyzed, skipped, "Пакет \${index + 1} не обработан; продолжение возможно при следующем запуске.")
+                return NightAnalysisResult(analyzed, skipped, "Пакет ${index + 1} не обработан; продолжение возможно при следующем запуске.")
             }
 
             repository.addArchiveEntry(
                 category = "NIGHT",
-                title = "$ANALYSIS_PREFIX пакет \${index + 1}",
-                content = "Источники: \${batch.joinToString { it.id.toString() }}\n\n$result",
+                title = "$ANALYSIS_PREFIX пакет ${index + 1}",
+                content = "Источники: ${batch.joinToString { it.id.toString() }}\n\n$result",
                 createdAt = System.currentTimeMillis()
             )
             completed += fingerprint
@@ -105,17 +105,17 @@ class NightArchiveAnalyzer(
         }
 
         repository.recordAuditEvent(
-            taskId = "night-analysis-\${System.currentTimeMillis()}",
+            taskId = "night-analysis-${System.currentTimeMillis()}",
             eventType = "NIGHT_ANALYSIS_COMPLETED",
             actor = "Jarvis",
-            detail = "Ночной анализ завершён. Новых пакетов: $analyzed; ранее обработано: $skipped; записей источников: \${all.size}.",
+            detail = "Ночной анализ завершён. Новых пакетов: $analyzed; ранее обработано: $skipped; записей источников: ${all.size}.",
             success = true
         )
         return NightAnalysisResult(analyzed, skipped, "Анализ завершён.")
     }
 
     private fun fingerprint(entries: List<ArchiveEntryEntity>): String {
-        val raw = entries.joinToString("|") { "\${it.id}:\${it.createdAt}:\${it.title.hashCode()}" }
+        val raw = entries.joinToString("|") { "${it.id}:${it.createdAt}:${it.title.hashCode()}" }
         return MessageDigest.getInstance("SHA-256")
             .digest(raw.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
