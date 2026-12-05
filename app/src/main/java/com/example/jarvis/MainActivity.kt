@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -766,6 +767,7 @@ private fun StatusPage(
     var downloadMessage by remember { mutableStateOf("") }
     var device by remember { mutableStateOf(monitor.snapshot()) }
     var showTestPanel by remember { mutableStateOf(false) }
+    var showBatteryDetails by remember { mutableStateOf(false) }
     var benchmarkRunning by remember { mutableStateOf(false) }
     var benchmarkText by remember { mutableStateOf("Сравнительный тест Gemma ещё не запускался.") }
     val app = context.applicationContext as JarvisApplication
@@ -800,7 +802,12 @@ private fun StatusPage(
             MetricTile("ОЗУ", "${String.format(java.util.Locale.US, "%.1f", device.availableRamMb / 1024.0)} / ${String.format(java.util.Locale.US, "%.1f", device.totalRamMb / 1024.0)} ГБ", "Свободно / всего", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricTile("Заряд", device.batteryPercent?.let { "$it%" } ?: "—", if (device.charging) "Заряжается" else "Не на зарядке", Modifier.weight(1f))
+            BatteryMetricTile(
+                percent = device.batteryPercent,
+                charging = device.charging,
+                onClick = { showBatteryDetails = true },
+                modifier = Modifier.weight(1f)
+            )
             MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: ${device.thermalStatus}", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -857,7 +864,6 @@ private fun StatusPage(
             Column(Modifier.weight(1f)) {
                 StatsPanel("Активность") {
                     InfoLine("Голосовой сервис", if (voice) "Работает" else "Остановлен")
-                    InfoLine("Зарядка", if (device.charging) "Подключена" else "Отключена")
                     InfoLine("Тепловой статус", device.thermalStatus)
                     InfoLine("Свободная RAM", "${device.availableRamMb} МБ")
                 }
@@ -878,6 +884,30 @@ private fun StatusPage(
         }
     }
         }
+    if (showBatteryDetails) {
+        AlertDialog(
+            onDismissRequest = { showBatteryDetails = false },
+            title = { Text("Батарея") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InfoLine("Заряд", device.batteryPercent?.let { "$it%" } ?: "Нет данных")
+                    InfoLine("Состояние", if (device.charging) "Заряжается" else "Не заряжается")
+                    InfoLine("Здоровье батареи", device.batteryHealth)
+                    InfoLine("Температура", device.batteryTemperatureC?.let {
+                        String.format(java.util.Locale.US, "%.1f °C", it)
+                    } ?: "Нет данных")
+                    Text(
+                        "Процент износа: недоступен через стандартный интерфейс Android. Джарвис не будет подставлять приблизительное значение.",
+                        color = Muted,
+                        fontSize = 11.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBatteryDetails = false }) { Text("Закрыть") }
+            }
+        )
+    }
     if (showTestPanel) {
         AlertDialog(
             onDismissRequest = { showTestPanel = false },
@@ -915,6 +945,33 @@ private fun StatusPage(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun BatteryMetricTile(
+    percent: Int?,
+    charging: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        color = Color(0xB80B1C2B),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .55f))
+    ) {
+        Row(
+            Modifier.padding(12.dp).heightIn(min = 70.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("⚡", color = if (charging) Color(0xFF42E69A) else Muted, fontSize = 25.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(percent?.let { "$it%" } ?: "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(if (charging) "Зарядка" else "Батарея", color = Muted, fontSize = 10.sp)
+            }
+        }
     }
 }
 
