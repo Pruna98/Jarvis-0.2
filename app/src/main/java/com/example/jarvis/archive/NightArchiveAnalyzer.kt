@@ -23,6 +23,13 @@ class NightArchiveAnalyzer(
     )
 
     suspend fun run(): NightAnalysisResult {
+        val analysisTaskId = "night-analysis-${System.currentTimeMillis()}"
+        repository.recordAuditEvent(
+            taskId = analysisTaskId,
+            eventType = "NIGHT_ANALYSIS_STARTED",
+            actor = "Jarvis",
+            detail = "Запущен пакетный локальный анализ архива. Облачные модели не используются."
+        )
         if (!localModel.isReady()) {
             repository.recordAuditEvent(
                 taskId = "night-analysis-${System.currentTimeMillis()}",
@@ -115,7 +122,10 @@ class NightArchiveAnalyzer(
     }
 
     private fun fingerprint(entries: List<ArchiveEntryEntity>): String {
-        val raw = entries.joinToString("|") { "${it.id}:${it.createdAt}:${it.title.hashCode()}" }
+        val raw = entries.joinToString("|") {
+            "${it.id}:${it.createdAt}:${it.category}:${it.important}:" +
+                "${it.title.hashCode()}:${it.contactName.orEmpty().hashCode()}:${it.content.hashCode()}"
+        }
         return MessageDigest.getInstance("SHA-256")
             .digest(raw.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
