@@ -15,12 +15,18 @@ import com.example.jarvis.updater.ApkInstaller
 import com.example.jarvis.updater.SelfUpgradeManager
 import com.example.jarvis.updater.UpdateVerifier
 import com.example.jarvis.voice.ElevenLabsTts
+import com.example.jarvis.archive.JarvisDayNightStore
+import com.example.jarvis.archive.NightArchiveAnalyzer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 class JarvisApplication : Application() {
+
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var nightAnalysisJob: Job? = null
 
     lateinit var database: JarvisDatabase
         private set
@@ -95,6 +101,27 @@ class JarvisApplication : Application() {
         selfUpgradeManager = SelfUpgradeManager(repository)
         updateVerifier = UpdateVerifier(this)
         apkInstaller = ApkInstaller(this)
+
+        // If the device/app process was interrupted during night mode, resume
+        // unfinished local batches on the next app process start.
+        if (JarvisDayNightStore(this).getMode() == "Ночь") {
+            startNightArchiveAnalysis()
+        }
+    }
+
+    @Synchronized
+    fun startNightArchiveAnalysis() {
+        if (nightAnalysisJob?.isActive == true) return
+        nightAnalysisJob = backgroundScope.launch {
+            val result = NightArchiveAnalyzer(this@JarvisApplication, repository, localModel).run()
+            repository.recordAuditEvent(
+                taskId = "night-analysis-result-${System.currentTimeMillis()}",
+                eventType = "NIGHT_ANALYSIS_STATUS",
+                actor = "Jarvis",
+                detail = result.message,
+                success = result.message == "Анализ завершён."
+            )
+        }
     }
 
     override fun onTerminate() {
