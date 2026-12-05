@@ -13,6 +13,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import com.example.jarvis.JarvisApplication
+import com.example.jarvis.archive.JarvisDayNightStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,7 @@ class JarvisVoiceService : Service() {
         const val ACTION_STOP = "com.example.jarvis.voice.STOP"
         const val ACTION_RESPONSE = "com.example.jarvis.voice.RESPONSE"
         const val ACTION_OPEN_ARCHIVE = "com.example.jarvis.voice.OPEN_ARCHIVE"
+        const val ACTION_MODE_CHANGED = "com.example.jarvis.voice.MODE_CHANGED"
         const val EXTRA_RESPONSE = "response"
         private const val CHANNEL_ID = "jarvis_voice_channel"
         private const val NOTIFICATION_ID = 1001
@@ -102,7 +104,8 @@ class JarvisVoiceService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        return builder.setContentTitle("Джарвис")
+        val mode = JarvisDayNightStore(this).getMode()
+        return builder.setContentTitle("Джарвис · $mode")
             .setContentText("Микрофон включён · ожидание обращения «Джарвис»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
@@ -205,6 +208,33 @@ class JarvisVoiceService : Service() {
                     app.tts.speak(answer)
                     return@launch
                 }
+                if (isSleepCommand(command)) {
+                    JarvisDayNightStore(this@JarvisVoiceService).setMode("Ночь")
+                    app.repository.addArchiveEntry(
+                        category = "NIGHT",
+                        title = "Начало ночного режима",
+                        content = "Пользовательская команда: «Джарвис, я спать». Ночной анализ может быть запущен отдельным модулем.",
+                        important = true
+                    )
+                    sendBroadcast(Intent(ACTION_MODE_CHANGED).setPackage(packageName))
+                    answer = "Ночной режим включён. Событие сохранено в локальном архиве."
+                    publishResponse(answer)
+                    app.tts.speak(answer)
+                    return@launch
+                }
+                if (isMorningCommand(command)) {
+                    JarvisDayNightStore(this@JarvisVoiceService).setMode("День")
+                    app.repository.addArchiveEntry(
+                        category = "DAY",
+                        title = "Начало дневного режима",
+                        content = "Режим изменён голосовой командой пользователя."
+                    )
+                    sendBroadcast(Intent(ACTION_MODE_CHANGED).setPackage(packageName))
+                    answer = "Дневной режим включён."
+                    publishResponse(answer)
+                    app.tts.speak(answer)
+                    return@launch
+                }
                 val result = app.engine.handleUserMessage(command)
                 answer = result.message
                 val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
@@ -227,6 +257,18 @@ class JarvisVoiceService : Service() {
                 scheduleRestart(RETRY_BASE_MS)
             }
         }
+    }
+
+    private fun isSleepCommand(command: String): Boolean {
+        val text = command.trim().lowercase(Locale.ROOT).replace(Regex("[.!?,]+$"), "")
+        return text == "я спать" || text == "я пошёл спать" || text == "я пошла спать" ||
+            text == "пора спать" || text == "отправляюсь спать"
+    }
+
+    private fun isMorningCommand(command: String): Boolean {
+        val text = command.trim().lowercase(Locale.ROOT).replace(Regex("[.!?,]+$"), "")
+        return text == "доброе утро" || text == "я проснулся" || text == "я проснулась" ||
+            text == "начинаем день"
     }
 
     private fun isArchiveCommand(command: String): Boolean = command.trim().lowercase(Locale.ROOT).let { text ->
