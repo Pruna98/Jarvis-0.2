@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private var micGranted by mutableStateOf(false)
     private var notificationsGranted by mutableStateOf(true)
     private var accessibilityGranted by mutableStateOf(false)
+    private var accessibilitySetupStep by mutableIntStateOf(0)
     private var diagnosticsText by mutableStateOf("Диагностика ещё не запускалась.")
     private var diagnosticsRunning by mutableStateOf(false)
     private var startupVoiceCheckDone = false
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity() {
                     onRequestMic = { requestMicrophoneAndStart() },
                     onRequestNotifications = { requestNotificationPermission() },
                     onOpenAccessibility = { openAccessibilitySettings() },
+                    accessibilitySetupStep = accessibilitySetupStep,
                     onRequestExtendedPermissions = { requestExtendedPermissions() },
                     onRequestAllFiles = { openAllFilesAccessSettings() },
                     onRefresh = { refreshReadiness() },
@@ -384,6 +386,7 @@ class MainActivity : ComponentActivity() {
         notificationsGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         accessibilityGranted = isJarvisAccessibilityEnabled()
+        if (accessibilityGranted) accessibilitySetupStep = 0
     }
 
     private fun isJarvisAccessibilityEnabled(): Boolean {
@@ -404,7 +407,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAccessibilitySettings() {
-        try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+        try {
+            if (accessibilitySetupStep == 0) {
+                accessibilitySetupStep = 1
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                })
+            } else {
+                accessibilitySetupStep = 2
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        } catch (_: Exception) {
+            chatMessages.add(ChatMessage("Джарвис", "Не удалось открыть системные настройки. Откройте настройки Android вручную: Приложения → Джарвис."))
+        }
     }
 
     private fun requestExtendedPermissions() {
@@ -569,6 +584,7 @@ private fun JarvisDashboard(
     micGranted: Boolean,
     notificationsGranted: Boolean,
     accessibilityGranted: Boolean,
+    accessibilitySetupStep: Int,
     setupVisible: Boolean,
     onSetupDismiss: () -> Unit,
     onRequestMic: () -> Unit,
@@ -631,13 +647,21 @@ private fun JarvisDashboard(
                 title = { Text("Первоначальная настройка") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Настройте доступы. Разрешения запрашиваются только для соответствующих функций. Отказ от дополнительных разрешений не блокирует запуск приложения. Android не позволяет приложению самостоятельно включить специальные возможности.")
+                        Text(
+                            when (accessibilitySetupStep) {
+                                1 -> "В настройках приложения «Джарвис» откройте меню ⋮ в правом верхнем углу и выберите «Разрешить ограниченные настройки» (Allow restricted settings). Вернитесь сюда и нажмите «Перейти к специальным возможностям»."
+                                2 -> "В разделе «Специальные возможности» найдите список «Скачанные приложения» или «Установленные приложения», откройте «Джарвис» и включите службу. Названия пунктов могут немного отличаться в зависимости от версии Android."
+                                else -> "Настройте доступы. Для специальной возможности сначала потребуется разрешить ограниченные настройки в карточке приложения «Джарвис», затем включить службу в списке скачанных приложений."
+                            }
+                        )
                         ReadinessLine("Микрофон", micGranted)
                         ReadinessLine("Уведомления", notificationsGranted)
                         ReadinessLine("Специальные возможности", accessibilityGranted)
                         TextButton(onClick = onRequestMic) { Text("Запросить доступ к микрофону") }
                         TextButton(onClick = onRequestNotifications) { Text("Разрешить уведомления") }
-                        TextButton(onClick = onOpenAccessibility) { Text("Включить специальные возможности") }
+                        TextButton(onClick = onOpenAccessibility) {
+                            Text(if (accessibilitySetupStep == 1) "Перейти к специальным возможностям" else "Шаг 1: настройки приложения Джарвис")
+                        }
                         TextButton(onClick = onRequestExtendedPermissions) { Text("Запросить контакты, журнал звонков и медиаданные") }
                         TextButton(onClick = onRequestAllFiles) { Text("Открыть настройку доступа ко всем файлам") }
                     }
