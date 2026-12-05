@@ -20,7 +20,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
 
 private val PassageCyan = Color(0xFF55E6F2)
 private val PassageSteel = Color(0xFF294653)
@@ -32,6 +37,7 @@ private val PassageDark = Color(0xFF07131B)
  */
 @Composable
 internal fun ArchivePassage(
+    app: JarvisApplication,
     onDay: () -> Unit,
     onNight: () -> Unit,
     onCalls: (Int) -> Unit,
@@ -40,6 +46,22 @@ internal fun ArchivePassage(
     val progress = remember { Animatable(0f) }
     var arrived by remember { mutableStateOf(false) }
     var callMenuVisible by remember { mutableStateOf(false) }
+    var dayDates by remember { mutableStateOf<List<String>>(emptyList()) }
+    var nightDates by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(app) {
+        val formatter = DateTimeFormatter.ofPattern("dd.MM.yy")
+        val dates = withContext(Dispatchers.IO) {
+            val day = app.repository.getArchiveByCategory("DAY", 6).map { entry ->
+                formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
+            }.distinct().take(6)
+            val night = app.repository.getArchiveByCategory("NIGHT", 6).map { entry ->
+                formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
+            }.distinct().take(6)
+            day to night
+        }
+        dayDates = dates.first
+        nightDates = dates.second
+    }
     val callMenuProgress = remember { Animatable(0f) }
     LaunchedEffect(callMenuVisible) {
         if (callMenuVisible) {
@@ -126,12 +148,14 @@ internal fun ArchivePassage(
                     Spacer(Modifier.width(10.dp))
                     ArchiveCabinet(
                         label = "ДЕНЬ",
+                        dates = dayDates,
                         onClick = onDay,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
                     ArchiveCabinet(
                         label = "НОЧЬ",
+                        dates = nightDates,
                         onClick = onNight,
                         modifier = Modifier.weight(1f)
                     )
@@ -192,6 +216,7 @@ internal fun ArchivePassage(
 @Composable
 private fun ArchiveCabinet(
     label: String,
+    dates: List<String>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -205,7 +230,7 @@ private fun ArchiveCabinet(
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Text(label, color = PassageCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
-        repeat(3) { index ->
+        repeat(3) { shelfIndex ->
             Box(
                 Modifier.fillMaxWidth().weight(1f)
                     .clip(RoundedCornerShape(3.dp))
@@ -217,14 +242,19 @@ private fun ArchiveCabinet(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    repeat(2) {
+                    repeat(2) { boxIndex ->
                         Box(
                             Modifier.weight(1f).fillMaxHeight()
                                 .padding(horizontal = 3.dp)
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(Color(0xFF172F3A))
                         ) {
-                            Text("дата", color = PassageCyan.copy(alpha = .45f), fontSize = 7.sp, modifier = Modifier.align(Alignment.Center))
+                            Text(
+                                dates.getOrNull(shelfIndex * 2 + boxIndex) ?: "—",
+                                color = PassageCyan.copy(alpha = .65f),
+                                fontSize = 8.sp,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
                         }
                     }
                 }
