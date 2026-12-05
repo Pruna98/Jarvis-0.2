@@ -39,9 +39,10 @@ private val ArchiveMuted = Color(0xFF8BAAB3)
 @Composable
 internal fun ArchiveBrowserDialog(
     app: JarvisApplication,
+    initialSection: String = "DAY",
     onDismiss: () -> Unit
 ) {
-    var section by remember { mutableStateOf("DAY") }
+    var section by remember(initialSection) { mutableStateOf(initialSection) }
     var callTab by remember { mutableIntStateOf(0) }
     var selectedContact by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
