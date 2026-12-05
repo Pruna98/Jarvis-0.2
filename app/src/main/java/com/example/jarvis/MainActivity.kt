@@ -684,71 +684,174 @@ private fun MainPage(
     onSend: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CoreVisual(pulse, Modifier.fillMaxSize())
+        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize()
-                .padding(horizontal = 18.dp)
-                .padding(top = 18.dp, bottom = 8.dp)
+                .padding(horizontal = 24.dp)
+                .padding(top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.Bottom
         ) {
-            Spacer(Modifier.weight(.28f))
-            LazyColumn(
-                Modifier.weight(.58f).fillMaxWidth().padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                if (messages.isEmpty()) {
-                    item {
+            if (messages.isNotEmpty() || busy) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 300.dp).weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(messages) { msg ->
+                        val speaker = if (msg.role == "Вы") "Ты" else msg.role
                         Text(
-                            "Я на связи. Скажите «Джарвис» или введите команду.",
-                            color = Color(0xFFB7CDD4),
-                            fontSize = 15.sp
+                            "$speaker: ${msg.content}",
+                            color = Color(0xFFF3F8FC),
+                            fontSize = 17.sp,
+                            lineHeight = 23.sp
                         )
                     }
-                }
-                items(messages) { msg ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            msg.role,
-                            color = if (msg.role == "Вы") Muted else Cyan,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(msg.content, color = Color(0xFFF0FAFC), fontSize = 15.sp)
+                    if (busy) item {
+                        Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 14.sp)
                     }
                 }
-                if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 12.sp) }
+                Spacer(Modifier.height(24.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                color = Color.Black.copy(alpha = .82f),
+                shape = RoundedCornerShape(32.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Cyan)
             ) {
-                BasicTextField(
-                    value = input,
-                    onValueChange = onInputChange,
-                    modifier = Modifier.weight(1f)
-                        .background(Color(0xCC08151C), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                    enabled = !busy,
-                    singleLine = true,
-                    decorationBox = { inner ->
-                        if (input.isBlank()) Text("Сообщение Джарвису…", color = Muted)
-                        inner()
+                Row(
+                    Modifier.padding(start = 18.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicTextField(
+                        value = input,
+                        onValueChange = onInputChange,
+                        modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                        enabled = !busy,
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = Color.White, fontSize = 17.sp
+                        ),
+                        decorationBox = { inner ->
+                            if (input.isBlank()) Text(
+                                "Введите сообщение...",
+                                color = Color(0xFFB8C6D0),
+                                fontSize = 17.sp
+                            )
+                            inner()
+                        }
+                    )
+                    IconButton(
+                        onClick = onSend,
+                        enabled = !busy && input.isNotBlank()
+                    ) {
+                        Text("➤", color = if (!busy && input.isNotBlank()) Cyan else Color(0xFF65747B), fontSize = 25.sp)
                     }
-                )
-                Button(
-                    onClick = onSend,
-                    enabled = !busy && input.isNotBlank(),
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(14.dp)
-                ) { Text("➤") }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = onVoiceToggle) {
-                    Text(if (voiceRunning) "Голос активен · выключить" else "Включить голос", color = Cyan)
                 }
-
             }
         }
+    }
+}
+
+@Composable
+private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * .5f
+        val cy = h * .255f
+        val r = w * .235f
+
+        drawRect(Color.Black)
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.Transparent,
+                .58f to Color(0xFF02080D),
+                .72f to Color(0xFF07131B),
+                1f to Color.Black,
+                startY = h * .52f,
+                endY = h
+            ),
+            topLeft = Offset(0f, h * .52f),
+            size = Size(w, h * .48f)
+        )
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xAA00BFFF), Color(0x44006DAD), Color.Transparent),
+                center = Offset(cx, cy), radius = r * 1.65f
+            ),
+            radius = r * 1.65f, center = Offset(cx, cy)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF06304F), Color(0xFF06192C), Color(0xFF02070D)),
+                center = Offset(cx - r * .2f, cy - r * .25f), radius = r * 1.1f
+            ),
+            radius = r, center = Offset(cx, cy)
+        )
+
+        val hexSize = r * .105f
+        val hexPath = androidx.compose.ui.graphics.Path()
+        val rows = (-10..10)
+        rows.forEach { row ->
+            (-10..10).forEach { col ->
+                val x = cx + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
+                val y = cy + row * hexSize * 1.5f
+                val dx = x - cx
+                val dy = y - cy
+                if (dx * dx + dy * dy < r * r * .91f) {
+                    val path = androidx.compose.ui.graphics.Path()
+                    repeat(6) { i ->
+                        val a = Math.PI / 3.0 * i - Math.PI / 6.0
+                        val px = x + (kotlin.math.cos(a) * hexSize).toFloat()
+                        val py = y + (kotlin.math.sin(a) * hexSize).toFloat()
+                        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                    }
+                    path.close()
+                    drawPath(path, Color(0xFF35DFFF).copy(alpha = .38f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+                }
+            }
+        }
+
+        val orbitColor = Color(0xFF58E8FF)
+        listOf(-12f, 18f, 72f).forEachIndexed { index, angle ->
+            rotate(angle + if (index == 1) pulse * 1.5f else 0f, Offset(cx, cy)) {
+                drawOval(
+                    color = orbitColor.copy(alpha = .92f),
+                    topLeft = Offset(cx - r * 1.28f, cy - r * .34f),
+                    size = Size(r * 2.56f, r * .68f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.4f + index * .35f).dp.toPx())
+                )
+            }
+        }
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color.White, Color(0xFF8BF5FF), Color(0xFF00AFFF).copy(alpha = .2f), Color.Transparent),
+                center = Offset(cx, cy), radius = r * .36f
+            ),
+            radius = r * .36f, center = Offset(cx, cy)
+        )
+        drawCircle(Color.White, r * .045f, Offset(cx, cy))
+
+        val horizon = h * .62f
+        drawLine(Color(0xFF0B536C).copy(alpha = .45f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
+        for (i in 0..12) {
+            val x = w * i / 12f
+            drawLine(
+                Color(0xFF123747).copy(alpha = .42f),
+                Offset(cx + (x - cx) * .12f, horizon),
+                Offset(x, h),
+                if (i % 3 == 0) 1.2.dp.toPx() else .65.dp.toPx()
+            )
+        }
+        for (i in 1..7) {
+            val t = i / 7f
+            val y = horizon + (h - horizon) * t * t
+            drawLine(Color(0xFF123747).copy(alpha = .32f), Offset(0f, y), Offset(w, y), .7.dp.toPx())
+        }
+        drawLine(Color(0xFF00CFFF).copy(alpha = .65f), Offset(w * .06f, horizon + 16.dp.toPx()), Offset(w * .095f, horizon + 38.dp.toPx()), 2.dp.toPx())
+        drawLine(Color(0xFF00CFFF).copy(alpha = .65f), Offset(w * .94f, horizon + 16.dp.toPx()), Offset(w * .905f, horizon + 38.dp.toPx()), 2.dp.toPx())
     }
 }
 
