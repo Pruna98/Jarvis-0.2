@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
             results.forEach { (permission, granted) -> auditPermissionResult(permission, granted) }
             refreshReadiness()
             syncCallLogArchive()
-            val denied = it.filterValues { granted -> !granted }.keys
+            val denied = results.filterValues { granted -> !granted }.keys
             if (denied.isNotEmpty()) {
                 chatMessages.add(ChatMessage("Джарвис", "Некоторые дополнительные разрешения не выданы: " +
                     denied.joinToString { permission -> permission.substringAfterLast('.') } +
