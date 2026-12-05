@@ -71,7 +71,8 @@ class JarvisApplication : Application() {
         super.onCreate()
 
         database = JarvisDatabase.getDatabase(this)
-        repository = JarvisRepository(database.jarvisDao())
+        coordinatorAuthority = CoordinatorAuthority(this)
+        repository = JarvisRepository(database.jarvisDao(), coordinatorAuthority)
         archiveSettings = ArchiveSettingsStore(this)
         // The global active period only controls when records are compressed.
         // No archive entry is automatically deleted.
@@ -84,8 +85,6 @@ class JarvisApplication : Application() {
         localModel = GemmaLocalModelEngine(this)
 
         appAccessRepository = AppAccessRepository(this)
-
-        coordinatorAuthority = CoordinatorAuthority()
 
         engine = JarvisEngine(
             authority = coordinatorAuthority,
