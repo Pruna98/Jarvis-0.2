@@ -113,7 +113,13 @@ class MainActivity : ComponentActivity() {
                 archiveVisible = true
                 return
             }
-            if (intent?.action == JarvisVoiceService.ACTION_STOPPED) {\n                voiceRunning = false\n                voicePreferences.edit().putBoolean("enabled", false).apply()\n                chatMessages.add(ChatMessage("Джарвис", "Голосовой режим остановлен. Для повторного запуска потребуется ваше действие."))\n                return\n            }\n            if (intent?.action == JarvisVoiceService.ACTION_MODE_CHANGED) {
+            if (intent?.action == JarvisVoiceService.ACTION_STOPPED) {
+                voiceRunning = false
+                voicePreferences.edit().putBoolean("enabled", false).apply()
+                chatMessages.add(ChatMessage("Джарвис", "Голосовой режим остановлен. Для повторного запуска потребуется ваше действие."))
+                return
+            }
+            if (intent?.action == JarvisVoiceService.ACTION_MODE_CHANGED) {
                 val mode = com.example.jarvis.archive.JarvisDayNightStore(this@MainActivity).getMode()
                 chatMessages.add(ChatMessage("Джарвис", "Текущий режим: $mode."))
                 return
@@ -193,7 +199,8 @@ class MainActivity : ComponentActivity() {
         val voiceFilter = IntentFilter().apply {
             addAction(JarvisVoiceService.ACTION_RESPONSE)
             addAction(JarvisVoiceService.ACTION_OPEN_ARCHIVE)
-            addAction(JarvisVoiceService.ACTION_MODE_CHANGED)\n            addAction(JarvisVoiceService.ACTION_STOPPED)
+            addAction(JarvisVoiceService.ACTION_MODE_CHANGED)
+            addAction(JarvisVoiceService.ACTION_STOPPED)
         }
         ContextCompat.registerReceiver(
             this, voiceResponseReceiver, voiceFilter,
