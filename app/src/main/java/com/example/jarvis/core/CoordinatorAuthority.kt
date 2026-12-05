@@ -91,8 +91,6 @@ class CoordinatorAuthority(context: Context) {
  */
 private class CoordinatorArchiveKeyStore(context: Context) {
     private val keyAlias = "jarvis_archive_master_v1"
-    private val prefs = context.getSharedPreferences("jarvis_archive_crypto", Context.MODE_PRIVATE)
-
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }
