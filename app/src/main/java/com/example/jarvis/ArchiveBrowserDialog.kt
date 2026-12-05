@@ -80,7 +80,7 @@ internal fun ArchiveBrowserDialog(
     val contacts = remember(entries) {
         entries.mapNotNull { it.contactName?.takeIf(String::isNotBlank) }.distinct().sorted()
     }
-    val visibleEntries = remember(entries, section, callTab, contacts, selectedDate) {
+    val visibleEntries = remember(entries, section, callTab, contacts, selectedContact, selectedDate) {
         when {
             section == "CALL" && callTab == 0 -> entries.filter { entry ->
                 val date = Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
