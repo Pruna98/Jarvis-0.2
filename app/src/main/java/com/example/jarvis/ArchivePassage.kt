@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -30,10 +31,9 @@ import java.util.Date
 
 private val PassageCyan = Color(0xFF55E6F2)
 private val PassageSteel = Color(0xFF294653)
-/**
- * The archive is reached only after an explicit voice/chat command.
- * The camera passes through the core, then reveals the recessed archive wall.
- */
+private val PassagePanel = Color(0xFF091720)
+
+/** The archive is entered only after an explicit voice or chat command. */
 @Composable
 internal fun ArchivePassage(
     app: JarvisApplication,
@@ -47,15 +47,16 @@ internal fun ArchivePassage(
     var callMenuVisible by remember { mutableStateOf(false) }
     var dayDates by remember { mutableStateOf<List<String>>(emptyList()) }
     var nightDates by remember { mutableStateOf<List<String>>(emptyList()) }
+
     LaunchedEffect(app) {
         val formatter = DateTimeFormatter.ofPattern("dd.MM.yy")
         val dates = runCatching {
             withContext(Dispatchers.IO) {
-                val day = app.repository.getArchiveByCategory("DAY", 6).map { entry ->
-                    formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
+                val day = app.repository.getArchiveByCategory("DAY", 6).map {
+                    formatter.format(Date(it.createdAt).toInstant().atZone(ZoneId.systemDefault()))
                 }.distinct().take(6)
-                val night = app.repository.getArchiveByCategory("NIGHT", 6).map { entry ->
-                    formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
+                val night = app.repository.getArchiveByCategory("NIGHT", 6).map {
+                    formatter.format(Date(it.createdAt).toInstant().atZone(ZoneId.systemDefault()))
                 }.distinct().take(6)
                 day to night
             }
@@ -63,156 +64,147 @@ internal fun ArchivePassage(
         dayDates = dates?.first.orEmpty()
         nightDates = dates?.second.orEmpty()
     }
+
     val callMenuProgress = remember { Animatable(0f) }
     LaunchedEffect(callMenuVisible) {
         if (callMenuVisible) {
             callMenuProgress.snapTo(0f)
-            callMenuProgress.animateTo(1f, animationSpec = tween(420))
+            callMenuProgress.animateTo(1f, animationSpec = tween(320))
         }
     }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, animationSpec = tween(durationMillis = 2100))
-        delay(120)
+        progress.animateTo(1f, animationSpec = tween(1500))
+        delay(100)
         arrived = true
     }
 
     BoxWithConstraints(
-        Modifier.fillMaxSize()
-            .background(Color(0xFF02070B))
+        Modifier.fillMaxSize().background(Color(0xFF02070B))
     ) {
+        val portrait = maxHeight > maxWidth
         Canvas(Modifier.fillMaxSize()) {
-            val p = progress.value
-            // Dark approach corridor; perspective lines move outward as the camera advances.
-            for (i in 0..14) {
-                val x = size.width * i / 14f
+            val w = size.width
+            val h = size.height
+            val cx = w * .5f
+            val horizon = h * .72f
+            // A restrained perspective corridor, without a giant empty slab behind the cabinets.
+            for (i in 0..12) {
+                val x = w * i / 12f
                 drawLine(
-                    PassageSteel.copy(alpha = if (arrived) .22f else .10f + p * .12f),
-                    Offset(size.width * .5f + (x - size.width * .5f) * (1f + p * 1.8f), size.height * .18f),
-                    Offset(x, size.height),
+                    PassageSteel.copy(alpha = if (arrived) .17f else .08f + progress.value * .08f),
+                    Offset(cx + (x - cx) * .10f, horizon),
+                    Offset(x, h),
                     strokeWidth = 1f
                 )
             }
-            drawLine(PassageSteel.copy(alpha = .25f), Offset(0f, size.height * .72f), Offset(size.width, size.height * .72f), 1f)
-
-            if (!arrived) {
-                // Core grows toward the viewer, then slips left as the camera continues forward/right.
-                val cx = size.width * (.5f - .07f * p)
-                val cy = size.height * (.39f - .025f * p)
-                val radius = size.minDimension * (.075f + p * .78f)
-                drawCircle(Color(0xFF1689C9).copy(alpha = .06f + .08f * (1f - p)), radius * 1.42f, Offset(cx, cy))
-                drawCircle(PassageCyan.copy(alpha = .72f * (1f - p).coerceAtLeast(.02f)), radius, Offset(cx, cy), style = Stroke(width = 3f + p * 7f))
-                drawCircle(Color.White.copy(alpha = .38f * (1f - p)), radius * .72f, Offset(cx, cy), style = Stroke(width = 1.5f))
-            } else {
-                // Recessed niche behind the core. Cabinets remain invisible until arrival.
-                val left = size.width * .17f
-                val top = size.height * .19f
-                val width = size.width * .68f
-                val height = size.height * .57f
-                drawRoundRect(Color(0xFF08151D), Offset(left, top), Size(width, height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f))
-                drawRoundRect(PassageSteel.copy(alpha = .75f), Offset(left, top), Size(width, height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18f), style = Stroke(2f))
-                drawLine(PassageCyan.copy(alpha = .15f), Offset(left + width / 2f, top + 8f), Offset(left + width / 2f, top + height - 8f), 1f)
+            for (i in 1..5) {
+                val t = i / 5f
+                val y = horizon + (h - horizon) * t * t
+                drawLine(PassageSteel.copy(alpha = .10f), Offset(0f, y), Offset(w, y), 1f)
             }
+            // The core sits above and behind the archive cabinets as the room's focal point.
+            val coreY = h * .30f
+            val radius = w * .17f
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0x5531DFFF), Color(0x221080B8), Color.Transparent),
+                    center = Offset(cx, coreY), radius = radius * 1.8f
+                ), radius * 1.8f, Offset(cx, coreY)
+            )
+            drawCircle(PassageCyan.copy(alpha = .12f), radius, Offset(cx, coreY), style = Stroke(1.2f))
+            drawCircle(PassageCyan.copy(alpha = .08f), radius * .72f, Offset(cx, coreY), style = Stroke(1f))
+            drawLine(PassageCyan.copy(alpha = .08f), Offset(cx, h * .12f), Offset(cx, h * .80f), 1f)
         }
 
         if (arrived) {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 22.dp).alpha(1f),
+                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        "×",
-                        color = PassageCyan,
-                        fontSize = 30.sp,
-                        modifier = Modifier.clickable(onClick = onDismiss).padding(horizontal = 10.dp)
-                    )
+                    Text("×", color = PassageCyan, fontSize = 32.sp,
+                        modifier = Modifier.clickable(onClick = onDismiss).padding(horizontal = 8.dp))
                 }
-                Spacer(Modifier.weight(1f))
-                Text("АРХИВ", color = PassageCyan, fontSize = 11.sp, letterSpacing = 4.sp)
+                Spacer(Modifier.weight(.55f))
+                Text("АРХИВ", color = PassageCyan, fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium, letterSpacing = 5.sp)
+                Text("ЦЕНТРАЛЬНОЕ ХРАНИЛИЩЕ", color = PassageSteel, fontSize = 8.sp, letterSpacing = 2.sp)
                 Spacer(Modifier.height(18.dp))
                 Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    Modifier.fillMaxWidth().weight(2.2f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Plain, unmarked nightstand to the left of the recessed cabinets.
-                    Box(
-                        Modifier.width(64.dp).height(104.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF101F28))
-                            .clickable(onClick = { callMenuVisible = true })
+                    // Call archive is a separate nightstand, positioned left of both cabinets.
+                    Column(
+                        Modifier.width(if (portrait) 48.dp else 70.dp)
+                            .height(if (portrait) 148.dp else 190.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(
+                                Brush.verticalGradient(listOf(Color(0xFF172B35), Color(0xFF0A171F), Color(0xFF142832)))
+                            )
+                            .clickable { callMenuVisible = true },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel).align(Alignment.TopCenter))
-                        Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel).align(Alignment.BottomCenter))
-                        Box(Modifier.size(4.dp).background(PassageCyan.copy(alpha = .35f), RoundedCornerShape(50)).align(Alignment.Center))
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel))
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.size(7.dp).background(PassageCyan.copy(alpha = .55f), RoundedCornerShape(50)))
+                        Spacer(Modifier.weight(1f))
+                        Text("ЗВ", color = PassageCyan.copy(alpha = .55f), fontSize = 8.sp, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel))
                     }
-                    Spacer(Modifier.width(10.dp))
                     ArchiveCabinet(
-                        label = "ДЕНЬ",
-                        dates = dayDates,
-                        onClick = onDay,
-                        modifier = Modifier.weight(1f)
+                        label = "ДЕНЬ", subtitle = "ДНЕВНЫЕ ЗАПИСИ",
+                        dates = dayDates, onClick = onDay, modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.width(8.dp))
                     ArchiveCabinet(
-                        label = "НОЧЬ",
-                        dates = nightDates,
-                        onClick = onNight,
-                        modifier = Modifier.weight(1f)
+                        label = "НОЧЬ", subtitle = "НОЧНЫЕ ЗАПИСИ",
+                        dates = nightDates, onClick = onNight, modifier = Modifier.weight(1f)
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "Выберите шкаф или коснитесь тумбочки слева",
-                    color = Color(0xFF78949E),
-                    fontSize = 11.sp
-                )
+                Spacer(Modifier.weight(.7f))
+                Text("Выберите шкаф или откройте архив звонков слева",
+                    color = Color(0xFF78949E), fontSize = 10.sp)
+                Spacer(Modifier.height(10.dp))
             }
+
             if (callMenuVisible) {
                 Box(
-                    Modifier.fillMaxSize().background(Color(0x9901070B)).clickable { callMenuVisible = false },
+                    Modifier.fillMaxSize().background(Color(0xBB01070B)).clickable { callMenuVisible = false },
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         Modifier.fillMaxWidth(.88f)
                             .alpha(callMenuProgress.value)
-                            .scale(.92f + .08f * callMenuProgress.value)
-                            .clip(RoundedCornerShape(14.dp))
+                            .scale(.94f + .06f * callMenuProgress.value)
+                            .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xF20A1A23))
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("АРХИВ ЗВОНКОВ", color = PassageCyan, fontSize = 11.sp, letterSpacing = 2.sp)
+                        Text("АРХИВ ЗВОНКОВ", color = PassageCyan, fontSize = 12.sp, letterSpacing = 2.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf("По датам", "По контактам", "Важное").forEachIndexed { index, label ->
                                 Box(
-                                    Modifier.weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
+                                    Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                                         .background(Color(0xFF102631))
                                         .clickable { callMenuVisible = false; onCalls(index) }
-                                        .padding(horizontal = 5.dp, vertical = 13.dp),
+                                        .padding(horizontal = 4.dp, vertical = 14.dp),
                                     contentAlignment = Alignment.Center
-                                ) {
-                                    Text(label, color = if (index == 2) PassageCyan else Color.White, fontSize = 10.sp)
-                                }
+                                ) { Text(label, color = PassageCyan, fontSize = 9.sp) }
                             }
                         }
-                        Text(
-                            "Закрыть",
-                            color = PassageCyan.copy(alpha = .8f),
-                            modifier = Modifier.align(Alignment.End).clickable { callMenuVisible = false }.padding(8.dp)
-                        )
+                        Text("Закрыть", color = PassageCyan.copy(alpha = .8f),
+                            modifier = Modifier.align(Alignment.End).clickable { callMenuVisible = false }.padding(8.dp))
                     }
                 }
             }
         } else {
-            Text(
-                "ПЕРЕХОД В АРХИВ",
-                color = PassageCyan.copy(alpha = .65f * (1f - progress.value)),
-                fontSize = 10.sp,
-                letterSpacing = 3.sp,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)
-            )
+            Text("ПЕРЕХОД В АРХИВ", color = PassageCyan.copy(alpha = .7f * (1f - progress.value)),
+                fontSize = 10.sp, letterSpacing = 3.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp))
         }
     }
 }
@@ -220,49 +212,51 @@ internal fun ArchivePassage(
 @Composable
 private fun ArchiveCabinet(
     label: String,
+    subtitle: String,
     dates: List<String>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.height(224.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0A1922))
+        modifier.fillMaxHeight(.82f)
+            .clip(RoundedCornerShape(13.dp))
+            .background(Color(0xFF0B1A23))
             .clickable(onClick = onClick)
-            .padding(9.dp),
+            .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Text(label, color = PassageCyan, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+        Text(label, color = PassageCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+        Text(subtitle, color = PassageSteel, fontSize = 6.sp, letterSpacing = 1.sp)
         repeat(3) { shelfIndex ->
-            Box(
+            Column(
                 Modifier.fillMaxWidth().weight(1f)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(5.dp))
                     .background(Color(0xFF10232D))
+                    .padding(5.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel).align(Alignment.TopCenter))
-                Row(
-                    Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel))
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(2) { boxIndex ->
-                        Box(
+                        val date = dates.getOrNull(shelfIndex * 2 + boxIndex)
+                        Column(
                             Modifier.weight(1f).fillMaxHeight()
-                                .padding(horizontal = 3.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(Color(0xFF172F3A))
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFF172F3A)),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Text(
-                                dates.getOrNull(shelfIndex * 2 + boxIndex) ?: "—",
-                                color = PassageCyan.copy(alpha = .65f),
-                                fontSize = 8.sp,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
+                            Text(if (date == null) "—" else date, color = PassageCyan.copy(alpha = .68f), fontSize = 8.sp)
+                            if (date != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Box(Modifier.width(14.dp).height(1.dp).background(PassageCyan.copy(alpha = .25f)))
+                            }
                         }
                     }
                 }
             }
         }
+        Text("ОТКРЫТЬ", color = PassageCyan.copy(alpha = .5f), fontSize = 7.sp, letterSpacing = 2.sp)
     }
 }
