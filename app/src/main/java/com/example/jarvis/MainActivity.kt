@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             micGranted = granted
+            auditPermissionResult(Manifest.permission.RECORD_AUDIO, granted)
             if (granted) startVoiceService()
             setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         }
@@ -90,11 +91,13 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationsGranted = granted
+            auditPermissionResult(Manifest.permission.POST_NOTIFICATIONS, granted)
             setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         }
 
     private val extendedPermissionsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            results.forEach { (permission, granted) -> auditPermissionResult(permission, granted) }
             refreshReadiness()
             syncCallLogArchive()
             val denied = it.filterValues { granted -> !granted }.keys
@@ -309,6 +312,20 @@ class MainActivity : ComponentActivity() {
                 }
             } finally {
                 callLogSyncRunning = false
+            }
+        }
+    }
+
+    private fun auditPermissionResult(permission: String, granted: Boolean) {
+        lifecycleScope.launch {
+            runCatching {
+                jarvis.repository.recordAuditEvent(
+                    taskId = "permission-${System.currentTimeMillis()}",
+                    eventType = "permission_result",
+                    actor = "Android",
+                    detail = "${permission.substringAfterLast('.')} = ${if (granted) "granted" else "denied"}",
+                    success = granted
+                )
             }
         }
     }
