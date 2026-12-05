@@ -2,7 +2,6 @@ package com.example.jarvis
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -154,8 +153,7 @@ internal fun ArchivePassage(
                             .alpha(callMenuProgress.value)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xF20A1A23))
-                            .padding(18.dp)
-                            .clickable(enabled = false) {},
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("АРХИВ ЗВОНКОВ", color = PassageCyan, fontSize = 11.sp, letterSpacing = 2.sp)
