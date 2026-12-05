@@ -1,8 +1,55 @@
 package com.example.jarvis.database
 
+import com.example.jarvis.core.CoordinatorAuthority
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-class JarvisRepository(private val dao: JarvisDao) {
+class JarvisRepository(
+    private val dao: JarvisDao,
+    private val coordinator: CoordinatorAuthority
+) {
+    private val archiveMigrationMutex = Mutex()
+    @Volatile private var archiveEncryptionReady = false
+
+    suspend fun ensureArchiveEncryption() {
+        if (archiveEncryptionReady) return
+        archiveMigrationMutex.withLock {
+            if (archiveEncryptionReady) return
+            var afterId = 0L
+            while (true) {
+                val batch = dao.getArchiveMigrationBatch(afterId, 100)
+                if (batch.isEmpty()) break
+                for (row in batch) {
+                    val encrypted = encryptEntry(row)
+                    if (encrypted != row) dao.replaceArchiveEntry(encrypted)
+                    afterId = row.id
+                }
+            }
+            for (segment in dao.getArchiveSegments()) {
+                val encrypted = coordinator.encryptArchiveBytes(segment.compressedPayload)
+                if (!encrypted.contentEquals(segment.compressedPayload)) {
+                    dao.updateArchiveSegmentPayload(segment.segmentKey, encrypted)
+                }
+            }
+            archiveEncryptionReady = true
+        }
+    }
+
+    private fun encryptEntry(entry: ArchiveEntryEntity): ArchiveEntryEntity = entry.copy(
+        contactName = coordinator.encryptArchiveText(entry.contactName),
+        title = coordinator.encryptArchiveText(entry.title) ?: entry.title,
+        content = coordinator.encryptArchiveText(entry.content) ?: entry.content,
+        audioFilePath = coordinator.encryptArchiveText(entry.audioFilePath)
+    )
+
+    private fun decryptEntry(entry: ArchiveEntryEntity): ArchiveEntryEntity = entry.copy(
+        contactName = coordinator.decryptArchiveText(entry.contactName),
+        title = coordinator.decryptArchiveText(entry.title) ?: entry.title,
+        content = coordinator.decryptArchiveText(entry.content) ?: entry.content,
+        audioFilePath = coordinator.decryptArchiveText(entry.audioFilePath)
+    )
     fun observeInteractions(limit: Int = 200): Flow<List<InteractionEntity>> = dao.observeInteractions(limit)
 
     suspend fun recordAuditEvent(taskId: String, eventType: String, actor: String, detail: String, success: Boolean? = null): Long =
@@ -27,8 +74,9 @@ class JarvisRepository(private val dao: JarvisDao) {
     ): Long {
         require(category in setOf("DAY", "NIGHT", "CALL", "NOTE")) { "Неизвестная категория архива" }
         require(title.length <= 200 && content.length <= 100_000) { "Запись архива слишком большая" }
+        ensureArchiveEncryption()
         return dao.insertArchiveEntry(
-            ArchiveEntryEntity(
+            encryptEntry(ArchiveEntryEntity(
                 category = category,
                 contactName = contactName?.take(200),
                 title = title.trim(),
@@ -36,43 +84,53 @@ class JarvisRepository(private val dao: JarvisDao) {
                 createdAt = createdAt,
                 important = important,
                 audioFilePath = audioFilePath
-            )
+            ))
         )
     }
 
-    fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>> = dao.observeArchive(limit)
+    fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>> = dao.observeArchive(limit).map { rows -> rows.map(::decryptEntry) }
 
-    suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity> =
-        (dao.getArchiveByCategory(category, limit) + readCompressedArchive().filter { it.category == category })
+    suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity> {
+        ensureArchiveEncryption()
+        return (dao.getArchiveByCategory(category, limit).map(::decryptEntry) + readCompressedArchive().filter { it.category == category })
             .sortedByDescending { it.createdAt }.take(limit)
+    }
 
-    suspend fun getImportantArchive(limit: Int = 500): List<ArchiveEntryEntity> =
-        (dao.getImportantArchive(limit) + readCompressedArchive().filter { it.important })
+    suspend fun getImportantArchive(limit: Int = 500): List<ArchiveEntryEntity> {
+        ensureArchiveEncryption()
+        return (dao.getImportantArchive(limit).map(::decryptEntry) + readCompressedArchive().filter { it.important })
             .sortedByDescending { it.createdAt }.take(limit)
+    }
 
-    suspend fun getArchiveByDateRange(from: Long, to: Long, limit: Int = 500): List<ArchiveEntryEntity> =
-        (dao.getArchiveByDateRange(from, to, limit) + readCompressedArchive().filter { it.createdAt in from..to })
+    suspend fun getArchiveByDateRange(from: Long, to: Long, limit: Int = 500): List<ArchiveEntryEntity> {
+        ensureArchiveEncryption()
+        return (dao.getArchiveByDateRange(from, to, limit).map(::decryptEntry) + readCompressedArchive().filter { it.createdAt in from..to })
             .sortedByDescending { it.createdAt }.take(limit)
+    }
 
     suspend fun searchArchive(query: String, limit: Int = 200): List<ArchiveEntryEntity> {
+        ensureArchiveEncryption()
         val term = query.trim()
         if (term.isBlank()) return emptyList()
-        val active = dao.searchArchive(term, limit)
+        val active = dao.getArchiveEntriesForSearch(100_000).map(::decryptEntry).filter {
+            it.title.contains(term, true) || it.content.contains(term, true) ||
+                it.contactName?.contains(term, true) == true
+        }
         val archived = readCompressedArchive().filter {
-            it.title.contains(term, true) ||
-                it.content.contains(term, true) ||
+            it.title.contains(term, true) || it.content.contains(term, true) ||
                 it.contactName?.contains(term, true) == true
         }
         return (active + archived).distinctBy { it.id }.sortedByDescending { it.createdAt }.take(limit)
     }
 
     suspend fun setArchiveImportant(id: Long, important: Boolean) {
+        ensureArchiveEncryption()
         dao.setArchiveImportant(id, important)
         // Archived rows live inside immutable compressed segments. Rewrite only the
         // segment containing this id, preserving every other entry and its metadata.
         for (segment in dao.getArchiveSegments()) {
             val entries = try {
-                decodeArchiveEntries(gunzip(segment.compressedPayload))
+                decodeArchiveEntries(gunzip(coordinator.decryptArchiveBytes(segment.compressedPayload)))
             } catch (_: Exception) {
                 continue
             }
@@ -84,7 +142,7 @@ class JarvisRepository(private val dao: JarvisDao) {
             val compressed = gzip(payload)
             dao.insertArchiveSegment(
                 segment.copy(
-                    compressedPayload = compressed,
+                    compressedPayload = coordinator.encryptArchiveBytes(compressed),
                     originalBytes = payload.size.toLong(),
                     compressedBytes = compressed.size.toLong()
                 )
@@ -101,12 +159,13 @@ class JarvisRepository(private val dao: JarvisDao) {
      * исходные строки из активной таблицы. Поэтому сбой не приводит к потере данных.
      */
     suspend fun compactArchive(cutoff: Long, batchSize: Int = 200): Int {
+        ensureArchiveEncryption()
         require(batchSize in 1..1000)
         var moved = 0
         while (true) {
             val entries = dao.getArchiveEntriesForCompaction(cutoff, batchSize)
             if (entries.isEmpty()) break
-            val payload = encodeArchiveEntries(entries)
+            val payload = encodeArchiveEntries(entries.map(::decryptEntry))
             val first = entries.minBy { it.createdAt }
             val last = entries.maxBy { it.createdAt }
             val segmentKey = "entries-${entries.minOf { it.id }}-${entries.maxOf { it.id }}"
@@ -136,7 +195,7 @@ class JarvisRepository(private val dao: JarvisDao) {
 
     private suspend fun readCompressedArchive(): List<ArchiveEntryEntity> =
         dao.getArchiveSegments().flatMap { segment ->
-            runCatching { decodeArchiveEntries(gunzip(segment.compressedPayload)) }.getOrDefault(emptyList())
+            decodeArchiveEntries(gunzip(coordinator.decryptArchiveBytes(segment.compressedPayload)))
         }
 
     private fun encodeArchiveEntries(entries: List<ArchiveEntryEntity>): ByteArray {
