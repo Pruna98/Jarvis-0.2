@@ -28,7 +28,6 @@ data class DeviceSnapshot(
     val batteryPercent: Int?,
     val charging: Boolean,
     val batteryTemperatureC: Double?,
-    val batteryHealth: String,
     val thermalStatus: String,
     val internetConnected: Boolean
 )
@@ -74,16 +73,6 @@ class DeviceStateMonitor(context: Context) {
         val tempTenths = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
             ?: Int.MIN_VALUE
         val batteryTemp = if (tempTenths != Int.MIN_VALUE) tempTenths / 10.0 else null
-        val healthCode = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1
-        val batteryHealth = when (healthCode) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Норма"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Перегрев"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Ресурс исчерпан"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Перенапряжение"
-            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Сбой не уточнён"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Слишком низкая температура"
-            else -> "Нет данных"
-        }
 
         val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val capabilities = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
@@ -113,7 +102,6 @@ class DeviceStateMonitor(context: Context) {
             batteryPercent = batteryPercent,
             charging = charging,
             batteryTemperatureC = batteryTemp,
-            batteryHealth = batteryHealth,
             thermalStatus = thermal,
             internetConnected = internetConnected
         )
