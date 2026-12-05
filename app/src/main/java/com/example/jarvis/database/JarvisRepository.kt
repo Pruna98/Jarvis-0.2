@@ -302,12 +302,12 @@ class JarvisRepository(
         resultNote: String = ""
     ): Long = dao.insertScenarioExperience(
         ScenarioExperienceEntity(
-            goalKey = goalKey,
-            goal = goal,
-            scenarioJson = scenarioJson,
-            summary = summary,
+            goalKey = goalKey.take(200),
+            goal = AuditSanitizer.sanitize(goal),
+            scenarioJson = AuditSanitizer.sanitize(scenarioJson),
+            summary = AuditSanitizer.sanitize(summary),
             successful = successful,
-            resultNote = resultNote
+            resultNote = AuditSanitizer.sanitize(resultNote)
         )
     )
 
