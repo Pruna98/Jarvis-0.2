@@ -94,6 +94,15 @@ interface JarvisDao {
 
 
 
+    @Query("SELECT * FROM archive_entries WHERE category = :category AND id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun getArchiveAnalysisPage(category: String, afterId: Long, limit: Int): List<ArchiveEntryEntity>
+
+    @Query("SELECT segmentKey FROM archive_segments ORDER BY fromTimestamp ASC")
+    suspend fun getArchiveSegmentKeys(): List<String>
+
+    @Query("SELECT * FROM archive_segments WHERE segmentKey = :segmentKey LIMIT 1")
+    suspend fun getArchiveSegment(segmentKey: String): ArchiveSegmentEntity?
+
     @Query("SELECT * FROM archive_entries WHERE category = :category ORDER BY createdAt DESC LIMIT :limit")
     suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity>
 
