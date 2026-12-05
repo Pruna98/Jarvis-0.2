@@ -128,8 +128,7 @@ interface JarvisDao {
     @Query("UPDATE archive_segments SET compressedPayload = :payload WHERE segmentKey = :segmentKey")
     suspend fun updateArchiveSegmentPayload(segmentKey: String, payload: ByteArray)
 
-    @Query("UPDATE archive_segments SET compressedPayload = :payload WHERE segmentKey = :segmentKey")
-    suspend fun updateArchiveSegmentPayload(segmentKey: String, payload: ByteArray)
+
 
     @Query("SELECT * FROM archive_segments ORDER BY fromTimestamp ASC")
     suspend fun getArchiveSegments(): List<ArchiveSegmentEntity>
