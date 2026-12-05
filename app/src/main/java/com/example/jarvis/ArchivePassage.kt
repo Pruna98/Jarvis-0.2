@@ -2,6 +2,7 @@ package com.example.jarvis
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,11 +35,19 @@ private val PassageDark = Color(0xFF07131B)
 internal fun ArchivePassage(
     onDay: () -> Unit,
     onNight: () -> Unit,
-    onCalls: () -> Unit,
+    onCalls: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val progress = remember { Animatable(0f) }
     var arrived by remember { mutableStateOf(false) }
+    var callMenuVisible by remember { mutableStateOf(false) }
+    val callMenuProgress = remember { Animatable(0f) }
+    LaunchedEffect(callMenuVisible) {
+        if (callMenuVisible) {
+            callMenuProgress.snapTo(0f)
+            callMenuProgress.animateTo(1f, animationSpec = tween(420))
+        }
+    }
     LaunchedEffect(Unit) {
         progress.animateTo(1f, animationSpec = tween(durationMillis = 2100))
         delay(120)
@@ -109,7 +118,7 @@ internal fun ArchivePassage(
                         Modifier.width(64.dp).height(104.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xFF101F28))
-                            .clickable(onClick = onCalls)
+                            .clickable(onClick = { callMenuVisible = true })
                     ) {
                         Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel).align(Alignment.TopCenter))
                         Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel).align(Alignment.BottomCenter))
@@ -134,6 +143,41 @@ internal fun ArchivePassage(
                     color = Color(0xFF78949E),
                     fontSize = 11.sp
                 )
+            }
+            if (callMenuVisible) {
+                Box(
+                    Modifier.fillMaxSize().background(Color(0x9901070B)).clickable { callMenuVisible = false },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth(.88f)
+                            .alpha(callMenuProgress.value)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xF20A1A23))
+                            .padding(18.dp)
+                            .clickable(enabled = false) {},
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("АРХИВ ЗВОНКОВ", color = PassageCyan, fontSize = 11.sp, letterSpacing = 2.sp)
+                        Text("Выберите способ просмотра", color = Color(0xFFB8CCD2), fontSize = 12.sp)
+                        listOf("По датам", "По контактам", "Важное").forEachIndexed { index, label ->
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF102631))
+                                    .clickable { callMenuVisible = false; onCalls(index) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                            ) {
+                                Text(label, color = if (index == 2) PassageCyan else Color.White, fontSize = 14.sp)
+                            }
+                        }
+                        Text(
+                            "Закрыть",
+                            color = PassageCyan.copy(alpha = .8f),
+                            modifier = Modifier.align(Alignment.End).clickable { callMenuVisible = false }.padding(8.dp)
+                        )
+                    }
+                }
             }
         } else {
             Text(
