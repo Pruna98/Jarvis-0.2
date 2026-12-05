@@ -178,10 +178,11 @@ class MainActivity : ComponentActivity() {
                     AlertDialog(
                         onDismissRequest = {
                             val rejectedCount = pendingPlan.size
+                            val originatingTaskId = pendingPlan.firstOrNull()?.originatingTaskId
                             pendingPlan = emptyList()
                             lifecycleScope.launch {
                                 jarvis.repository.recordAuditEvent(
-                                    taskId = "plan-declined-${System.currentTimeMillis()}",
+                                    taskId = originatingTaskId ?: "plan-declined-${System.currentTimeMillis()}",
                                     eventType = "ACTION_PLAN_DECLINED",
                                     actor = "User",
                                     detail = "Пользователь отклонил план. Число действий: $rejectedCount",
@@ -194,10 +195,11 @@ class MainActivity : ComponentActivity() {
                         confirmButton = {
                             TextButton(onClick = {
                                 val approved = pendingPlan
+                                val originatingTaskId = approved.firstOrNull()?.originatingTaskId
                                 pendingPlan = emptyList()
                                 lifecycleScope.launch {
                                     jarvis.repository.recordAuditEvent(
-                                        taskId = "plan-approved-${System.currentTimeMillis()}",
+                                        taskId = originatingTaskId ?: "plan-approved-${System.currentTimeMillis()}",
                                         eventType = "ACTION_PLAN_APPROVED",
                                         actor = "User",
                                         detail = "Пользователь подтвердил план. Число действий: ${approved.size}",
@@ -210,10 +212,11 @@ class MainActivity : ComponentActivity() {
                         dismissButton = {
                             TextButton(onClick = {
                                 val rejectedCount = pendingPlan.size
+                                val originatingTaskId = pendingPlan.firstOrNull()?.originatingTaskId
                                 pendingPlan = emptyList()
                                 lifecycleScope.launch {
                                     jarvis.repository.recordAuditEvent(
-                                        taskId = "plan-declined-${System.currentTimeMillis()}",
+                                        taskId = originatingTaskId ?: "plan-declined-${System.currentTimeMillis()}",
                                         eventType = "ACTION_PLAN_DECLINED",
                                         actor = "User",
                                         detail = "Пользователь отменил план. Число действий: $rejectedCount",
@@ -522,7 +525,7 @@ class MainActivity : ComponentActivity() {
                 if (needsConfirmation.isNotEmpty()) {
                     pendingPlan = needsConfirmation
                     jarvis.repository.recordAuditEvent(
-                        taskId = "plan-proposed-${System.currentTimeMillis()}",
+                        taskId = needsConfirmation.firstOrNull()?.originatingTaskId ?: "plan-proposed-${System.currentTimeMillis()}",
                         eventType = "ACTION_PLAN_PROPOSED",
                         actor = "Jarvis",
                         detail = "Подготовлен план действий, ожидающий подтверждения. Число действий: ${needsConfirmation.size}",
@@ -541,7 +544,7 @@ class MainActivity : ComponentActivity() {
         try {
             for ((index, item) in actions.withIndex()) {
                 chatMessages.add(ChatMessage("Джарвис", "Шаг ${index + 1}/${actions.size}: ${item.description}"))
-                val result = jarvis.engine.executeApprovedAction(item.action)
+                val result = jarvis.engine.executeApprovedAction(item.action, item.originatingTaskId, item.id)
                 chatMessages.add(ChatMessage("Джарвис", result))
                 if (result.contains("не удалось", true) || result.contains("не разрешён", true) ||
                     result.contains("не запущена", true) || result.contains("не установлено", true)) break
