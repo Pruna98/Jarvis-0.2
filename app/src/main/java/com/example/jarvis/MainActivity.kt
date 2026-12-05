@@ -426,7 +426,7 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend)
                 else -> AnalyticsPage(messages, modelPerformance, onRate)
             }
@@ -565,6 +565,7 @@ private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
 private fun StatusPage(
     mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean,
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
+    requestExtendedPermissions: () -> Unit, requestAllFiles: () -> Unit,
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
     val context = LocalContext.current
@@ -662,6 +663,8 @@ private fun StatusPage(
                     InfoLine("Микрофон", if (mic) "Доступен" else "Нет доступа")
                     InfoLine("Спец. возможности", if (accessibility) "Включены" else "Выключены")
                     InfoLine("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
+                    TextButton(onClick = requestExtendedPermissions) { Text("Настроить контакты, звонки и медиа", color = Cyan) }
+                    TextButton(onClick = requestAllFiles) { Text("Настроить доступ ко всем файлам", color = Cyan) }
                 }
             }
             Column(Modifier.weight(1f)) {
