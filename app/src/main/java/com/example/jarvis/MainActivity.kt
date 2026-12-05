@@ -391,17 +391,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startVoiceService() {
-        if (!micGranted) return
+        if (!micGranted) {
+            voicePreferences.edit().putBoolean("enabled", false).apply()
+            return
+        }
         try {
             ContextCompat.startForegroundService(this, Intent(this, JarvisVoiceService::class.java).setAction(JarvisVoiceService.ACTION_START))
+            voicePreferences.edit().putBoolean("enabled", true).apply()
             voiceRunning = true
         } catch (e: Exception) {
+            voicePreferences.edit().putBoolean("enabled", false).apply()
             voiceRunning = false
             chatMessages.add(ChatMessage("Джарвис", "Не удалось запустить голосовой режим: ${e.message ?: "ошибка Android"}"))
         }
     }
 
     private fun stopVoiceService() {
+        voicePreferences.edit().putBoolean("enabled", false).apply()
         try { startService(Intent(this, JarvisVoiceService::class.java).setAction(JarvisVoiceService.ACTION_STOP)) } catch (_: Exception) {}
         voiceRunning = false
     }
