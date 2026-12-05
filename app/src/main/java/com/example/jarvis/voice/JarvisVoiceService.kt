@@ -103,7 +103,7 @@ class JarvisVoiceService : Service() {
             Notification.Builder(this)
         }
         return builder.setContentTitle("Джарвис")
-            .setContentText("Ожидание обращения «Джарвис»")
+            .setContentText("Микрофон включён · ожидание обращения «Джарвис»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
             .build()
