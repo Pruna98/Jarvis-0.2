@@ -90,6 +90,23 @@ class JarvisRepository(
 
     fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>> = dao.observeArchive(limit).map { rows -> rows.map(::decryptEntry) }
 
+    suspend fun getArchiveAnalysisPage(category: String, afterId: Long, limit: Int = 100): List<ArchiveEntryEntity> {
+        ensureArchiveEncryption()
+        return dao.getArchiveAnalysisPage(category, afterId, limit).map(::decryptEntry)
+    }
+
+    suspend fun getArchiveAnalysisSegmentKeys(): List<String> {
+        ensureArchiveEncryption()
+        return dao.getArchiveSegmentKeys()
+    }
+
+    suspend fun getArchiveAnalysisSegment(segmentKey: String, category: String): List<ArchiveEntryEntity> {
+        ensureArchiveEncryption()
+        val segment = dao.getArchiveSegment(segmentKey) ?: return emptyList()
+        return decodeArchiveEntries(gunzip(coordinator.decryptArchiveBytes(segment.compressedPayload)))
+            .filter { it.category == category }
+    }
+
     suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity> {
         ensureArchiveEncryption()
         return (dao.getArchiveByCategory(category, limit).map(::decryptEntry) + readCompressedArchive().filter { it.category == category })
