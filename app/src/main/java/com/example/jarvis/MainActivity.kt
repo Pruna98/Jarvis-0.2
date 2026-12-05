@@ -538,6 +538,7 @@ private fun JarvisDashboard(
         if (archiveVisible) {
             val context = LocalContext.current
             ArchivePassage(
+                app = context.applicationContext as JarvisApplication,
                 onDay = { archiveSection = "DAY" },
                 onNight = { archiveSection = "NIGHT" },
                 onCalls = { tab -> archiveSection = "CALL"; archiveCallTab = tab },
