@@ -57,7 +57,7 @@ class NightArchiveAnalyzer(
                 return true
             }
             batchNumber++
-            val sourceText = batch.joinToString("\\n\\n") { entry ->
+            val sourceText = batch.joinToString("\n\n") { entry ->
                 """
                 [Источник: ${entry.category}; id=${entry.id}; время=${entry.createdAt}; важно=${entry.important}]
                 Заголовок: ${entry.title}
@@ -99,7 +99,7 @@ class NightArchiveAnalyzer(
             repository.addArchiveEntry(
                 category = "NIGHT",
                 title = "$ANALYSIS_PREFIX пакет $batchNumber",
-                content = "Источники: ${batch.joinToString { it.id.toString() }}\\n\\n$result",
+                content = "Источники: ${batch.joinToString { it.id.toString() }}\n\n$result",
                 createdAt = System.currentTimeMillis()
             )
             completed += fingerprint
