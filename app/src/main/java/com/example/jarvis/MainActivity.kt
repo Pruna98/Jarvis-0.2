@@ -1337,12 +1337,12 @@ private fun MetricTile(title: String, value: String, subtitle: String, modifier:
 }
 
 @Composable
-private fun StatsPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = Color(0xB80A1B2A),
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
