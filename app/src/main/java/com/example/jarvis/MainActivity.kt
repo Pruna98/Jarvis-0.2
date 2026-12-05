@@ -112,6 +112,11 @@ class MainActivity : ComponentActivity() {
                 archiveVisible = true
                 return
             }
+            if (intent?.action == JarvisVoiceService.ACTION_MODE_CHANGED) {
+                val mode = com.example.jarvis.archive.JarvisDayNightStore(this@MainActivity).getMode()
+                chatMessages.add(ChatMessage("Джарвис", "Текущий режим: $mode."))
+                return
+            }
             if (intent?.action != JarvisVoiceService.ACTION_RESPONSE) return
             val response = intent.getStringExtra(JarvisVoiceService.EXTRA_RESPONSE).orEmpty()
             if (response.isNotBlank()) {
@@ -184,8 +189,13 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         refreshReadiness()
         syncCallLogArchive()
+        val voiceFilter = IntentFilter().apply {
+            addAction(JarvisVoiceService.ACTION_RESPONSE)
+            addAction(JarvisVoiceService.ACTION_OPEN_ARCHIVE)
+            addAction(JarvisVoiceService.ACTION_MODE_CHANGED)
+        }
         ContextCompat.registerReceiver(
-            this, voiceResponseReceiver, IntentFilter(JarvisVoiceService.ACTION_RESPONSE),
+            this, voiceResponseReceiver, voiceFilter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
