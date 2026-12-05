@@ -306,7 +306,31 @@ class JarvisEngine(
         return normalized.take(160).ifBlank { "unknown" }
     }
 
-    suspend fun executeApprovedAction(action: JarvisAction): String =
+    suspend fun executeApprovedAction(action: JarvisAction): String {
+        val taskId = "action-" + java.util.UUID.randomUUID().toString()
+        val actionType = when (action) {
+            is JarvisAction.OpenApp -> "OPEN_APP"
+            is JarvisAction.TapText -> "TAP_TEXT"
+            is JarvisAction.InputText -> "INPUT_TEXT"
+            JarvisAction.Back -> "BACK"
+            JarvisAction.Home -> "HOME"
+            is JarvisAction.SendToDevice -> "SEND_TO_DEVICE"
+            is JarvisAction.CreateSkill -> "CREATE_SKILL"
+            is JarvisAction.PrepareUpgrade -> "PREPARE_UPGRADE"
+        }
+        repository.recordAuditEvent(taskId, "action_execution_started", "coordinator", actionType)
+        return try {
+            val result = performApprovedAction(action)
+            repository.recordAuditEvent(taskId, "action_execution_finished", "coordinator", "$actionType: $result", true)
+            result
+        } catch (error: Exception) {
+            val detail = error.message ?: error.javaClass.simpleName
+            repository.recordAuditEvent(taskId, "action_execution_failed", "coordinator", "$actionType: $detail", false)
+            "Действие завершилось ошибкой: $detail"
+        }
+    }
+
+    private suspend fun performApprovedAction(action: JarvisAction): String =
         withContext(Dispatchers.Main) {
             when (action) {
                 is JarvisAction.OpenApp -> {
