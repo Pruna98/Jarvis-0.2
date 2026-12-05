@@ -238,7 +238,21 @@ class JarvisEngine(
             true
         )
         val scenarioJson = JSONObject().put("goal", currentGoal).put("assistantPlan", message)
-            .put("actions", JSONArray().apply { actions.forEach { put(it.description) } }).toString()
+            .put("actions", JSONArray().apply {
+                actions.forEach { pending ->
+                    val actionType = when (pending.action) {
+                        is JarvisAction.OpenApp -> "OPEN_APP"
+                        is JarvisAction.TapText -> "TAP_TEXT"
+                        is JarvisAction.InputText -> "INPUT_TEXT"
+                        JarvisAction.Back -> "BACK"
+                        JarvisAction.Home -> "HOME"
+                        is JarvisAction.SendToDevice -> "SEND_TO_DEVICE"
+                        is JarvisAction.CreateSkill -> "CREATE_SKILL"
+                        is JarvisAction.PrepareUpgrade -> "PREPARE_UPGRADE"
+                    }
+                    put(actionType)
+                }
+            }).toString()
         repository.rememberScenario(
             goalKey = goalKey, goal = currentGoal, scenarioJson = scenarioJson,
             summary = message.take(1500), successful = false,
