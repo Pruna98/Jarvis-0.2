@@ -86,6 +86,15 @@ interface JarvisDao {
     @Query("SELECT * FROM archive_entries WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
     suspend fun getArchiveMigrationBatch(afterId: Long, limit: Int): List<ArchiveEntryEntity>
 
+    @Query("SELECT * FROM archive_entries ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getArchiveEntriesForSearch(limit: Int): List<ArchiveEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun replaceArchiveEntry(entry: ArchiveEntryEntity)
+
+    @Query("SELECT * FROM archive_entries WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun getArchiveMigrationBatch(afterId: Long, limit: Int): List<ArchiveEntryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceArchiveEntry(entry: ArchiveEntryEntity)
 
@@ -115,6 +124,9 @@ interface JarvisDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertArchiveSegment(segment: ArchiveSegmentEntity)
+
+    @Query("UPDATE archive_segments SET compressedPayload = :payload WHERE segmentKey = :segmentKey")
+    suspend fun updateArchiveSegmentPayload(segmentKey: String, payload: ByteArray)
 
     @Query("UPDATE archive_segments SET compressedPayload = :payload WHERE segmentKey = :segmentKey")
     suspend fun updateArchiveSegmentPayload(segmentKey: String, payload: ByteArray)
