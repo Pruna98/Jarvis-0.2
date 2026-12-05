@@ -92,11 +92,7 @@ interface JarvisDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceArchiveEntry(entry: ArchiveEntryEntity)
 
-    @Query("SELECT * FROM archive_entries WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
-    suspend fun getArchiveMigrationBatch(afterId: Long, limit: Int): List<ArchiveEntryEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun replaceArchiveEntry(entry: ArchiveEntryEntity)
 
     @Query("SELECT * FROM archive_entries WHERE category = :category ORDER BY createdAt DESC LIMIT :limit")
     suspend fun getArchiveByCategory(category: String, limit: Int = 500): List<ArchiveEntryEntity>
