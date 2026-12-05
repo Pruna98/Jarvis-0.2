@@ -1110,9 +1110,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String,
     LaunchedEffect(Unit) {
         runCatching {
             experiences = app.repository.getRecentScenarioExperiences(100)
-            skills = app.repository.observeSkills().let { flow ->
-                kotlinx.coroutines.flow.first(flow)
-            }
+            skills = app.repository.observeSkills().first()
             audits = app.repository.getRecentAuditEvents(300)
         }
     }
