@@ -46,6 +46,7 @@ import com.example.jarvis.ai.ModelSettingsStore
 import androidx.compose.ui.platform.LocalContext
 import com.example.jarvis.voice.JarvisVoiceService
 import com.example.jarvis.device.DeviceStateMonitor
+import com.example.jarvis.archive.CallLogArchiveSync
 import com.example.jarvis.ai.GemmaModelStore
 import com.example.jarvis.ai.GemmaBenchmarkRunner
 import com.example.jarvis.ai.GemmaVariant
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private var diagnosticsText by mutableStateOf("Диагностика ещё не запускалась.")
     private var diagnosticsRunning by mutableStateOf(false)
     private var startupVoiceCheckDone = false
+    private var callLogSyncRunning = false
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
     private val extendedPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             refreshReadiness()
+            syncCallLogArchive()
             val denied = it.filterValues { granted -> !granted }.keys
             if (denied.isNotEmpty()) {
                 chatMessages.add(ChatMessage("Джарвис", "Некоторые дополнительные разрешения не выданы: " +
@@ -180,6 +183,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         refreshReadiness()
+        syncCallLogArchive()
         ContextCompat.registerReceiver(
             this, voiceResponseReceiver, IntentFilter(JarvisVoiceService.ACTION_RESPONSE),
             ContextCompat.RECEIVER_NOT_EXPORTED
@@ -226,6 +230,34 @@ class MainActivity : ComponentActivity() {
                 diagnosticsText = results.joinToString("\\n")
             } finally {
                 diagnosticsRunning = false
+            }
+        }
+    }
+
+    private fun syncCallLogArchive() {
+        if (callLogSyncRunning ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED
+        ) return
+        callLogSyncRunning = true
+        lifecycleScope.launch {
+            try {
+                val imported = CallLogArchiveSync(this@MainActivity, jarvis.repository).sync()
+                if (imported > 0) {
+                    chatMessages.add(ChatMessage("Джарвис", "В локальный архив звонков добавлено записей: $imported."))
+                }
+            } catch (error: Exception) {
+                chatMessages.add(ChatMessage("Джарвис", "Не удалось обновить архив звонков: ${error.message ?: error.javaClass.simpleName}"))
+                runCatching {
+                    jarvis.repository.recordAuditEvent(
+                        taskId = "call-log-sync-error-${System.currentTimeMillis()}",
+                        eventType = "CALL_LOG_SYNC_FAILED",
+                        actor = "Jarvis",
+                        detail = error.message ?: error.javaClass.simpleName,
+                        success = false
+                    )
+                }
+            } finally {
+                callLogSyncRunning = false
             }
         }
     }
