@@ -517,6 +517,7 @@ private fun JarvisDashboard(
 ) {
     val pager = rememberPagerState(initialPage = 1, pageCount = { 3 })
     var pulse by remember { mutableFloatStateOf(0f) }
+    var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(125)
@@ -535,7 +536,19 @@ private fun JarvisDashboard(
         }
         if (archiveVisible) {
             val context = LocalContext.current
-            ArchiveBrowserDialog(app = context.applicationContext as JarvisApplication, onDismiss = onArchiveDismiss)
+            ArchivePassage(
+                onDay = { archiveSection = "DAY" },
+                onNight = { archiveSection = "NIGHT" },
+                onCalls = { archiveSection = "CALL" },
+                onDismiss = onArchiveDismiss
+            )
+            archiveSection?.let { section ->
+                ArchiveBrowserDialog(
+                    app = context.applicationContext as JarvisApplication,
+                    initialSection = section,
+                    onDismiss = { archiveSection = null }
+                )
+            }
         }
         if (setupVisible) {
             AlertDialog(
