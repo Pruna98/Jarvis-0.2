@@ -82,6 +82,10 @@ internal fun ArchiveBrowserDialog(
     }
     val visibleEntries = remember(entries, section, callTab, contacts, selectedDate) {
         when {
+            section == "CALL" && callTab == 0 -> entries.filter { entry ->
+                val date = Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+                date == selectedDate
+            }
             section == "CALL" && callTab == 1 -> entries.filter { selectedContact == null || it.contactName == selectedContact }
             section == "CALL" && callTab == 2 -> entries.filter { it.important }
             section != "CALL" -> entries.filter { entry ->
@@ -108,12 +112,15 @@ internal fun ArchiveBrowserDialog(
 
                 if (section == "CALL") {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ArchiveTab("По датам", callTab == 0) { callTab = 0 }
-                        ArchiveTab("По контактам", callTab == 1) { callTab = 1 }
-                        ArchiveTab("Важное", callTab == 2) { callTab = 2 }
+                        ArchiveTab("По датам", callTab == 0) { callTab = 0; selectedContact = null }
+                        ArchiveTab("По контактам", callTab == 1) { callTab = 1; selectedContact = null }
+                        ArchiveTab("Важное", callTab == 2) { callTab = 2; selectedContact = null }
                     }
                     if (callTab == 1) {
                         Text("Контакты", color = ArchiveMuted)
+                        OutlinedButton(onClick = { selectedContact = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (selectedContact == null) "Все контакты" else "Показать все контакты", color = ArchiveCyan)
+                        }
                         if (contacts.isEmpty()) Text("Контактов в архиве пока нет.", color = ArchiveMuted)
                         contacts.forEach { contact ->
                             OutlinedButton(
@@ -122,7 +129,33 @@ internal fun ArchiveBrowserDialog(
                             ) { Text(contact, color = ArchiveCyan) }
                         }
                     } else if (callTab == 0) {
-                        Text("Записи звонков по датам", color = ArchiveMuted)
+                        Text("Звонки за выбранную дату", color = ArchiveMuted)
+                        Text("Год: ${selectedDate.year}", color = Color.White)
+                        Slider(
+                            value = selectedDate.year.toFloat(),
+                            onValueChange = { selectedDate = selectedDate.withYear(it.toInt().coerceIn(2020, LocalDate.now().year + 1)) },
+                            valueRange = 2020f..(LocalDate.now().year + 1).toFloat(),
+                            steps = (LocalDate.now().year - 2020).coerceAtLeast(0)
+                        )
+                        Text("Месяц: ${selectedDate.monthValue}", color = Color.White)
+                        Slider(
+                            value = selectedDate.monthValue.toFloat(),
+                            onValueChange = {
+                                val month = it.toInt().coerceIn(1, 12)
+                                selectedDate = selectedDate.withDayOfMonth(1).withMonth(month)
+                                    .withDayOfMonth(selectedDate.dayOfMonth.coerceAtMost(YearMonth.of(selectedDate.year, month).lengthOfMonth()))
+                            },
+                            valueRange = 1f..12f,
+                            steps = 10
+                        )
+                        Text("День: ${selectedDate.dayOfMonth}", color = Color.White)
+                        Slider(
+                            value = selectedDate.dayOfMonth.toFloat(),
+                            onValueChange = { selectedDate = selectedDate.withDayOfMonth(it.toInt().coerceIn(1, yearMonth.lengthOfMonth())) },
+                            valueRange = 1f..yearMonth.lengthOfMonth().toFloat(),
+                            steps = (yearMonth.lengthOfMonth() - 2).coerceAtLeast(0)
+                        )
+                        CalendarGrid(selectedDate, yearMonth) { selectedDate = it }
                     } else {
                         Text("Звонки, отмеченные как важные", color = ArchiveMuted)
                     }
