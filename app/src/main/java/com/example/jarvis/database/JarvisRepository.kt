@@ -58,8 +58,24 @@ class JarvisRepository(
     suspend fun getRecentAuditEvents(limit: Int = 500): List<AuditEventEntity> = dao.getRecentAuditEvents(limit.coerceIn(1, 2000))
 
     suspend fun getAuditEventsForTask(taskId: String): List<AuditEventEntity> = dao.getAuditEventsForTask(taskId.take(80))
-    suspend fun rememberInteraction(role: String, content: String): Long =
-        dao.insertInteraction(InteractionEntity(role = role, content = content))
+    suspend fun rememberInteraction(role: String, content: String): Long {
+        // Keep conversation history useful while preventing common credentials from
+        // being persisted in clear text. The audit trail stores metadata only.
+        val safeContent = AuditSanitizer.sanitize(content)
+        val id = dao.insertInteraction(
+            InteractionEntity(role = role.take(40), content = safeContent)
+        )
+        dao.insertAuditEvent(
+            AuditEventEntity(
+                taskId = "interaction-$id",
+                eventType = "interaction_saved",
+                actor = role.take(40),
+                detail = "Сохранён текстовый фрагмент диалога: ${safeContent.length} символов; содержимое не дублируется в аудите.",
+                success = true
+            )
+        )
+        return id
+    }
     suspend fun getRecentInteractions(limit: Int = 30): List<InteractionEntity> = dao.getRecentInteractions(limit)
     suspend fun clearInteractions() = dao.clearInteractions()
 
