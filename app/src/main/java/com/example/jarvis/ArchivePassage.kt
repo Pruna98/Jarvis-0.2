@@ -183,16 +183,18 @@ internal fun ArchivePassage(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("АРХИВ ЗВОНКОВ", color = PassageCyan, fontSize = 11.sp, letterSpacing = 2.sp)
-                        Text("Выберите способ просмотра", color = Color(0xFFB8CCD2), fontSize = 12.sp)
-                        listOf("По датам", "По контактам", "Важное").forEachIndexed { index, label ->
-                            Box(
-                                Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF102631))
-                                    .clickable { callMenuVisible = false; onCalls(index) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                            ) {
-                                Text(label, color = if (index == 2) PassageCyan else Color.White, fontSize = 14.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("По датам", "По контактам", "Важное").forEachIndexed { index, label ->
+                                Box(
+                                    Modifier.weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF102631))
+                                        .clickable { callMenuVisible = false; onCalls(index) }
+                                        .padding(horizontal = 5.dp, vertical = 13.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(label, color = if (index == 2) PassageCyan else Color.White, fontSize = 10.sp)
+                                }
                             }
                         }
                         Text(
