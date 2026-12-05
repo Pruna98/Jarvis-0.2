@@ -791,7 +791,7 @@ private fun StatusPage(
             alpha = if (portrait) 0.30f else 0.12f
             scaleX = if (portrait) 1.18f else 0.72f
             scaleY = if (portrait) 1.18f else 0.72f
-            translationY = if (portrait) -maxHeight.value.dp.toPx() * .02f else 0f
+            translationY = if (portrait) maxHeight.value.dp.toPx() * .06f else 0f
         })
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
