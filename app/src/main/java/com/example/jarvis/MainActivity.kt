@@ -1429,9 +1429,6 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
     var experiences by remember { mutableStateOf(emptyList<com.example.jarvis.database.ScenarioExperienceEntity>()) }
     var skills by remember { mutableStateOf(emptyList<com.example.jarvis.database.SkillEntity>()) }
     var audits by remember { mutableStateOf(emptyList<com.example.jarvis.database.AuditEventEntity>()) }
-    var expandedWeakness by remember { mutableStateOf(false) }
-    var expandedStrengths by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) {
         runCatching {
             experiences = app.repository.getRecentScenarioExperiences(100)
@@ -1439,107 +1436,153 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
             audits = app.repository.getRecentAuditEvents(300)
         }
     }
-
     val rated = experiences.filter { it.userRating > 0 }
-    val average = if (rated.isEmpty()) null else rated.map { it.userRating }.average()
+    val average = rated.takeIf { it.isNotEmpty() }?.map { it.userRating }?.average()
     val successful = experiences.count { it.successful }
     val failed = audits.count { it.success == false }
-    val ratedRecent = experiences.filter { it.userRating > 0 }.take(7).reversed()
     val enabledSkills = skills.count { it.enabled }
-    val unresolved = experiences.count { !it.successful && it.userRating == 0 }
-    val recentFailureDetails = audits.filter { it.success == false }
-        .distinctBy { it.eventType }.take(3)
     val strengths = buildList {
         if (rated.any { it.userRating >= 4 }) add("Есть задачи с высокой пользовательской оценкой")
-        if (enabledSkills > 0) add("Активных навыков: $enabledSkills")
+        if (enabledSkills > 0) add("Активных навыков: " + enabledSkills)
         if (audits.any { it.eventType == "model_selection" }) add("Координатор фиксирует выбор моделей")
-        if (successful > 0) add("Сохранены завершённые сценарии: $successful")
+        if (successful > 0) add("Успешно завершённых сценариев: " + successful)
     }
     val weaknesses = buildList {
-        if (unresolved > 0) add("Есть сценарии, ожидающие пользовательской оценки: $unresolved")
-        if (failed > 0) add("Зафиксировано событий с ошибкой: $failed")
-        if (rated.isEmpty()) add("Пока недостаточно оценённых задач для достоверной оценки качества")
+        val unresolved = experiences.count { !it.successful && it.userRating == 0 }
+        if (unresolved > 0) add("Сценарии без успешного завершения и оценки: " + unresolved)
+        if (failed > 0) add("События с ошибками: " + failed)
+        if (rated.isEmpty()) add("Пока нет пользовательских оценок")
     }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .background(Color.Black).padding(horizontal = 16.dp)
-            .padding(top = 30.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-        Text("Качество работы и развитие Джарвиса", color = Muted, fontSize = 12.sp)
-
-        StatsPanel("Прогресс задач") {
-            Text("Оценённых задач: ${rated.size}", color = Color.White, fontSize = 12.sp)
-            Text("Средняя оценка: ${average?.let { String.format(java.util.Locale.US, "%.1f / 5", it) } ?: "пока нет данных"}",
-                color = Cyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("Завершённых сценариев: $successful", color = Muted, fontSize = 11.sp)
-            if (ratedRecent.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
-                    ratedRecent.forEach { item ->
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                Modifier.fillMaxWidth().height((item.userRating * 16).dp)
-                                    .background(Cyan.copy(alpha = .8f), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                            )
-                            Text(item.userRating.toString(), color = Muted, fontSize = 9.sp)
-                        }
+    val recentRatings = rated.take(5)
+    val dailyProgress = remember(experiences) {
+        val today = java.util.Calendar.getInstance()
+        (6 downTo 0).map { offset ->
+            val day = java.util.Calendar.getInstance().apply {
+                timeInMillis = today.timeInMillis
+                add(java.util.Calendar.DAY_OF_YEAR, -offset)
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val from = day.timeInMillis
+            val to = from + 24L * 60L * 60L * 1000L
+            val items = experiences.filter { it.createdAt >= from && it.createdAt < to }
+            val percent = if (items.isEmpty()) 0 else items.count { it.successful } * 100 / items.size
+            val label = listOf("Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб")[day.get(java.util.Calendar.DAY_OF_WEEK) - 1]
+            Triple(label, percent, items.size)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val portrait = maxHeight > maxWidth
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 20.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            Text("Качество работы и развитие Джарвиса", color = Muted, fontSize = 12.sp)
+            if (portrait) {
+                Row(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        AnalyticsMiniPanel("Прогресс", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "задач")
+                        AnalyticsMiniPanel("Сильные", strengths.size.toString(), "стороны")
+                    }
+                    JarvisFigure(Modifier.weight(1.15f).fillMaxHeight())
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        AnalyticsMiniPanel("Навыки", enabledSkills.toString(), "активны")
+                        AnalyticsMiniPanel("Слабые", weaknesses.size.toString(), "стороны")
                     }
                 }
             } else {
-                Text("График появится после первых пользовательских оценок.", color = Muted, fontSize = 10.sp)
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AnalyticsCountTile("Сильные стороны", strengths.size, Modifier.weight(1f)) {
-                expandedStrengths = !expandedStrengths
-            }
-            AnalyticsCountTile("Слабые стороны", weaknesses.size, Modifier.weight(1f)) {
-                expandedWeakness = !expandedWeakness
-            }
-        }
-        if (expandedStrengths) {
-            StatsPanel("Сильные стороны") {
-                if (strengths.isEmpty()) Text("Пока недостаточно данных.", color = Muted, fontSize = 11.sp)
-                strengths.forEach { Text("• $it", color = Color.White, fontSize = 11.sp) }
-            }
-        }
-        if (expandedWeakness) {
-            StatsPanel("Слабые стороны") {
-                if (weaknesses.isEmpty()) Text("По текущим данным явных проблем не выявлено.", color = Muted, fontSize = 11.sp)
-                weaknesses.forEach { Text("• $it", color = Color.White, fontSize = 11.sp) }
-                recentFailureDetails.forEach {
-                    Text("${it.eventType}: ${it.detail.take(220)}", color = Muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth().height(235.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
+                        AnalyticsListPanel("Сильные стороны", strengths)
+                    }
+                    JarvisCoreOrb(Modifier.weight(.85f).fillMaxHeight())
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AnalyticsListPanel("Предложения по навыкам", skills.filter { it.enabled }.take(4).map { it.name }.ifEmpty { listOf("Пока нет активных предложений") })
+                        AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") })
+                    }
                 }
             }
-        }
-
-        StatsPanel("Навыки и предложения по разрешениям") {
-            if (skills.isEmpty()) {
-                Text("Новых навыков пока нет.", color = Muted, fontSize = 11.sp)
-            } else {
-                skills.take(5).forEach {
+            if (portrait) {
+                AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AnalyticsListPanel("Сильные стороны", strengths.ifEmpty { listOf("Данные появятся после выполнения и оценки задач") }, Modifier.weight(1f))
+                    AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") }, Modifier.weight(1f))
+                }
+            }
+            StatsPanel("Навыки и предложения по разрешениям") {
+                if (skills.isEmpty()) Text("Новых навыков пока нет.", color = Muted, fontSize = 11.sp)
+                else skills.take(5).forEach {
                     ModelStateRow(it.name, if (it.enabled) "Активен" else "Ожидает включения")
                     Text(it.description, color = Muted, fontSize = 10.sp)
                 }
+                Divider(color = Cyan.copy(alpha = .25f))
+                Text("Предложений по разрешениям: нет данных.", color = Muted, fontSize = 11.sp)
             }
-            Divider(color = Cyan.copy(alpha = .25f))
-            Text("На данный момент предложений по разрешениям нет.", color = Muted, fontSize = 11.sp)
-        }
-
-        StatsPanel("Оценка задачи") {
-            Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                (1..5).forEach { score ->
-                    TextButton(onClick = { onRate(score) }) {
-                        Text("★".repeat(score), color = Cyan, fontSize = 13.sp)
+            StatsPanel("Оценка задачи") {
+                if (recentRatings.isEmpty()) Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
+                else recentRatings.forEach { item ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.goal.take(34), color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text("★".repeat(item.userRating) + "☆".repeat(5 - item.userRating), color = Cyan, fontSize = 12.sp)
                     }
+                }
+                Divider(color = Cyan.copy(alpha = .25f))
+                Text("Оценить последнюю выполненную задачу", color = Muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    (1..5).forEach { score ->
+                        TextButton(onClick = { onRate(score) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+                            Text("★".repeat(score), color = Cyan, fontSize = 12.sp)
+                        }
+                    }
+                }
+                val avgText = average?.let { String.format(java.util.Locale.US, "%.1f / 5", it) } ?: "пока нет данных"
+                Text("Средняя оценка: " + avgText + " · Завершено: " + successful + " · Ошибок: " + failed, color = Muted, fontSize = 10.sp)
+            }
+            Text("Сообщений в текущем сеансе: " + messages.size, color = Muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
+    Surface(color = Panel, shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = .65f))) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Color.White, fontSize = 10.sp)
+            Text(value, color = Cyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = Muted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: Int, successful: Int) {
+    StatsPanel("Прогресс задач") {
+        Text(if (total == 0) "Пока нет завершённых сценариев" else "Успешно: " + successful + " из " + total, color = Color.White, fontSize = 11.sp)
+        Text(if (total == 0) "Прогресс появится после первых выполненных задач" else "Показатель успеха за 7 дней", color = Muted, fontSize = 10.sp)
+        Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+            days.forEach { (label, percent, count) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Text(if (count == 0) "—" else percent.toString() + "%", color = Cyan, fontSize = 8.sp)
+                    val barHeight = if (count == 0) 3.dp else (percent.coerceAtLeast(8) * .48f).dp
+                    Box(Modifier.fillMaxWidth().height(barHeight).background(Cyan.copy(alpha = if (count == 0) .18f else .85f), RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                    Text(label, color = Muted, fontSize = 8.sp)
                 }
             }
         }
-        Text("Сообщений в текущем сеансе: ${messages.size}", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun AnalyticsListPanel(title: String, items: List<String>, modifier: Modifier = Modifier) {
+    StatsPanel(title, modifier) {
+        items.take(4).forEach { item ->
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("•", color = Cyan, fontSize = 12.sp)
+                Text(item, color = Color.White, fontSize = 10.sp)
+            }
+        }
     }
 }
 
