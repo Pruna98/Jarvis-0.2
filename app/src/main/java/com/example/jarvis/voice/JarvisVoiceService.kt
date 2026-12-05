@@ -229,7 +229,7 @@ class JarvisVoiceService : Service() {
                 val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
                 val needsConfirmation = result.pendingActions - automatic.toSet()
                 automatic.forEach { action ->
-                    val actionResult = app.engine.executeApprovedAction(action.action)
+                    val actionResult = app.engine.executeApprovedAction(action.action, action.originatingTaskId, action.id)
                     answer += "\\n\\n" + actionResult
                 }
                 if (needsConfirmation.isNotEmpty()) {
