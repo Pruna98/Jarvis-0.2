@@ -222,19 +222,6 @@ class JarvisVoiceService : Service() {
                     app.tts.speak(answer)
                     return@launch
                 }
-                if (isMorningCommand(command)) {
-                    JarvisDayNightStore(this@JarvisVoiceService).setMode("День")
-                    app.repository.addArchiveEntry(
-                        category = "DAY",
-                        title = "Начало дневного режима",
-                        content = "Режим изменён голосовой командой пользователя."
-                    )
-                    sendBroadcast(Intent(ACTION_MODE_CHANGED).setPackage(packageName))
-                    answer = "Дневной режим включён."
-                    publishResponse(answer)
-                    app.tts.speak(answer)
-                    return@launch
-                }
                 val result = app.engine.handleUserMessage(command)
                 answer = result.message
                 val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
@@ -263,12 +250,6 @@ class JarvisVoiceService : Service() {
         val text = command.trim().lowercase(Locale.ROOT).replace(Regex("[.!?,]+$"), "")
         return text == "я спать" || text == "я пошёл спать" || text == "я пошла спать" ||
             text == "пора спать" || text == "отправляюсь спать"
-    }
-
-    private fun isMorningCommand(command: String): Boolean {
-        val text = command.trim().lowercase(Locale.ROOT).replace(Regex("[.!?,]+$"), "")
-        return text == "доброе утро" || text == "я проснулся" || text == "я проснулась" ||
-            text == "начинаем день"
     }
 
     private fun isArchiveCommand(command: String): Boolean = command.trim().lowercase(Locale.ROOT).let { text ->
