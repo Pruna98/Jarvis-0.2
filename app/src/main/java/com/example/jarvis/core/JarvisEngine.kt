@@ -224,9 +224,10 @@ class JarvisEngine(
         val limit = if (deepReasoning || coding) 2 else 1
         return preferred.filter { it in available }.take(limit).ifEmpty { available.take(1) }
     }
-    fun isPreapprovedSafeAction(action: JarvisAction): Boolean = when (action) {
-        is JarvisAction.OpenApp, JarvisAction.Back, JarvisAction.Home -> true
-        else -> false
+    fun isPreapprovedSafeAction(action: JarvisAction): Boolean {
+        // Actions are never executed merely because a model proposed them.
+        // The user must issue an explicit command and approve the proposed action.
+        return false
     }
 
     private fun parsePlannerResponse(raw: String): Pair<String, List<PendingJarvisAction>> {
