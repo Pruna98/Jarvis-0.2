@@ -267,6 +267,7 @@ class JarvisVoiceService : Service() {
     }
 
     private fun stopVoiceService() {
+        if (isStopping) return
         isStopping = true
         isListening = false
         handler.removeCallbacksAndMessages(null)
@@ -274,6 +275,9 @@ class JarvisVoiceService : Service() {
         speechRecognizer?.destroy()
         speechRecognizer = null
         stopForeground(STOP_FOREGROUND_REMOVE)
+        sendBroadcast(Intent(ACTION_STOPPED).apply {
+            setPackage(packageName)
+        })
         stopSelf()
     }
 
