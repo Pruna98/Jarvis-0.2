@@ -43,7 +43,7 @@ jobs:
         run: gradle --version
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle clean :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
