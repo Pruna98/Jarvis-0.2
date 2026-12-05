@@ -619,7 +619,7 @@ private fun JarvisDashboard(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend)
+                1 -> MainPage(messages, input, onInputChange, busy, pulse, onSend)
                 else -> AnalyticsPage(messages, onRate)
             }
         }
@@ -680,8 +680,7 @@ private fun JarvisDashboard(
 @Composable
 private fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
-    busy: Boolean, voiceRunning: Boolean, pulse: Float, onVoiceToggle: () -> Unit,
-    onSend: () -> Unit
+    busy: Boolean, pulse: Float, onSend: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         MainBackgroundVisual(pulse, Modifier.fillMaxSize())
@@ -732,6 +731,7 @@ private fun MainPage(
                         textStyle = androidx.compose.ui.text.TextStyle(
                             color = Color.White, fontSize = 17.sp
                         ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                         decorationBox = { inner ->
                             if (input.isBlank()) Text(
                                 "Введите сообщение...",
