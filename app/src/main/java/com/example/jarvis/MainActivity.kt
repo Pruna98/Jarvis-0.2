@@ -1074,157 +1074,139 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 @Composable
 private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String, onRate: (Int) -> Unit) {
     val context = LocalContext.current
-    val settings = remember { ModelSettingsStore(context) }
-    val initial = remember { settings.snapshot() }
-    var paidEnabled by remember { mutableStateOf(initial.paidEnabled) }
-    var apiKey by remember { mutableStateOf(initial.apiKey) }
-    var draftKey by remember { mutableStateOf(initial.apiKey) }
-    var editingKey by remember { mutableStateOf(initial.apiKey.isBlank()) }
-    var geminiEnabled by remember { mutableStateOf(initial.geminiEnabled) }
-    var geminiKey by remember { mutableStateOf(initial.geminiApiKey) }
-    var groqEnabled by remember { mutableStateOf(initial.groqEnabled) }
-    var groqKey by remember { mutableStateOf(initial.groqApiKey) }
-    var providerDialog by remember { mutableStateOf<String?>(null) }
-    var providerDraft by remember { mutableStateOf("") }
+    val app = context.applicationContext as JarvisApplication
+    var experiences by remember { mutableStateOf(emptyList<com.example.jarvis.database.ScenarioExperienceEntity>()) }
+    var skills by remember { mutableStateOf(emptyList<com.example.jarvis.database.SkillEntity>()) }
+    var audits by remember { mutableStateOf(emptyList<com.example.jarvis.database.AuditEventEntity>()) }
+    var expandedWeakness by remember { mutableStateOf(false) }
+    var expandedStrengths by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            experiences = app.repository.getRecentScenarioExperiences(100)
+            skills = app.repository.observeSkills().let { flow ->
+                kotlinx.coroutines.flow.first(flow)
+            }
+            audits = app.repository.getRecentAuditEvents(300)
+        }
+    }
+
+    val rated = experiences.filter { it.userRating > 0 }
+    val average = if (rated.isEmpty()) null else rated.map { it.userRating }.average()
+    val successful = experiences.count { it.successful }
+    val failed = audits.count { it.success == false }
+    val ratedRecent = experiences.filter { it.userRating > 0 }.take(7).reversed()
+    val enabledSkills = skills.count { it.enabled }
+    val unresolved = experiences.count { !it.successful && it.userRating == 0 }
+    val recentFailureDetails = audits.filter { it.success == false }
+        .distinctBy { it.eventType }.take(3)
+    val strengths = buildList {
+        if (rated.any { it.userRating >= 4 }) add("Есть задачи с высокой пользовательской оценкой")
+        if (enabledSkills > 0) add("Активных навыков: $enabledSkills")
+        if (audits.any { it.eventType == "model_selection" }) add("Координатор фиксирует выбор моделей")
+        if (successful > 0) add("Сохранены завершённые сценарии: $successful")
+    }
+    val weaknesses = buildList {
+        if (unresolved > 0) add("Есть сценарии, ожидающие пользовательской оценки: $unresolved")
+        if (failed > 0) add("Зафиксировано событий с ошибкой: $failed")
+        if (rated.isEmpty()) add("Пока недостаточно оценённых задач для достоверной оценки качества")
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .background(Color.Black).padding(horizontal = 16.dp)
-            .padding(top = 34.dp, bottom = 28.dp),
+            .padding(top = 30.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-        Text("Оценка работы и развитие Джарвиса", color = Muted, fontSize = 12.sp)
+        Text("Качество работы и развитие Джарвиса", color = Muted, fontSize = 12.sp)
 
-        Surface(
-            color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("ОЦЕНКА ВЫПОЛНЕННЫХ ЗАДАЧ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    (1..5).forEach { score ->
-                        TextButton(onClick = { onRate(score) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text(score.toString(), color = Cyan, fontWeight = FontWeight.Bold)
+        StatsPanel("Прогресс задач") {
+            Text("Оценённых задач: ${rated.size}", color = Color.White, fontSize = 12.sp)
+            Text("Средняя оценка: ${average?.let { String.format(java.util.Locale.US, "%.1f / 5", it) } ?: "пока нет данных"}",
+                color = Cyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Завершённых сценариев: $successful", color = Muted, fontSize = 11.sp)
+            if (ratedRecent.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+                    ratedRecent.forEach { item ->
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.fillMaxWidth().height((item.userRating * 16).dp)
+                                    .background(Cyan.copy(alpha = .8f), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                            )
+                            Text(item.userRating.toString(), color = Muted, fontSize = 9.sp)
                         }
                     }
                 }
-                Text("Сообщений в текущем сеансе: ${messages.size}", color = Muted, fontSize = 10.sp)
+            } else {
+                Text("График появится после первых пользовательских оценок.", color = Muted, fontSize = 10.sp)
             }
         }
-        AnalyticsSuggestion("НОВЫЕ НАВЫКИ", "Предложения появятся после анализа повторяющихся задач и выявления полезных автоматизаций.")
-        AnalyticsSuggestion("РАСШИРЕНИЕ ВОЗМОЖНОСТЕЙ", "Джарвис сможет предложить новые разрешения, если для конкретной задачи обнаружит реальную необходимость. Самостоятельно их не включает.")
-        AnalyticsSuggestion("ОШИБКИ И НЕРЕШЁННЫЕ ВОПРОСЫ", "Здесь будут собираться повторяющиеся сбои, ограничения моделей и задачи, требующие вашего решения.")
-        Surface(
-            color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("БЕСПЛАТНЫЕ ОБЛАЧНЫЕ МОДЕЛИ", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Gemini", color = Color.White, fontSize = 12.sp)
-                        Text(if (geminiKey.isBlank()) "API-ключ не добавлен" else "Ключ сохранён зашифрованно", color = Muted, fontSize = 9.sp)
-                    }
-                    Switch(checked = geminiEnabled, onCheckedChange = { geminiEnabled = it; settings.setGeminiEnabled(it) }, enabled = geminiKey.isNotBlank())
-                    TextButton(onClick = { providerDraft = geminiKey; providerDialog = "Gemini" }) { Text("Ключ", color = Cyan) }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Groq", color = Color.White, fontSize = 12.sp)
-                        Text(if (groqKey.isBlank()) "API-ключ не добавлен" else "Ключ сохранён зашифрованно", color = Muted, fontSize = 9.sp)
-                    }
-                    Switch(checked = groqEnabled, onCheckedChange = { groqEnabled = it; settings.setGroqEnabled(it) }, enabled = groqKey.isNotBlank())
-                    TextButton(onClick = { providerDraft = groqKey; providerDialog = "Groq" }) { Text("Ключ", color = Cyan) }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AnalyticsCountTile("Сильные стороны", strengths.size, Modifier.weight(1f)) {
+                expandedStrengths = !expandedStrengths
+            }
+            AnalyticsCountTile("Слабые стороны", weaknesses.size, Modifier.weight(1f)) {
+                expandedWeakness = !expandedWeakness
+            }
+        }
+        if (expandedStrengths) {
+            StatsPanel("Сильные стороны") {
+                if (strengths.isEmpty()) Text("Пока недостаточно данных.", color = Muted, fontSize = 11.sp)
+                strengths.forEach { Text("• $it", color = Color.White, fontSize = 11.sp) }
+            }
+        }
+        if (expandedWeakness) {
+            StatsPanel("Слабые стороны") {
+                if (weaknesses.isEmpty()) Text("По текущим данным явных проблем не выявлено.", color = Muted, fontSize = 11.sp)
+                weaknesses.forEach { Text("• $it", color = Color.White, fontSize = 11.sp) }
+                recentFailureDetails.forEach {
+                    Text("${it.eventType}: ${it.detail.take(220)}", color = Muted, fontSize = 10.sp)
                 }
             }
         }
-        Surface(
-            color = Color(0xB80A1B2A), shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text("GPT · ПЛАТНАЯ МОДЕЛЬ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Равноправная модель; по умолчанию выключена", color = Muted, fontSize = 10.sp)
-                    }
-                    Switch(
-                        checked = paidEnabled,
-                        onCheckedChange = { paidEnabled = it; settings.setPaidEnabled(it) },
-                        enabled = apiKey.isNotBlank()
-                    )
+
+        StatsPanel("Навыки и предложения по разрешениям") {
+            if (skills.isEmpty()) {
+                Text("Новых навыков пока нет.", color = Muted, fontSize = 11.sp)
+            } else {
+                skills.take(5).forEach {
+                    ModelStateRow(it.name, if (it.enabled) "Активен" else "Ожидает включения")
+                    Text(it.description, color = Muted, fontSize = 10.sp)
                 }
-                if (!editingKey) {
-                    Text(if (apiKey.isBlank()) "Ключ не добавлен" else "Ключ сохранён локально · значение скрыто", color = Muted, fontSize = 11.sp)
-                    TextButton(onClick = { draftKey = apiKey; editingKey = true }) {
-                        Text(if (apiKey.isBlank()) "Добавить API-ключ" else "Изменить API-ключ", color = Cyan)
-                    }
-                } else {
-                    OutlinedTextField(
-                        value = draftKey,
-                        onValueChange = { draftKey = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("OpenAI API key") },
-                        singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = {
-                            apiKey = draftKey.trim()
-                            settings.setApiKey(apiKey)
-                            if (apiKey.isBlank()) { paidEnabled = false; settings.setPaidEnabled(false) }
-                            editingKey = false
-                        }) { Text("Сохранить", color = Cyan) }
-                        TextButton(onClick = { draftKey = apiKey; editingKey = false }) { Text("Отмена", color = Muted) }
+            }
+            Divider(color = Cyan.copy(alpha = .25f))
+            Text("На данный момент предложений по разрешениям нет.", color = Muted, fontSize = 11.sp)
+        }
+
+        StatsPanel("Оценка задачи") {
+            Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                (1..5).forEach { score ->
+                    TextButton(onClick = { onRate(score) }) {
+                        Text("★".repeat(score), color = Cyan, fontSize = 13.sp)
                     }
                 }
             }
         }
-        Text("Измерения производительности: $modelPerformance", color = Muted, fontSize = 10.sp)
+        Text("Сообщений в текущем сеансе: ${messages.size}", color = Muted, fontSize = 10.sp)
+        Text("Измерения производительности моделей: $modelPerformance", color = Muted, fontSize = 10.sp)
     }
-    if (providerDialog != null) {
-        AlertDialog(
-            onDismissRequest = { providerDialog = null },
-            title = { Text("API-ключ " + providerDialog) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = providerDraft,
-                        onValueChange = { providerDraft = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Ключ " + providerDialog) },
-                        singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                    )
-                    Text("Ключ будет храниться зашифрованно на этом устройстве. Бесплатные лимиты определяет провайдер.", color = Muted, fontSize = 10.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    when (providerDialog) {
-                        "Gemini" -> {
-                            geminiKey = providerDraft.trim()
-                            geminiEnabled = geminiKey.isNotBlank()
-                            settings.setGeminiApiKey(geminiKey)
-                            if (geminiKey.isBlank()) { geminiEnabled = false; settings.setGeminiEnabled(false) }
-                        }
-                        "Groq" -> {
-                            groqKey = providerDraft.trim()
-                            groqEnabled = groqKey.isNotBlank()
-                            settings.setGroqApiKey(groqKey)
-                            if (groqKey.isBlank()) { groqEnabled = false; settings.setGroqEnabled(false) }
-                        }
-                    }
-                    providerDialog = null
-                }) { Text("Сохранить") }
-            },
-            dismissButton = { TextButton(onClick = { providerDialog = null }) { Text("Отмена") } }
-        )
+}
+
+@Composable
+private fun AnalyticsCountTile(title: String, count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        color = Panel, shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = .7f)),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(count.toString(), color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Color.White, fontSize = 11.sp)
+        }
     }
 }
 
