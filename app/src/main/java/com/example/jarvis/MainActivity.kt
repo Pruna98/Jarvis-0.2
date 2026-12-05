@@ -856,6 +856,79 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun JarvisFigure(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "jarvis-figure-rotation")
+    val rotation by transition.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(animation = tween(9000, easing = LinearEasing)),
+        label = "rotation-y"
+    )
+    Canvas(modifier.graphicsLayer {
+        rotationY = rotation
+        cameraDistance = 18f * density
+    }) {
+        val cx = size.width / 2f
+        val top = size.height * .08f
+        val unit = size.minDimension / 300f
+        val glow = Color(0xFF21DFFF)
+        drawCircle(glow.copy(alpha = .12f), size.minDimension * .34f, Offset(cx, size.height * .52f))
+        drawCircle(glow.copy(alpha = .09f), size.minDimension * .29f, Offset(cx, size.height * .52f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        // Head and luminous face
+        drawOval(glow.copy(alpha = .22f), Offset(cx - 22f * unit, top), Size(44f * unit, 55f * unit))
+        drawOval(Color(0xFF071B29), Offset(cx - 17f * unit, top + 5f * unit), Size(34f * unit, 43f * unit))
+        drawLine(glow, Offset(cx - 10f * unit, top + 27f * unit), Offset(cx - 3f * unit, top + 27f * unit), 2.dp.toPx())
+        drawLine(glow, Offset(cx + 3f * unit, top + 27f * unit), Offset(cx + 10f * unit, top + 27f * unit), 2.dp.toPx())
+        drawCircle(Color(0xFF8AF7FF), 4f * unit, Offset(cx, top + 9f * unit))
+        // Neck, torso and shoulders
+        drawRoundRect(Color(0xFF0A2638), Offset(cx - 10f * unit, top + 51f * unit), Size(20f * unit, 20f * unit), androidx.compose.ui.geometry.CornerRadius(5f * unit))
+        val torso = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx - 12f * unit, top + 65f * unit)
+            lineTo(cx - 42f * unit, top + 80f * unit)
+            lineTo(cx - 34f * unit, top + 145f * unit)
+            lineTo(cx - 20f * unit, top + 166f * unit)
+            lineTo(cx + 20f * unit, top + 166f * unit)
+            lineTo(cx + 34f * unit, top + 145f * unit)
+            lineTo(cx + 42f * unit, top + 80f * unit)
+            lineTo(cx + 12f * unit, top + 65f * unit)
+            close()
+        }
+        drawPath(torso, Color(0xFF0B2A3D))
+        drawPath(torso, glow.copy(alpha = .85f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        drawLine(glow.copy(alpha = .7f), Offset(cx, top + 72f * unit), Offset(cx, top + 157f * unit), 1.5.dp.toPx())
+        drawLine(glow.copy(alpha = .55f), Offset(cx - 30f * unit, top + 104f * unit), Offset(cx + 30f * unit, top + 104f * unit), 1.dp.toPx())
+        // Arms, joints and legs
+        drawLine(Color(0xFF0B2A3D), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 13f * unit)
+        drawLine(Color(0xFF0B2A3D), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 13f * unit)
+        drawLine(glow, Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 1.dp.toPx())
+        drawLine(glow, Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 1.dp.toPx())
+        drawLine(Color(0xFF0B2A3D), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 17f * unit)
+        drawLine(Color(0xFF0B2A3D), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 17f * unit)
+        drawLine(glow, Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 1.dp.toPx())
+        drawLine(glow, Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 1.dp.toPx())
+        drawOval(Color(0xFF0B2A3D), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
+        drawOval(Color(0xFF0B2A3D), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
+        drawOval(glow.copy(alpha = .7f), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        drawOval(glow.copy(alpha = .7f), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        drawOval(glow.copy(alpha = .85f), Offset(cx - 62f * unit, top + 246f * unit), Size(124f * unit, 13f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+    }
+}
+
+@Composable
+private fun JarvisCoreOrb(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "core-pulse")
+    val pulse by transition.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "pulse")
+    Canvas(modifier) {
+        val c = Offset(size.width / 2f, size.height * .52f)
+        val r = size.minDimension * .28f * pulse
+        drawCircle(Color(0xFF006E9D).copy(alpha = .18f), r * 1.65f, c)
+        drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF9CFBFF), Color(0xFF087CB5), Color(0xFF041523)), c, r), radius = r, center = c)
+        drawCircle(Cyan.copy(alpha = .8f), r * 1.28f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        drawOval(Cyan.copy(alpha = .8f), Offset(c.x - r * 1.5f, c.y - r * .3f), Size(r * 3f, r * .6f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        drawCircle(Color.White, r * .08f, c)
+    }
+}
+
+@Composable
 private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val cx = size.width / 2f
@@ -914,23 +987,115 @@ private fun StatusPage(
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
-        // Sphere is the background layer: the portrait android is drawn above it.
-        CoreVisual(0f, Modifier.fillMaxSize().graphicsLayer {
-            alpha = if (portrait) 0.30f else 0.12f
-            scaleX = if (portrait) 1.18f else 0.72f
-            scaleY = if (portrait) 1.18f else 0.72f
-            translationY = if (portrait) maxHeight.value.dp.toPx() * .06f else 0f
-        })
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp)
-                .padding(top = 30.dp, bottom = 28.dp),
+                .padding(horizontal = 10.dp)
+                .padding(top = 18.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна",
+                    color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A),
+                    fontSize = 11.sp
+                )
+            }
+            if (portrait) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 480.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
+                        MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: ${device.thermalStatus}", Modifier.fillMaxWidth())
+                        MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
+                        StatsPanel("Память") {
+                            InfoLine("ОЗУ свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.availableRamMb / 1024.0)} / ${String.format(java.util.Locale.US, "%.1f", device.totalRamMb / 1024.0)} ГБ")
+                            InfoLine("Хранилище свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ")
+                        }
+                    }
+                    JarvisFigure(Modifier.weight(1.15f).height(340.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatsPanel("Модели AI") {
+                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
+                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                            if (showModelPerformance) {
+                                Divider(color = Cyan.copy(alpha = .25f))
+                                Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(modelPerformance, color = Muted, fontSize = 9.sp)
+                            } else {
+                                TextButton(onClick = { showModelPerformance = true }, contentPadding = PaddingValues(0.dp)) {
+                                    Text("Измерения", color = Cyan, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        StatsPanel("Архив") {
+                            Text("Локальный архив", color = Color.White, fontSize = 11.sp)
+                            Text("Доступен по команде", color = Muted, fontSize = 9.sp)
+                        }
+                        StatsPanel("Система") {
+                            ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
+                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
+                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatsPanel("Состояние устройства") {
+                            BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
+                            InfoLine("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
+                            InfoLine("Нагрузка Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
+                        }
+                        StatsPanel("Память") {
+                            InfoLine("ОЗУ · свободно / всего", "${device.availableRamMb} / ${device.totalRamMb} МБ")
+                            InfoLine("Хранилище · свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ")
+                        }
+                    }
+                    JarvisCoreOrb(Modifier.weight(1.1f).height(310.dp))
+                    Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatsPanel("Модели AI") {
+                            GemmaModelCard(GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress, onDownload = {
+                                if (downloading == null) scope.launch {
+                                    downloading = GemmaVariant.E2B; downloadProgress = 0f; downloadMessage = ""
+                                    try {
+                                        modelStore.download(GemmaVariant.E2B) { done, total ->
+                                            scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
+                                        }
+                                        e2bInstalled = true; downloadMessage = "Gemma E2B установлена и проверена."
+                                    } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E2B" }
+                                    finally { downloading = null }
+                                }
+                            })
+                            GemmaModelCard(GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress, onDownload = {
+                                if (downloading == null) scope.launch {
+                                    downloading = GemmaVariant.E4B; downloadProgress = 0f; downloadMessage = ""
+                                    try {
+                                        modelStore.download(GemmaVariant.E4B) { done, total ->
+                                            scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
+                                        }
+                                        e4bInstalled = true; downloadMessage = "Gemma E4B установлена и проверена."
+                                    } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E4B" }
+                                    finally { downloading = null }
+                                }
+                            })
+                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                            Divider(color = Cyan.copy(alpha = .25f))
+                            Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(modelPerformance, color = Muted, fontSize = 9.sp)
+                        }
+                        StatsPanel("Архив") {
+                            Text("Локальный архив", color = Color.White, fontSize = 11.sp)
+                            Text("Доступен по команде", color = Muted, fontSize = 9.sp)
+                        }
+                    }
+                }
+            }
+            if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна",
                     color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A),
                     fontSize = 11.sp
                 )
