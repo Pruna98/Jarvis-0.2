@@ -177,7 +177,7 @@ class JarvisRepository(
                     fromTimestamp = first.createdAt,
                     toTimestamp = last.createdAt,
                     entryCount = entries.size,
-                    compressedPayload = compressed,
+                    compressedPayload = coordinator.encryptArchiveBytes(compressed),
                     originalBytes = originalBytes,
                     compressedBytes = compressed.size.toLong()
                 )
