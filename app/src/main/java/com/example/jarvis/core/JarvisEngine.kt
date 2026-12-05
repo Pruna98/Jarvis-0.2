@@ -49,46 +49,58 @@ class JarvisEngine(
 
             val taskId = java.util.UUID.randomUUID().toString()
             authority.beginTask(taskId)
-            repository.recordAuditEvent(taskId, "task_started", "coordinator", input)
-            repository.rememberInteraction("user", input)
-            val rating = parseRatingCommand(input)
-            if (rating != null) {
-                val experiences = repository.getRecentScenarioExperiences(20)
-                val latest = experiences.firstOrNull { it.userRating == 0 }
-                if (latest == null) {
-                    val answer = "Пока нет сценария, ожидающего вашей оценки. Сначала поставьте мне задачу."
+            try {
+                repository.recordAuditEvent(taskId, "task_started", "coordinator", input)
+                repository.rememberInteraction("user", input)
+                val rating = parseRatingCommand(input)
+                if (rating != null) {
+                    val experiences = repository.getRecentScenarioExperiences(20)
+                    val latest = experiences.firstOrNull { it.userRating == 0 }
+                    val answer = if (latest == null) {
+                        "Пока нет сценария, ожидающего вашей оценки. Сначала поставьте мне задачу."
+                    } else {
+                        repository.rateScenarioExperience(
+                            id = latest.id,
+                            successful = rating >= 4,
+                            rating = rating,
+                            note = input.substringAfter(' ', "").trim()
+                        )
+                        when {
+                            rating >= 4 -> "Благодарю. Сохранил этот сценарий как положительный опыт и учту его при следующих похожих задачах."
+                            rating <= 2 -> "Понял. Отметил сценарий как неудачный. Не буду считать его проверенным решением."
+                            else -> "Оценку сохранил. Буду учитывать этот опыт, но не считать сценарий полностью проверенным."
+                        }
+                    }
                     repository.rememberInteraction("assistant", answer)
+                    repository.recordAuditEvent(taskId, "task_answered", "jarvis", answer, true)
                     return@withContext JarvisEngineResponse(answer)
                 }
-                repository.rateScenarioExperience(
-                    id = latest.id,
-                    successful = rating >= 4,
-                    rating = rating,
-                    note = input.substringAfter(' ', "").trim()
-                )
-                val answer = when {
-                    rating >= 4 -> "Благодарю. Сохранил этот сценарий как положительный опыт и учту его при следующих похожих задачах."
-                    rating <= 2 -> "Понял. Отметил сценарий как неудачный. Не буду считать его проверенным решением."
-                    else -> "Оценку сохранил. Буду учитывать этот опыт, но не считать сценарий полностью проверенным."
-                }
-                repository.rememberInteraction("assistant", answer)
-                return@withContext JarvisEngineResponse(answer)
-            }
 
-            val lower = input.lowercase(Locale.ROOT)
-            val response = when {
-                lower in listOf("привет", "здравствуй", "здравствуйте") ->
-                    JarvisEngineResponse("Здравствуйте. Я Джарвис. Готов к работе.")
-                lower == "кто ты" ->
-                    JarvisEngineResponse("Я JarvisAgent — персональный помощник, который учится на проверенном опыте и ваших предпочтениях.")
-                lower == "очистить память" ->
-                    JarvisEngineResponse("Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление.")
-                else -> generateAiResponse(input, taskId)
+                val lower = input.lowercase(Locale.ROOT)
+                val response = when {
+                    lower in listOf("привет", "здравствуй", "здравствуйте") ->
+                        JarvisEngineResponse("Здравствуйте. Я Джарвис. Готов к работе.")
+                    lower == "кто ты" ->
+                        JarvisEngineResponse("Я JarvisAgent — персональный помощник, который учится на проверенном опыте и ваших предпочтениях.")
+                    lower == "очистить память" ->
+                        JarvisEngineResponse("Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление.")
+                    else -> generateAiResponse(input, taskId)
+                }
+                repository.rememberInteraction("assistant", response.message)
+                repository.recordAuditEvent(taskId, "task_answered", "jarvis", response.message, true)
+                response
+            } catch (error: Exception) {
+                val detail = error.message ?: error.javaClass.simpleName
+                runCatching {
+                    repository.recordAuditEvent(taskId, "task_failed", "coordinator", detail, false)
+                }
+                JarvisEngineResponse("Не удалось завершить задачу: $detail")
+            } finally {
+                authority.revokeTask(taskId)
+                runCatching {
+                    repository.recordAuditEvent(taskId, "task_closed", "coordinator", "Полномочия задачи отозваны.")
+                }
             }
-            repository.rememberInteraction("assistant", response.message)
-            repository.recordAuditEvent(taskId, "task_answered", "jarvis", response.message, true)
-            authority.revokeTask(taskId)
-            response
         }
 
     private fun parseRatingCommand(input: String): Int? {
