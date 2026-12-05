@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -29,8 +30,6 @@ import java.util.Date
 
 private val PassageCyan = Color(0xFF55E6F2)
 private val PassageSteel = Color(0xFF294653)
-private val PassageDark = Color(0xFF07131B)
-
 /**
  * The archive is reached only after an explicit voice/chat command.
  * The camera passes through the core, then reveals the recessed archive wall.
@@ -50,17 +49,19 @@ internal fun ArchivePassage(
     var nightDates by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(app) {
         val formatter = DateTimeFormatter.ofPattern("dd.MM.yy")
-        val dates = withContext(Dispatchers.IO) {
-            val day = app.repository.getArchiveByCategory("DAY", 6).map { entry ->
-                formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
-            }.distinct().take(6)
-            val night = app.repository.getArchiveByCategory("NIGHT", 6).map { entry ->
-                formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
-            }.distinct().take(6)
-            day to night
-        }
-        dayDates = dates.first
-        nightDates = dates.second
+        val dates = runCatching {
+            withContext(Dispatchers.IO) {
+                val day = app.repository.getArchiveByCategory("DAY", 6).map { entry ->
+                    formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
+                }.distinct().take(6)
+                val night = app.repository.getArchiveByCategory("NIGHT", 6).map { entry ->
+                    formatter.format(Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()))
+                }.distinct().take(6)
+                day to night
+            }
+        }.getOrNull()
+        dayDates = dates?.first.orEmpty()
+        nightDates = dates?.second.orEmpty()
     }
     val callMenuProgress = remember { Animatable(0f) }
     LaunchedEffect(callMenuVisible) {
@@ -175,6 +176,7 @@ internal fun ArchivePassage(
                     Column(
                         Modifier.fillMaxWidth(.88f)
                             .alpha(callMenuProgress.value)
+                            .scale(.92f + .08f * callMenuProgress.value)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xF20A1A23))
                             .padding(18.dp),
