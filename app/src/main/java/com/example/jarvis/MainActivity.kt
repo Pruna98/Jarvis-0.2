@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     private var diagnosticsRunning by mutableStateOf(false)
     private var startupVoiceCheckDone = false
     private var callLogSyncRunning = false
+    private val voicePreferences by lazy { getSharedPreferences("jarvis_voice_preferences", MODE_PRIVATE) }
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -112,7 +113,7 @@ class MainActivity : ComponentActivity() {
                 archiveVisible = true
                 return
             }
-            if (intent?.action == JarvisVoiceService.ACTION_MODE_CHANGED) {
+            if (intent?.action == JarvisVoiceService.ACTION_STOPPED) {\n                voiceRunning = false\n                voicePreferences.edit().putBoolean("enabled", false).apply()\n                chatMessages.add(ChatMessage("Джарвис", "Голосовой режим остановлен. Для повторного запуска потребуется ваше действие."))\n                return\n            }\n            if (intent?.action == JarvisVoiceService.ACTION_MODE_CHANGED) {
                 val mode = com.example.jarvis.archive.JarvisDayNightStore(this@MainActivity).getMode()
                 chatMessages.add(ChatMessage("Джарвис", "Текущий режим: $mode."))
                 return
@@ -192,7 +193,7 @@ class MainActivity : ComponentActivity() {
         val voiceFilter = IntentFilter().apply {
             addAction(JarvisVoiceService.ACTION_RESPONSE)
             addAction(JarvisVoiceService.ACTION_OPEN_ARCHIVE)
-            addAction(JarvisVoiceService.ACTION_MODE_CHANGED)
+            addAction(JarvisVoiceService.ACTION_MODE_CHANGED)\n            addAction(JarvisVoiceService.ACTION_STOPPED)
         }
         ContextCompat.registerReceiver(
             this, voiceResponseReceiver, voiceFilter,
@@ -205,7 +206,7 @@ class MainActivity : ComponentActivity() {
         refreshReadiness()
         if (!startupVoiceCheckDone) {
             startupVoiceCheckDone = true
-            if (micGranted && !voiceRunning) startVoiceService()
+            if (micGranted && voicePreferences.getBoolean("enabled", false) && !voiceRunning) startVoiceService()
         }
         setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
     }
