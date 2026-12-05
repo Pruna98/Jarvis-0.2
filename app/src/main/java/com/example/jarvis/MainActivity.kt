@@ -892,15 +892,9 @@ private fun StatusPage(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     InfoLine("Заряд", device.batteryPercent?.let { "$it%" } ?: "Нет данных")
                     InfoLine("Состояние", if (device.charging) "Заряжается" else "Не заряжается")
-                    InfoLine("Здоровье батареи", device.batteryHealth)
                     InfoLine("Температура", device.batteryTemperatureC?.let {
                         String.format(java.util.Locale.US, "%.1f °C", it)
                     } ?: "Нет данных")
-                    Text(
-                        "Процент износа: недоступен через стандартный интерфейс Android. Джарвис не будет подставлять приблизительное значение.",
-                        color = Muted,
-                        fontSize = 11.sp
-                    )
                 }
             },
             confirmButton = {
