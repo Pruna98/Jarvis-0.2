@@ -1021,19 +1021,26 @@ private fun StatusPage(
                     }
                     JarvisFigure(Modifier.weight(1.15f).height(340.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatsPanel("Модели AI") {
-                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
-                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
-                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
-                            if (showModelPerformance) {
-                                Divider(color = Cyan.copy(alpha = .25f))
-                                Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                Text(modelPerformance, color = Muted, fontSize = 9.sp)
-                            } else {
-                                TextButton(onClick = { showModelPerformance = true }, contentPadding = PaddingValues(0.dp)) {
-                                    Text("Измерения", color = Cyan, fontSize = 10.sp)
+                        Surface(
+                            color = Color(0xB80A1B2A),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+                            modifier = Modifier.fillMaxWidth().clickable { showModelPerformance = !showModelPerformance }
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Модели AI", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (showModelPerformance) "−" else "+", color = Cyan, fontSize = 16.sp)
+                                }
+                                ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
+                                ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                                ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                                ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                                ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                                if (showModelPerformance) {
+                                    Divider(color = Cyan.copy(alpha = .25f))
+                                    Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(modelPerformance, color = Muted, fontSize = 9.sp)
                                 }
                             }
                         }
