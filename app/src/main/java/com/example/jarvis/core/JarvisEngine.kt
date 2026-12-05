@@ -20,7 +20,8 @@ import java.util.Locale
 data class PendingJarvisAction(
     val id: String,
     val action: JarvisAction,
-    val description: String
+    val description: String,
+    val originatingTaskId: String
 )
 
 data class JarvisEngineResponse(
@@ -227,7 +228,7 @@ class JarvisEngine(
 
         repository.recordAuditEvent(taskId, "model_selection", "coordinator", "Выбраны облачные модели: " + selected.joinToString { it.name } + ". GPT включается только по настройке пользователя.")
         repository.recordAuditEvent(taskId, "planning_completed", "coordinator", "Локальный ответ: ${if (localAnswer != null) "получен" else "недоступен"}; облачных ответов: ${cloudAnswers.size}.", localAnswer != null || cloudAnswers.isNotEmpty())
-        val parsed = parsePlannerResponse(finalRaw)
+        val parsed = parsePlannerResponse(finalRaw, taskId)
         val message = parsed.first
         val actions = parsed.second
         repository.recordAuditEvent(
@@ -281,7 +282,7 @@ class JarvisEngine(
         return false
     }
 
-    private fun parsePlannerResponse(raw: String): Pair<String, List<PendingJarvisAction>> {
+    private fun parsePlannerResponse(raw: String, taskId: String): Pair<String, List<PendingJarvisAction>> {
         val cleaned = raw.trim()
             .removePrefix("```json")
             .removePrefix("```")
@@ -326,7 +327,7 @@ class JarvisEngine(
                 JarvisAction.Home -> "Перейти на главный экран"
                 else -> "Действие"
             }
-            actions.add(PendingJarvisAction("plan_$index", action, description))
+            actions.add(PendingJarvisAction("plan_$index", action, description, taskId))
         }
         val alternatives = json.optJSONArray("alternatives")
         val finalMessage = if (alternatives != null && alternatives.length() > 0) {
@@ -345,8 +346,7 @@ class JarvisEngine(
         return normalized.take(160).ifBlank { "unknown" }
     }
 
-    suspend fun executeApprovedAction(action: JarvisAction): String {
-        val taskId = "action-" + java.util.UUID.randomUUID().toString()
+    suspend fun executeApprovedAction(action: JarvisAction, taskId: String, actionId: String): String {
         val actionType = when (action) {
             is JarvisAction.OpenApp -> "OPEN_APP"
             is JarvisAction.TapText -> "TAP_TEXT"
@@ -357,14 +357,14 @@ class JarvisEngine(
             is JarvisAction.CreateSkill -> "CREATE_SKILL"
             is JarvisAction.PrepareUpgrade -> "PREPARE_UPGRADE"
         }
-        repository.recordAuditEvent(taskId, "action_execution_started", "coordinator", actionType)
+        repository.recordAuditEvent(taskId, "action_execution_started", "coordinator", "$actionType; actionId=$actionId")
         return try {
             val result = performApprovedAction(action)
-            repository.recordAuditEvent(taskId, "action_execution_finished", "coordinator", "$actionType: $result", true)
+            repository.recordAuditEvent(taskId, "action_execution_finished", "coordinator", "$actionType; actionId=$actionId; result=" + result.take(240), true)
             result
         } catch (error: Exception) {
             val detail = error.message ?: error.javaClass.simpleName
-            repository.recordAuditEvent(taskId, "action_execution_failed", "coordinator", "$actionType: $detail", false)
+            repository.recordAuditEvent(taskId, "action_execution_failed", "coordinator", "$actionType; actionId=$actionId; error=" + detail.take(240), false)
             "Действие завершилось ошибкой: $detail"
         }
     }
