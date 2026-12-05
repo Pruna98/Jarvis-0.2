@@ -42,7 +42,7 @@ class NightArchiveAnalyzer(
         }
 
         val categories = listOf("DAY", "NIGHT", "CALL", "NOTE")
-        val all = categories.flatMap { repository.getArchiveByCategory(it, 100_000) }
+        val all = categories.flatMap { repository.getArchiveByCategory(it, Int.MAX_VALUE) }
             .filterNot { it.title.startsWith(ANALYSIS_PREFIX) }
             .distinctBy { it.id }
             .sortedBy { it.createdAt }
