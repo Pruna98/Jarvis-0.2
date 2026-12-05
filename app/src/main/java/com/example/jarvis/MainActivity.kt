@@ -173,18 +173,51 @@ class MainActivity : ComponentActivity() {
                 )
                 if (pendingPlan.isNotEmpty()) {
                     AlertDialog(
-                        onDismissRequest = { pendingPlan = emptyList() },
+                        onDismissRequest = {
+                            val rejectedCount = pendingPlan.size
+                            pendingPlan = emptyList()
+                            lifecycleScope.launch {
+                                jarvis.repository.recordAuditEvent(
+                                    taskId = "plan-declined-${System.currentTimeMillis()}",
+                                    eventType = "ACTION_PLAN_DECLINED",
+                                    actor = "User",
+                                    detail = "Пользователь отклонил план. Число действий: $rejectedCount",
+                                    success = false
+                                )
+                            }
+                        },
                         title = { Text("Подтверждение сценария") },
                         text = { Text(pendingPlan.mapIndexed { i, a -> "${i + 1}. ${a.description}" }.joinToString("\n")) },
                         confirmButton = {
                             TextButton(onClick = {
                                 val approved = pendingPlan
                                 pendingPlan = emptyList()
-                                lifecycleScope.launch { executePlan(approved) }
+                                lifecycleScope.launch {
+                                    jarvis.repository.recordAuditEvent(
+                                        taskId = "plan-approved-${System.currentTimeMillis()}",
+                                        eventType = "ACTION_PLAN_APPROVED",
+                                        actor = "User",
+                                        detail = "Пользователь подтвердил план. Число действий: ${approved.size}",
+                                        success = true
+                                    )
+                                    executePlan(approved)
+                                }
                             }) { Text("Подтвердить") }
                         },
                         dismissButton = {
-                            TextButton(onClick = { pendingPlan = emptyList() }) { Text("Отмена") }
+                            TextButton(onClick = {
+                                val rejectedCount = pendingPlan.size
+                                pendingPlan = emptyList()
+                                lifecycleScope.launch {
+                                    jarvis.repository.recordAuditEvent(
+                                        taskId = "plan-declined-${System.currentTimeMillis()}",
+                                        eventType = "ACTION_PLAN_DECLINED",
+                                        actor = "User",
+                                        detail = "Пользователь отменил план. Число действий: $rejectedCount",
+                                        success = false
+                                    )
+                                }
+                            }) { Text("Отмена") }
                         }
                     )
                 }
@@ -392,7 +425,17 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun processMessage(message: String) {
         if (isBusy) return
-        if (isArchiveCommand(message)) { archiveVisible = true; return }
+        if (isArchiveCommand(message)) {
+            archiveVisible = true
+            jarvis.repository.recordAuditEvent(
+                taskId = "archive-open-${System.currentTimeMillis()}",
+                eventType = "ARCHIVE_OPENED",
+                actor = "Jarvis",
+                detail = "Архив открыт по явной команде пользователя.",
+                success = true
+            )
+            return
+        }
         isBusy = true
         chatMessages.add(ChatMessage("Вы", message))
         try {
@@ -410,7 +453,16 @@ class MainActivity : ComponentActivity() {
                     chatMessages.add(ChatMessage("Джарвис", "Выполняю заранее разрешённые безопасные действия."))
                     executePlan(automatic)
                 }
-                if (needsConfirmation.isNotEmpty()) pendingPlan = needsConfirmation
+                if (needsConfirmation.isNotEmpty()) {
+                    pendingPlan = needsConfirmation
+                    jarvis.repository.recordAuditEvent(
+                        taskId = "plan-proposed-${System.currentTimeMillis()}",
+                        eventType = "ACTION_PLAN_PROPOSED",
+                        actor = "Jarvis",
+                        detail = "Подготовлен план действий, ожидающий подтверждения. Число действий: ${needsConfirmation.size}",
+                        success = null
+                    )
+                }
             }
         } catch (e: Exception) {
             chatMessages.add(ChatMessage("Джарвис", "Ошибка обработки: ${e.message ?: "неизвестная ошибка"}"))
