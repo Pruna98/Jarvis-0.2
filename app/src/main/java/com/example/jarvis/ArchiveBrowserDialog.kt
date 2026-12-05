@@ -43,6 +43,7 @@ internal fun ArchiveBrowserDialog(
 ) {
     var section by remember { mutableStateOf("DAY") }
     var callTab by remember { mutableIntStateOf(0) }
+    var selectedContact by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var entries by remember { mutableStateOf<List<ArchiveEntryEntity>>(emptyList()) }
@@ -81,7 +82,7 @@ internal fun ArchiveBrowserDialog(
     }
     val visibleEntries = remember(entries, section, callTab, contacts, selectedDate) {
         when {
-            section == "CALL" && callTab == 1 -> entries.filter { it.contactName == contacts.getOrNull(selectedContactIndex(callTab, contacts)) }
+            section == "CALL" && callTab == 1 -> entries.filter { selectedContact == null || it.contactName == selectedContact }
             section == "CALL" && callTab == 2 -> entries.filter { it.important }
             section != "CALL" -> entries.filter { entry ->
                 val date = Date(entry.createdAt).toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
@@ -116,7 +117,7 @@ internal fun ArchiveBrowserDialog(
                         if (contacts.isEmpty()) Text("Контактов в архиве пока нет.", color = ArchiveMuted)
                         contacts.forEach { contact ->
                             OutlinedButton(
-                                onClick = { query = contact },
+                                onClick = { selectedContact = contact },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(contact, color = ArchiveCyan) }
                         }
@@ -271,4 +272,3 @@ private fun CalendarGrid(selected: LocalDate, month: YearMonth, onSelect: (Local
     }
 }
 
-private fun selectedContactIndex(tab: Int, contacts: List<String>): Int = 0
