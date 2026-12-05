@@ -217,7 +217,8 @@ class JarvisVoiceService : Service() {
                         important = true
                     )
                     sendBroadcast(Intent(ACTION_MODE_CHANGED).setPackage(packageName))
-                    answer = "Ночной режим включён. Событие сохранено в локальном архиве."
+                    app.startNightArchiveAnalysis()
+                    answer = "Ночной режим включён. Запускаю пакетный анализ локального архива."
                     publishResponse(answer)
                     app.tts.speak(answer)
                     return@launch
