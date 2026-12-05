@@ -618,9 +618,9 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, voiceRunning, pulse, onVoiceToggle, onSend)
-                else -> AnalyticsPage(messages, modelPerformance, onRate)
+                else -> AnalyticsPage(messages, onRate)
             }
         }
         if (archiveVisible) {
@@ -880,7 +880,7 @@ private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
 
 @Composable
 private fun StatusPage(
-    mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean,
+    mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean, modelPerformance: String,
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
     requestExtendedPermissions: () -> Unit, requestAllFiles: () -> Unit,
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
@@ -897,6 +897,7 @@ private fun StatusPage(
     var device by remember { mutableStateOf(monitor.snapshot()) }
     var showTestPanel by remember { mutableStateOf(false) }
     var showBatteryDetails by remember { mutableStateOf(false) }
+    var showModelPerformance by remember { mutableStateOf(false) }
     var benchmarkRunning by remember { mutableStateOf(false) }
     var benchmarkText by remember { mutableStateOf("Сравнительный тест Gemma ещё не запускался.") }
     val app = context.applicationContext as JarvisApplication
@@ -947,12 +948,30 @@ private fun StatusPage(
                             ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
                             ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
                         }
-                        StatsPanel("Модели AI") {
-                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
-                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
-                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                        Surface(
+                            color = Color(0xB80A1B2A),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+                            modifier = Modifier.fillMaxWidth().clickable { showModelPerformance = !showModelPerformance }
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Модели AI", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (showModelPerformance) "−" else "+", color = Cyan, fontSize = 18.sp)
+                                }
+                                ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
+                                ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                                ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                                ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                                ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                                if (!portrait || showModelPerformance) {
+                                    Divider(color = Cyan.copy(alpha = .25f))
+                                    Text("Производительность моделей", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(modelPerformance, color = Muted, fontSize = 10.sp)
+                                } else {
+                                    Text("Нажмите, чтобы открыть измерения производительности", color = Muted, fontSize = 9.sp)
+                                }
+                            }
                         }
                         StatsPanel("Память") {
                             InfoLine("ОЗУ · свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.availableRamMb / 1024.0)} / ${String.format(java.util.Locale.US, "%.1f", device.totalRamMb / 1024.0)} ГБ")
@@ -1225,7 +1244,7 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String, onRate: (Int) -> Unit) {
+private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as JarvisApplication
     var experiences by remember { mutableStateOf(emptyList<com.example.jarvis.database.ScenarioExperienceEntity>()) }
@@ -1342,7 +1361,6 @@ private fun AnalyticsPage(messages: List<ChatMessage>, modelPerformance: String,
             }
         }
         Text("Сообщений в текущем сеансе: ${messages.size}", color = Muted, fontSize = 10.sp)
-        Text("Измерения производительности моделей: $modelPerformance", color = Muted, fontSize = 10.sp)
     }
 }
 
