@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
+import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -88,6 +90,19 @@ class MainActivity : ComponentActivity() {
             setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         }
 
+    private val extendedPermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            refreshReadiness()
+            val denied = it.filterValues { granted -> !granted }.keys
+            if (denied.isNotEmpty()) {
+                chatMessages.add(ChatMessage("Джарвис", "Некоторые дополнительные разрешения не выданы: " +
+                    denied.joinToString { permission -> permission.substringAfterLast('.') } +
+                    ". Основной интерфейс остаётся доступен; соответствующие функции будут ограничены."))
+            } else {
+                chatMessages.add(ChatMessage("Джарвис", "Дополнительные разрешения получены."))
+            }
+        }
+
     private val voiceResponseReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == JarvisVoiceService.ACTION_OPEN_ARCHIVE) {
@@ -126,6 +141,8 @@ class MainActivity : ComponentActivity() {
                     onRequestMic = { requestMicrophoneAndStart() },
                     onRequestNotifications = { requestNotificationPermission() },
                     onOpenAccessibility = { openAccessibilitySettings() },
+                    onRequestExtendedPermissions = { requestExtendedPermissions() },
+                    onRequestAllFiles = { openAllFilesAccessSettings() },
                     onRefresh = { refreshReadiness() },
                     diagnosticsText = diagnosticsText,
                     diagnosticsRunning = diagnosticsRunning,
@@ -241,6 +258,55 @@ class MainActivity : ComponentActivity() {
         try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
     }
 
+    private fun requestExtendedPermissions() {
+        val permissions = mutableListOf(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_PHONE_NUMBERS
+        )
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions += listOf(
+                Manifest.permission.READ_MEDIA_AUDIO,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_IMAGES
+            )
+            if (Build.VERSION.SDK_INT >= 34) {
+                permissions += Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            }
+        } else {
+            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        val missing = permissions.distinct().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            chatMessages.add(ChatMessage("Джарвис", "Все запрошенные дополнительные разрешения уже выданы."))
+        } else {
+            extendedPermissionsLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    private fun openAllFilesAccessSettings() {
+        if (Build.VERSION.SDK_INT < 30) return
+        if (Environment.isExternalStorageManager()) {
+            chatMessages.add(ChatMessage("Джарвис", "Доступ ко всем общим файлам уже разрешён."))
+            return
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+            )
+        } catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+            catch (error: Exception) {
+                chatMessages.add(ChatMessage("Джарвис", "Не удалось открыть настройки доступа к файлам: ${error.message}"))
+            }
+        }
+    }
+
     private fun startVoiceService() {
         if (!micGranted) return
         try {
@@ -334,6 +400,8 @@ private fun JarvisDashboard(
     onRequestMic: () -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenAccessibility: () -> Unit,
+    onRequestExtendedPermissions: () -> Unit,
+    onRequestAllFiles: () -> Unit,
     onRefresh: () -> Unit,
     onVoiceToggle: () -> Unit,
     onSend: () -> Unit,
@@ -373,13 +441,15 @@ private fun JarvisDashboard(
                 title = { Text("Первоначальная настройка") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Настройте доступы один раз. Android не позволяет приложению самостоятельно включить специальные возможности.")
+                        Text("Настройте доступы. Разрешения запрашиваются только для соответствующих функций. Отказ от дополнительных разрешений не блокирует запуск приложения. Android не позволяет приложению самостоятельно включить специальные возможности.")
                         ReadinessLine("Микрофон", micGranted)
                         ReadinessLine("Уведомления", notificationsGranted)
                         ReadinessLine("Специальные возможности", accessibilityGranted)
                         TextButton(onClick = onRequestMic) { Text("Запросить доступ к микрофону") }
                         TextButton(onClick = onRequestNotifications) { Text("Разрешить уведомления") }
-                        TextButton(onClick = onOpenAccessibility) { Text("Открыть специальные возможности") }
+                        TextButton(onClick = onOpenAccessibility) { Text("Включить специальные возможности") }
+                        TextButton(onClick = onRequestExtendedPermissions) { Text("Запросить контакты, журнал звонков и медиаданные") }
+                        TextButton(onClick = onRequestAllFiles) { Text("Открыть настройку доступа ко всем файлам") }
                     }
                 },
                 confirmButton = {
