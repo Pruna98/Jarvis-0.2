@@ -782,108 +782,132 @@ private fun StatusPage(
             enabledCloud = app.llmClient.enabledCloudModels()
         }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        CoreVisual(0f, Modifier.fillMaxSize())
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val portrait = maxHeight > maxWidth
+        // Sphere is the background layer: the portrait android is drawn above it.
+        CoreVisual(0f, Modifier.fillMaxSize().graphicsLayer {
+            alpha = if (portrait) 0.30f else 0.12f
+            scaleX = if (portrait) 1.18f else 0.72f
+            scaleY = if (portrait) 1.18f else 0.72f
+            translationY = if (portrait) -maxHeight.value.dp.toPx() * .02f else 0f
+        })
         Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp)
-            .padding(top = 30.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp)
+                .padding(top = 30.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                Text("Текущее состояние системы", color = Muted, fontSize = 12.sp)
+                Text(
+                    if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна",
+                    color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A),
+                    fontSize = 11.sp
+                )
             }
-            Text(if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) "● Есть предупреждение" else "● Система стабильна", color = if (device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricTile("CPU", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.weight(1f))
-            MetricTile("ОЗУ", "${String.format(java.util.Locale.US, "%.1f", device.availableRamMb / 1024.0)} / ${String.format(java.util.Locale.US, "%.1f", device.totalRamMb / 1024.0)} ГБ", "Свободно / всего", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BatteryMetricTile(
-                percent = device.batteryPercent,
-                charging = device.charging,
-                onClick = { showBatteryDetails = true },
-                modifier = Modifier.weight(1f)
-            )
-            MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: ${device.thermalStatus}", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatsPanel("Локальные модели") {
-                    GemmaModelCard(GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress, onDownload = {
-                        if (downloading == null) scope.launch {
-                            downloading = GemmaVariant.E2B; downloadProgress = 0f; downloadMessage = ""
-                            try {
-                                modelStore.download(GemmaVariant.E2B) { done, total ->
-                                    scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
-                                }
-                                e2bInstalled = true
-                                downloadMessage = "Gemma E2B установлена и проверена."
-                            } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E2B" }
-                            finally { downloading = null }
+            if (portrait) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
+                        MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: ${device.thermalStatus}", Modifier.fillMaxWidth())
+                        MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса · не весь CPU телефона", Modifier.fillMaxWidth())
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatsPanel("Система") {
+                            ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
+                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
+                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
                         }
-                    })
-                    GemmaModelCard(GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress, onDownload = {
-                        if (downloading == null) scope.launch {
-                            downloading = GemmaVariant.E4B; downloadProgress = 0f; downloadMessage = ""
-                            try {
-                                modelStore.download(GemmaVariant.E4B) { done, total ->
-                                    scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
-                                }
-                                e4bInstalled = true
-                                downloadMessage = "Gemma E4B установлена и проверена."
-                            } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E4B" }
-                            finally { downloading = null }
+                        StatsPanel("Модели AI") {
+                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
+                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
                         }
-                    })
+                        StatsPanel("Память") {
+                            InfoLine("ОЗУ · свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.availableRamMb / 1024.0)} / ${String.format(java.util.Locale.US, "%.1f", device.totalRamMb / 1024.0)} ГБ")
+                            InfoLine("Хранилище · свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ")
+                        }
+                    }
                 }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatsPanel("Облачные модели") {
-                    ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) if (device.internetConnected) "Включена · сеть есть" else "Включена · нет сети" else "Выключена / нет ключа")
-                    ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) if (device.internetConnected) "Включён · сеть есть" else "Включён · нет сети" else "Выключен / нет ключа")
-                    ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) if (device.internetConnected) "Включён · сеть есть" else "Включён · нет сети" else "Выключен")
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                StatsPanel("Устройство") {
-                    InfoLine("Память", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ свободно / всего")
-                    InfoLine("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
-                    InfoLine("Микрофон", if (mic) "Доступен" else "Нет доступа")
-                    InfoLine("Спец. возможности", if (accessibility) "Включены" else "Выключены")
-                    InfoLine("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
+                // The core remains centered behind the android figure; no forehead/core ornament is drawn.
+                StatsPanel("Состояние компонентов") {
+                    InfoLine("Свободная RAM", "${device.availableRamMb} МБ")
+                    InfoLine("Тепловой статус", device.thermalStatus)
+                    InfoLine("Разрешения", "Микрофон: ${if (mic) "да" else "нет"} · Уведомления: ${if (notifications) "да" else "нет"} · Accessibility: ${if (accessibility) "да" else "нет"}")
                     TextButton(onClick = requestExtendedPermissions) { Text("Настроить контакты, звонки и медиа", color = Cyan) }
                     TextButton(onClick = requestAllFiles) { Text("Настроить доступ ко всем файлам", color = Cyan) }
                 }
-            }
-            Column(Modifier.weight(1f)) {
-                StatsPanel("Активность") {
-                    InfoLine("Голосовой сервис", if (voice) "Работает" else "Остановлен")
-                    InfoLine("Тепловой статус", device.thermalStatus)
-                    InfoLine("Свободная RAM", "${device.availableRamMb} МБ")
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatsPanel("Состояние устройства") {
+                            BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
+                            InfoLine("Температура батареи", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
+                            InfoLine("Нагрузка процесса Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
+                            InfoLine("ОЗУ свободно / всего", "${device.availableRamMb} / ${device.totalRamMb} МБ")
+                        }
+                        StatsPanel("Память") {
+                            InfoLine("Хранилище свободно / всего", "${String.format(java.util.Locale.US, "%.1f", device.freeStorageGb)} / ${String.format(java.util.Locale.US, "%.1f", device.totalStorageGb)} ГБ")
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatsPanel("Модели AI") {
+                            GemmaModelCard(GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress, onDownload = {
+                                if (downloading == null) scope.launch {
+                                    downloading = GemmaVariant.E2B; downloadProgress = 0f; downloadMessage = ""
+                                    try {
+                                        modelStore.download(GemmaVariant.E2B) { done, total ->
+                                            scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
+                                        }
+                                        e2bInstalled = true; downloadMessage = "Gemma E2B установлена и проверена."
+                                    } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E2B" }
+                                    finally { downloading = null }
+                                }
+                            })
+                            GemmaModelCard(GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress, onDownload = {
+                                if (downloading == null) scope.launch {
+                                    downloading = GemmaVariant.E4B; downloadProgress = 0f; downloadMessage = ""
+                                    try {
+                                        modelStore.download(GemmaVariant.E4B) { done, total ->
+                                            scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) }
+                                        }
+                                        e4bInstalled = true; downloadMessage = "Gemma E4B установлена и проверена."
+                                    } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E4B" }
+                                    finally { downloading = null }
+                                }
+                            })
+                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен · по умолчанию")
+                        }
+                        StatsPanel("Система") {
+                            ModelStateRow("Состояние", "Активна")
+                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
+                            ModelStateRow("Голосовой сервис", if (voice) "Работает" else "Остановлен")
+                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                            ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
+                            ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
+                        }
+                    }
                 }
             }
-        }
-        if (device.thermalStatus in listOf("Повышенная температура", "Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) {
-            Surface(color = Color(0xFF321B12), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Text("Телефон сообщает: ${device.thermalStatus.lowercase()}. Джарвис предупреждает о нагреве; охлаждение остаётся под вашим контролем.", color = Color(0xFFFFC08A), modifier = Modifier.padding(12.dp), fontSize = 12.sp)
+            if (device.thermalStatus in listOf("Повышенная температура", "Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) {
+                Surface(color = Color(0xFF321B12), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("Телефон сообщает: ${device.thermalStatus.lowercase()}. Джарвис предупреждает о нагреве; охлаждение остаётся под вашим контролем.", color = Color(0xFFFFC08A), modifier = Modifier.padding(12.dp), fontSize = 12.sp)
+                }
+            }
+            if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
+                TextButton(onClick = { device = monitor.snapshot(); paidEnabled = app.llmClient.isPaidEnabled(); enabledCloud = app.llmClient.enabledCloudModels(); refresh() }) { Text("Обновить", color = Cyan) }
+            }
+            OutlinedButton(onClick = { showTestPanel = true; onRunDiagnostics() }, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
+                Text(if (diagnosticsRunning) "Проверка…" else "Тест", color = Cyan)
             }
         }
-        if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
-            TextButton(onClick = { device = monitor.snapshot(); paidEnabled = app.llmClient.isPaidEnabled(); enabledCloud = app.llmClient.enabledCloudModels(); refresh() }) { Text("Обновить", color = Cyan) }
-        }
-        OutlinedButton(onClick = { showTestPanel = true; onRunDiagnostics() }, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
-            Text(if (diagnosticsRunning) "Проверка…" else "Тест", color = Cyan)
-        }
     }
-        }
     if (showBatteryDetails) {
         AlertDialog(
             onDismissRequest = { showBatteryDetails = false },
