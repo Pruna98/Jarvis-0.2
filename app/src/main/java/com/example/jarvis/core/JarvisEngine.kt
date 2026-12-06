@@ -311,8 +311,11 @@ class JarvisEngine(
                     if (selectedCloud.size < 2) listOf(null) else emptyList()
                 else -> listOf(null)
             }
-            val model = candidates.getOrNull(attempt - 1)
-                ?: throw IllegalStateException("Нет резервной модели для повторной попытки.")
+            if (attempt > candidates.size) {
+                throw IllegalStateException("Нет резервной модели для повторной попытки.")
+            }
+            // null is a valid candidate representing the local Gemma engine.
+            val model = candidates[attempt - 1]
             val moduleId = if (model == null) "gemma-local-subtask-${subtask.id}-try$attempt"
                 else "cloud-${model.name.lowercase(Locale.ROOT)}-${subtask.id}-try$attempt"
             val capability = if (model == null) CoordinatorCapability.LOCAL_REASONING else CoordinatorCapability.CLOUD_REASONING
