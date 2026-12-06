@@ -23,7 +23,7 @@ import java.util.Locale
 import kotlin.math.min
 
 internal fun extractCommandAfterWakeWord(recognizedText: String): String? {
-    val wakeWord = Regex("(?<![\\\\p{L}\\\\p{N}])джарвис(?![\\\\p{L}\\\\p{N}])", RegexOption.IGNORE_CASE)
+    val wakeWord = Regex("(?<![\\p{L}\\p{N}])джарвис(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
     val match = wakeWord.find(recognizedText) ?: return null
     val command = (recognizedText.substring(0, match.range.first) +
         " " + recognizedText.substring(match.range.last + 1))
