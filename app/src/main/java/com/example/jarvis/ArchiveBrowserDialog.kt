@@ -389,11 +389,11 @@ private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
-            Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(Color(0xFF06131B))
+            Modifier.size(if (compact) 32.dp else 42.dp).clip(RoundedCornerShape(50)).background(Color(0xFF06131B))
                 .border(1.5.dp, ArchiveCyan, RoundedCornerShape(50))
                 .clickable(enabled=enabled,onClick=onPlay),
             contentAlignment = Alignment.Center
-        ) { Text(if (playing) "Ⅱ" else "▶", color=ArchiveCyan, fontSize=20.sp) }
+        ) { Text(if (playing) "Ⅱ" else "▶", color=ArchiveCyan, fontSize=if (compact) 16.sp else 20.sp) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color=Color.White, fontSize=9.sp, maxLines=1)
             Canvas(Modifier.fillMaxWidth().height(if (compact) 16.dp else 25.dp)) {
