@@ -42,6 +42,9 @@ jobs:
       - name: Check Gradle installation
         run: gradle --version
 
+      - name: Run coordinator unit tests
+        run: gradle :app:testDebugUnitTest --no-build-cache --rerun-tasks --stacktrace
+
       - name: Build Debug APK
         run: gradle clean :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
@@ -56,7 +59,7 @@ jobs:
   emulator-smoke:
     name: Android emulator launch and screenshots
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Download Debug APK
         uses: actions/download-artifact@v4
