@@ -432,6 +432,7 @@ private fun ArchiveTranscriptPanel(entry: ArchiveEntryEntity?, compact: Boolean)
     }
 }
 
+@Composable
 private fun ArchiveFilterTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.height(34.dp).shadow(if(selected) 9.dp else 2.dp,RoundedCornerShape(9.dp))
