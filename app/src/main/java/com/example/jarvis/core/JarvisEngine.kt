@@ -303,7 +303,7 @@ class JarvisEngine(
             "Создано подзадач: ${specs.size}. Проверяются зависимости и возможность параллельного запуска.")
         val cloudModels = availableModels.distinct()
         val localInferenceGate = Semaphore(1)
-        val execution = TaskOrchestrator.execute(specs, maxAttempts = 2) { subtask, attempt ->
+        val execution = TaskOrchestrator.execute(specs, maxAttempts = 3) { subtask, attempt ->
             val prompt = listOf(
                 LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
                 LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
@@ -311,11 +311,23 @@ class JarvisEngine(
             // Coordinator selects a primary provider and one independent fallback.
             // A retry never reuses a failed cloud provider when another is enabled.
             val localReady = runCatching { localModel.isReady() }.getOrDefault(false)
-            val selectedCloud = if (allowCloudModels) chooseCloudModels(subtask.description, cloudModels, localUnavailable = !localReady) else emptyList()
-            // Every subtask starts on-device. Cloud providers are fallback attempts only for typed input.
-            val candidates: List<CloudModel?> = listOf(null) + selectedCloud.take(1).map { it as CloudModel? }
+            val selectedCloud = if (allowCloudModels) {
+                chooseCloudModels(subtask.description, cloudModels, localUnavailable = !localReady)
+            } else emptyList()
+            // Local Gemma is always preferred when ready. If unavailable, start with
+            // the coordinator-selected cloud order. A later retry may use the next provider.
+            val candidates: List<CloudModel?> = buildList {
+                if (localReady) add(null)
+                selectedCloud.forEach { add(it) }
+            }
+            if (candidates.isEmpty()) {
+                throw IllegalStateException(
+                    if (!allowCloudModels) "Голосовая команда не может быть передана облачной модели; локальная Gemma недоступна."
+                    else "Нет доступной локальной или облачной модели для подзадачи."
+                )
+            }
             if (attempt > candidates.size) {
-                throw IllegalStateException("Нет резервной модели для повторной попытки.")
+                throw IllegalStateException("Исчерпаны резервные модели для повторной попытки.")
             }
             // null is a valid candidate representing the local Gemma engine.
             val model = candidates[attempt - 1]

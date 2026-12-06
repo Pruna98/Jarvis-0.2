@@ -242,10 +242,10 @@ class JarvisVoiceService : Service() {
                 val needsConfirmation = result.pendingActions - automatic.toSet()
                 automatic.forEach { action ->
                     val actionResult = app.engine.executeApprovedAction(action.action, action.originatingTaskId, action.id)
-                    answer += "\\n\\n" + actionResult
+                    answer += "\n\n" + actionResult
                 }
                 if (needsConfirmation.isNotEmpty()) {
-                    answer += "\\n\\nОстались действия, требующие подтверждения. Откройте приложение, чтобы просмотреть и подтвердить их."
+                    answer += "\n\nОстались действия, требующие подтверждения. Откройте приложение, чтобы просмотреть и подтвердить их."
                 }
                 publishResponse(answer)
                 if (answer.isNotBlank()) app.tts.speak(answer)

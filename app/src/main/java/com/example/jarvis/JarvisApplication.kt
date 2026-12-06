@@ -14,7 +14,7 @@ import com.example.jarvis.pairing.PairingManager
 import com.example.jarvis.updater.ApkInstaller
 import com.example.jarvis.updater.SelfUpgradeManager
 import com.example.jarvis.updater.UpdateVerifier
-import com.example.jarvis.voice.ElevenLabsTts
+import com.example.jarvis.voice.LocalTts
 import com.example.jarvis.archive.JarvisDayNightStore
 import com.example.jarvis.archive.NightArchiveAnalyzer
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +52,7 @@ class JarvisApplication : Application() {
     lateinit var coordinatorAuthority: CoordinatorAuthority
         private set
 
-    lateinit var tts: ElevenLabsTts
+    lateinit var tts: LocalTts
         private set
 
     lateinit var pairingManager: PairingManager
@@ -96,7 +96,7 @@ class JarvisApplication : Application() {
             appAccessRepository = appAccessRepository
         )
 
-        tts = ElevenLabsTts(this)
+        tts = LocalTts(this)
         pairingManager = PairingManager(this)
 
         selfUpgradeManager = SelfUpgradeManager(repository)

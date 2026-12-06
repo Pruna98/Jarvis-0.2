@@ -11,7 +11,7 @@ import kotlin.coroutines.resume
  * Локальный системный синтез речи Android.
  * Никакие аудиоданные или тексты не отправляются в ElevenLabs либо другие облачные TTS.
  */
-class ElevenLabsTts(context: Context) {
+class LocalTts(context: Context) {
     private val appContext = context.applicationContext
 
     @Volatile
