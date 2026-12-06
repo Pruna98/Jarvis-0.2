@@ -76,6 +76,7 @@ internal fun ArchiveBrowserDialog(
         )
     }
     var entries by remember { mutableStateOf<List<ArchiveEntryEntity>>(emptyList()) }
+    var selectedEntryId by remember { mutableStateOf<Long?>(null) }
     var importantEntries by remember { mutableStateOf<List<ArchiveEntryEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -141,6 +142,7 @@ internal fun ArchiveBrowserDialog(
         else -> modeEntries
     }.sortedByDescending { it.createdAt }
     val audioEntry = visibleEntries.firstOrNull { !it.audioFilePath.isNullOrBlank() }
+    val selectedEntry = visibleEntries.firstOrNull { it.id == selectedEntryId } ?: visibleEntries.firstOrNull()
 
     fun toggleImportant(entry: ArchiveEntryEntity) {
         scope.launch {
@@ -152,6 +154,7 @@ internal fun ArchiveBrowserDialog(
     }
 
     fun playEntry(entry: ArchiveEntryEntity) {
+        selectedEntryId = entry.id
         val path = entry.audioFilePath
         if (path.isNullOrBlank() || !File(path).exists()) {
             error = "Аудиофайл для этой записи недоступен."
@@ -182,7 +185,8 @@ internal fun ArchiveBrowserDialog(
         }.onFailure { error = it.message ?: "Ошибка воспроизведения"; isPlaying = false }
     }
 
-    Box(Modifier.fillMaxSize().background(ArchiveBackground)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(ArchiveBackground)) {
+        val compact = maxWidth > maxHeight
         Canvas(Modifier.fillMaxSize()) {
             val horizon = size.height * .83f
             val cx = size.width * .5f
@@ -200,12 +204,12 @@ internal fun ArchiveBrowserDialog(
             drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-size.width*.34f,size.height*.905f),Size(size.width*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 12.dp).padding(top = 6.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Row(Modifier.fillMaxWidth().height(43.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 43.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("▱", color = ArchiveCyan, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("АРХИВ", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
+                Text("АРХИВ", color = Color.White, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
                     Text("ПАМЯТЬ", color = ArchiveMuted, fontSize = 8.sp, letterSpacing = 1.sp)
@@ -221,6 +225,7 @@ internal fun ArchiveBrowserDialog(
             }
 
             ArchiveModeCoreHeader(
+                compact = compact,
                 dayCount = dateEntries.count { it.category == "DAY" },
                 nightCount = dateEntries.count { it.category == "NIGHT" },
                 selectedMode = selectedMode,
@@ -229,17 +234,17 @@ internal fun ArchiveBrowserDialog(
             )
 
             Row(
-                Modifier.fillMaxWidth().height(42.dp).shadow(9.dp, RoundedCornerShape(11.dp))
+                Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).shadow(9.dp, RoundedCornerShape(11.dp))
                     .clip(RoundedCornerShape(11.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFF24434F), Color(0xFF071923), Color(0xFF030A10))))
                     .border(1.dp, ArchiveCyan.copy(alpha=.72f), RoundedCornerShape(11.dp)).padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("‹", color = ArchiveCyan, fontSize = 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.minusDays(1) }.padding(horizontal = 8.dp))
-                Text("▣  " + selectedDate.format(dateFormatter), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Text("‹", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.minusDays(1) }.padding(horizontal = 8.dp))
+                Text("▣  " + selectedDate.format(dateFormatter), color = Color.White, fontSize = if (compact) 11.sp else 13.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { calendarOpen = true })
-                Text("›", color = ArchiveCyan, fontSize = 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp))
+                Text("›", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp))
             }
 
             ArchiveAudioPlayer(
@@ -247,8 +252,11 @@ internal fun ArchiveBrowserDialog(
                 durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
                 playing = isPlaying && playingId == audioEntry?.id,
                 enabled = audioEntry != null,
-                onPlay = { audioEntry?.let { playEntry(it) } }
+                onPlay = { audioEntry?.let { playEntry(it) } },
+                compact = compact
             )
+
+            ArchiveTranscriptPanel(selectedEntry, compact)
 
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -285,6 +293,8 @@ internal fun ArchiveBrowserDialog(
                             ArchiveEntryCard(
                                 entry = entry,
                                 playing = playingId == entry.id && isPlaying,
+                                selected = selectedEntry?.id == entry.id,
+                                onSelect = { selectedEntryId = entry.id },
                                 onFavorite = { toggleImportant(entry) },
                                 onPlay = { playEntry(entry) }
                             )
@@ -324,6 +334,7 @@ private fun DatePartSelector(value: String, modifier: Modifier = Modifier, onCli
 
 @Composable
 private fun ArchiveModeCoreHeader(
+    compact: Boolean,
     dayCount: Int,
     nightCount: Int,
     selectedMode: String,
@@ -331,7 +342,7 @@ private fun ArchiveModeCoreHeader(
     onNight: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().height(108.dp),
+        Modifier.fillMaxWidth().height(if (compact) 68.dp else 108.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -368,9 +379,9 @@ private fun ArchiveModeTile(icon: String, label: String, count: Int, accent: Col
 }
 
 @Composable
-private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean, enabled: Boolean, onPlay: () -> Unit) {
+private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean, enabled: Boolean, onPlay: () -> Unit, compact: Boolean) {
     Row(
-        Modifier.fillMaxWidth().height(64.dp).shadow(13.dp, RoundedCornerShape(13.dp))
+        Modifier.fillMaxWidth().height(if (compact) 48.dp else 64.dp).shadow(13.dp, RoundedCornerShape(13.dp))
             .clip(RoundedCornerShape(13.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF1E3D49), Color(0xFF061720), Color(0xFF02090F))))
             .border(1.2.dp, ArchiveCyan.copy(alpha=.88f), RoundedCornerShape(13.dp)).padding(horizontal=8.dp, vertical=6.dp),
@@ -385,7 +396,7 @@ private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean,
         ) { Text(if (playing) "Ⅱ" else "▶", color=ArchiveCyan, fontSize=20.sp) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color=Color.White, fontSize=9.sp, maxLines=1)
-            Canvas(Modifier.fillMaxWidth().height(25.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if (compact) 16.dp else 25.dp)) {
                 val bars= intArrayOf(3,5,8,4,11,7,14,9,18,8,12,20,10,15,7,18,12,22,9,15,6,12,8,17,5,11,7,14,4,9,3)
                 val gap=size.width*.012f
                 val barW=(size.width-gap*(bars.size-1))/bars.size
@@ -401,6 +412,27 @@ private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean,
 }
 
 @Composable
+@Composable
+private fun ArchiveTranscriptPanel(entry: ArchiveEntryEntity?, compact: Boolean) {
+    Column(
+        Modifier.fillMaxWidth().height(if (compact) 54.dp else 72.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF173540), Color(0xFF06131B))))
+            .border(1.dp, ArchiveCyan.copy(alpha = .55f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text("РАСШИФРОВКА · ${entry?.title ?: "ЗАПИСЬ НЕ ВЫБРАНА"}", color = ArchiveCyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(
+            entry?.content ?: "Выберите запись, чтобы увидеть её текст и подробности.",
+            color = Color(0xFFD8E8EC),
+            fontSize = if (compact) 8.sp else 9.sp,
+            maxLines = if (compact) 2 else 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+    }
+}
+
 private fun ArchiveFilterTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.height(34.dp).shadow(if(selected) 9.dp else 2.dp,RoundedCornerShape(9.dp))
@@ -476,12 +508,15 @@ private fun ArchiveCrate(icon: String, label: String, accent: Color, modifier: M
 private fun ArchiveEntryCard(
     entry: ArchiveEntryEntity,
     playing: Boolean,
+    selected: Boolean,
+    onSelect: () -> Unit,
     onFavorite: () -> Unit,
     onPlay: () -> Unit
 ) {
     Column(
         Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp)).background(Brush.verticalGradient(listOf(Color(0xFF25404A),Color(0xFF0B2029),Color(0xFF061018))))
-            .border(1.dp, ArchiveCyan.copy(alpha = .28f), RoundedCornerShape(9.dp)).padding(9.dp),
+            .border(if (selected) 1.5.dp else 1.dp, (if (selected) ArchiveGold else ArchiveCyan).copy(alpha = if (selected) .9f else .28f), RoundedCornerShape(9.dp))
+            .clickable(onClick = onSelect).padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
