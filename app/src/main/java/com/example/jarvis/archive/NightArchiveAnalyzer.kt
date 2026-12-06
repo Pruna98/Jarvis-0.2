@@ -150,7 +150,7 @@ class NightArchiveAnalyzer(
         // Separate analysis of Jarvis's own actions and task outcomes.
         // Its result is stored independently from summaries of recorded conversations.
         val recentScenarios = repository.getRecentScenarioExperiences(100)
-        val recentEvents = repository.getRecentAuditEvents(300)
+        val recentEvents = repository.getRecentAuditEvents(300).filterNot { it.eventType.startsWith("NIGHT_ANALYSIS") }
         if (recentScenarios.isNotEmpty() || recentEvents.isNotEmpty()) {
             val actionSource = buildString {
                 recentScenarios.forEach { item ->
