@@ -581,7 +581,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class ChatMessage(val role: String, val content: String)
+internal data class ChatMessage(val role: String, val content: String)
 
 @Composable
 private fun JarvisDashboard(
@@ -687,7 +687,7 @@ private fun JarvisDashboard(
 }
 
 @Composable
-private fun MainPage(
+internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
     busy: Boolean, pulse: Float, onSend: () -> Unit
 ) {
@@ -840,7 +840,7 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun JarvisFigure(modifier: Modifier = Modifier) {
+internal fun JarvisFigure(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "jarvis-figure-rotation")
     val rotation by transition.animateFloat(
         initialValue = -4f, targetValue = 4f,
@@ -957,7 +957,7 @@ private fun JarvisFigure(modifier: Modifier = Modifier) {
     }
 }
 @Composable
-private fun JarvisCoreOrb(modifier: Modifier = Modifier) {
+internal fun JarvisCoreOrb(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "core-pulse")
     val pulse by transition.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "pulse")
     Canvas(modifier) {
@@ -1276,7 +1276,7 @@ private fun BatteryMetricTile(
 }
 
 @Composable
-private fun MetricTile(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+internal fun MetricTile(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         color = Color(0xFF102631),
@@ -1295,7 +1295,7 @@ private fun MetricTile(title: String, value: String, subtitle: String, modifier:
 }
 
 @Composable
-private fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = Color(0xFF071722),
         shape = RoundedCornerShape(12.dp),
@@ -1554,7 +1554,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
 }
 
 @Composable
-private fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
+internal fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
     Surface(
         color = Color(0xFF06141E),
         shape = RoundedCornerShape(12.dp),
@@ -1577,7 +1577,7 @@ private fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
 }
 
 @Composable
-private fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
+internal fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "analytics-bust")
     val pulse by transition.animateFloat(.96f, 1.04f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "bust-pulse")
     Canvas(modifier) {
@@ -1619,7 +1619,7 @@ private fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: Int, successful: Int) {
+internal fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: Int, successful: Int) {
     StatsPanel("Прогресс задач") {
         Text(if (total == 0) "Пока нет завершённых сценариев" else "Успешно: " + successful + " из " + total, color = Color.White, fontSize = 11.sp)
         Text(if (total == 0) "Прогресс появится после первых выполненных задач" else "Показатель успеха за 7 дней", color = Muted, fontSize = 10.sp)
