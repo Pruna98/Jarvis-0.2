@@ -99,6 +99,25 @@ class TaskOrchestratorTest {
         assertEquals("success", result.output)
     }
 
+
+    @Test
+    fun supportsThreeAttemptsForLocalAndTwoCloudFallbacks() = runBlocking {
+        val attemptedModels = mutableListOf<Int>()
+        val result = TaskOrchestrator.execute(
+            listOf(CoordinatorSubtask("fallback", "Резервная цепочка")),
+            maxAttempts = 3
+        ) { _, attempt ->
+            attemptedModels += attempt
+            if (attempt < 3) error("provider unavailable")
+            "completed by third provider"
+        }.single()
+
+        assertEquals(listOf(1, 2, 3), attemptedModels)
+        assertEquals(3, result.attempts)
+        assertEquals(SubtaskExecutionResult.Status.COMPLETED, result.status)
+        assertEquals("completed by third provider", result.output)
+    }
+
     @Test
     fun rejectsUnknownDependenciesAndCycles() = runBlocking {
         try {

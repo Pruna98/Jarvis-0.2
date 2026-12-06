@@ -312,25 +312,26 @@ class JarvisEngine(
             // A retry never reuses a failed cloud provider when another is enabled.
             val localReady = runCatching { localModel.isReady() }.getOrDefault(false)
             val selectedCloud = if (allowCloudModels) {
-                chooseCloudModels(subtask.description, cloudModels, localUnavailable = !localReady)
+                // A failed local attempt activates the cloud fallback even for a normally simple task.
+                chooseCloudModels(
+                    subtask.description,
+                    cloudModels,
+                    localUnavailable = !localReady || (localReady && attempt > 1)
+                )
             } else emptyList()
-            // Local Gemma is always preferred when ready. If unavailable, start with
-            // the coordinator-selected cloud order. A later retry may use the next provider.
-            val candidates: List<CloudModel?> = buildList {
-                if (localReady) add(null)
-                selectedCloud.forEach { add(it) }
+            // Attempt 1 uses Gemma whenever ready. Later attempts use different
+            // coordinator-selected cloud providers; voice-derived tasks remain local-only.
+            val model: CloudModel? = when {
+                localReady && attempt == 1 -> null
+                localReady -> selectedCloud.getOrNull(attempt - 2)
+                else -> selectedCloud.getOrNull(attempt - 1)
             }
-            if (candidates.isEmpty()) {
+            if (model == null && !(localReady && attempt == 1)) {
                 throw IllegalStateException(
                     if (!allowCloudModels) "Голосовая команда не может быть передана облачной модели; локальная Gemma недоступна."
-                    else "Нет доступной локальной или облачной модели для подзадачи."
+                    else "Исчерпаны резервные модели для повторной попытки."
                 )
             }
-            if (attempt > candidates.size) {
-                throw IllegalStateException("Исчерпаны резервные модели для повторной попытки.")
-            }
-            // null is a valid candidate representing the local Gemma engine.
-            val model = candidates[attempt - 1]
             val moduleId = if (model == null) "gemma-local-subtask-${subtask.id}-try$attempt"
                 else "cloud-${model.name.lowercase(Locale.ROOT)}-${subtask.id}-try$attempt"
             val capability = if (model == null) CoordinatorCapability.LOCAL_REASONING else CoordinatorCapability.CLOUD_REASONING
