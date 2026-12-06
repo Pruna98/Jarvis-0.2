@@ -236,7 +236,7 @@ class JarvisVoiceService : Service() {
                     app.tts.speak(answer)
                     return@launch
                 }
-                val result = app.engine.handleUserMessage(command)
+                val result = app.engine.handleVoiceMessage(command)
                 answer = result.message
                 val automatic = result.pendingActions.filter { app.engine.isPreapprovedSafeAction(it.action) }
                 val needsConfirmation = result.pendingActions - automatic.toSet()
