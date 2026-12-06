@@ -5,7 +5,7 @@ package com.example.jarvis.ai
  * This is a style guide for generated prose, not a claim of ASD-STE100 compliance.
  */
 object Ste80WritingGuide {
-    const val PROMPT = """
+    val PROMPT = """
         СТАНДАРТ ФОРМИРОВАНИЯ ТЕКСТА STE80 (русская адаптация):
         1. Сначала сформируй список фактов, чисел, имён, дат, условий, ограничений и уровня уверенности. Сохрани их без изменений.
         2. Удаляй шаблонные вступления, фразы ради эффекта, пустые выводы, повторы, искусственные противопоставления и рекламные усиления.
