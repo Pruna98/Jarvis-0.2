@@ -45,7 +45,12 @@ class JarvisEngine(
         private const val MAX_PLANNED_ACTIONS = 12
     }
 
-    suspend fun handleUserMessage(userMessage: String): JarvisEngineResponse =
+    suspend fun handleUserMessage(userMessage: String): JarvisEngineResponse = handleMessage(userMessage, allowCloudModels = true)
+
+    /** Voice-derived text is private input and must never be sent to a cloud provider. */
+    suspend fun handleVoiceMessage(userMessage: String): JarvisEngineResponse = handleMessage(userMessage, allowCloudModels = false)
+
+    private suspend fun handleMessage(userMessage: String, allowCloudModels: Boolean): JarvisEngineResponse =
         withContext(Dispatchers.IO) {
             val input = userMessage.trim()
             if (input.isBlank()) return@withContext JarvisEngineResponse("Я не получил текст команды.")
@@ -87,7 +92,7 @@ class JarvisEngine(
                         JarvisEngineResponse("Я JarvisAgent — персональный помощник, который учится на проверенном опыте и ваших предпочтениях.")
                     lower == "очистить память" ->
                         JarvisEngineResponse("Очистка истории требует отдельного подтверждения в интерфейсе. Эта команда пока не выполняет удаление.")
-                    else -> generateAiResponse(input, taskId)
+                    else -> generateAiResponse(input, taskId, allowCloudModels)
                 }
                 repository.rememberInteraction("assistant", response.message)
                 repository.recordAuditEvent(taskId, "task_answered", "jarvis", response.message, true)
@@ -112,7 +117,7 @@ class JarvisEngine(
         return match.groupValues[1].toIntOrNull()
     }
 
-    private suspend fun generateAiResponse(currentGoal: String, taskId: String): JarvisEngineResponse {
+    private suspend fun generateAiResponse(currentGoal: String, taskId: String, allowCloudModels: Boolean): JarvisEngineResponse {
         val experiences = repository.getRecentScenarioExperiences(12)
         val skills = repository.getEnabledSkills()
         val goalKey = normalizeGoal(currentGoal)
@@ -168,7 +173,7 @@ class JarvisEngine(
             null
         }
         val available = llmClient.enabledCloudModels()
-        val selected = chooseCloudModels(currentGoal, available, localAnswer == null)
+        val selected = if (allowCloudModels) chooseCloudModels(currentGoal, available, localAnswer == null) else emptyList()
         val cloudPrompt = listOf(
             LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения."),
             LlmMessage("user", currentGoal)
@@ -229,7 +234,7 @@ class JarvisEngine(
 
         repository.recordAuditEvent(taskId, "model_selection", "coordinator", "Выбраны облачные модели: " + selected.joinToString { it.name } + ". GPT включается только по настройке пользователя.")
         repository.recordAuditEvent(taskId, "planning_completed", "coordinator", "Локальный ответ: ${if (localAnswer != null) "получен" else "недоступен"}; облачных ответов: ${cloudAnswers.size}.", localAnswer != null || cloudAnswers.isNotEmpty())
-        val orchestratedRaw = executeDecomposedSubtasks(finalRaw, currentGoal, taskId, available)
+        val orchestratedRaw = executeDecomposedSubtasks(finalRaw, currentGoal, taskId, available, allowCloudModels)
         val parsed = parsePlannerResponse(orchestratedRaw, taskId)
         val message = parsed.first
         val actions = parsed.second
@@ -274,7 +279,8 @@ class JarvisEngine(
         plannerRaw: String,
         originalGoal: String,
         taskId: String,
-        availableModels: List<CloudModel>
+        availableModels: List<CloudModel>,
+        allowCloudModels: Boolean
     ): String {
         val cleaned = plannerRaw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val plan = try { JSONObject(cleaned) } catch (_: Exception) { return plannerRaw }
@@ -300,17 +306,14 @@ class JarvisEngine(
         val execution = TaskOrchestrator.execute(specs, maxAttempts = 2) { subtask, attempt ->
             val prompt = listOf(
                 LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
-                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\\nВАША ПОДЗАДАЧА: ${subtask.description}")
+                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
             )
             // Coordinator selects a primary provider and one independent fallback.
             // A retry never reuses a failed cloud provider when another is enabled.
-            val selectedCloud = chooseCloudModels(subtask.description, cloudModels, localUnavailable = false)
             val localReady = runCatching { localModel.isReady() }.getOrDefault(false)
-            val candidates: List<CloudModel?> = when {
-                selectedCloud.isNotEmpty() -> selectedCloud.take(2).map { it as CloudModel? } +
-                    if (selectedCloud.size < 2) listOf(null) else emptyList()
-                else -> listOf(null)
-            }
+            val selectedCloud = if (allowCloudModels) chooseCloudModels(subtask.description, cloudModels, localUnavailable = !localReady) else emptyList()
+            // Every subtask starts on-device. Cloud providers are fallback attempts only for typed input.
+            val candidates: List<CloudModel?> = listOf(null) + selectedCloud.take(1).map { it as CloudModel? }
             if (attempt > candidates.size) {
                 throw IllegalStateException("Нет резервной модели для повторной попытки.")
             }
@@ -367,8 +370,8 @@ class JarvisEngine(
         val deepReasoning = listOf("проанализ", "сравни", "спланируй", "стратег", "несколько этап", "проверь", "точность", "риски").any { text.contains(it) } || goal.length > 700
         if (!coding && !deepReasoning && !localUnavailable) return emptyList()
         val preferred = when {
-            coding -> listOf(CloudModel.GROQ, CloudModel.GPT, CloudModel.GEMINI)
-            deepReasoning -> listOf(CloudModel.GEMINI, CloudModel.GPT, CloudModel.GROQ)
+            coding -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
+            deepReasoning -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
             else -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
         }
         val limit = if (deepReasoning || coding) 2 else 1
