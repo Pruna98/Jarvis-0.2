@@ -95,7 +95,7 @@ class JarvisEngine(
                 runCatching {
                     repository.recordAuditEvent(taskId, "task_failed", "coordinator", detail, false)
                 }
-                JarvisEngineResponse("Не удалось завершить задачу: $detail")
+                JarvisEngineResponse("Задача не выполнена. Причина: ${detail.take(240)}")
             } finally {
                 authority.revokeTask(taskId)
                 runCatching {
@@ -221,8 +221,7 @@ class JarvisEngine(
                 } else {
                     "облачные модели не ответили: " + cloudFailures.joinToString(", ") { it.name }
                 }
-                "Не удалось надёжно выполнить запрос: локальная модель не установлена или недоступна; " +
-                    cloudReason + ". Установите Gemma, проверьте подключение или настройки моделей."
+                "Ответ не получен. Локальная модель недоступна. Причина: " + cloudReason + ". Установите Gemma или проверьте настройки облачных моделей."
             }
         }
 
@@ -379,35 +378,35 @@ class JarvisEngine(
                     val service = JarvisAccessibilityService.instance
                         ?: return@withContext "Служба специальных возможностей не запущена."
                     if (service.openApp(action.packageName)) "Приложение открыто."
-                    else "Не удалось открыть приложение. Возможно, оно не установлено или не имеет главного экрана."
+                    else "Приложение не открылось. Проверьте, что оно установлено и поддерживает запуск с главного экрана."
                 }
                 is JarvisAction.TapText -> {
                     val service = JarvisAccessibilityService.instance
                         ?: return@withContext "Служба специальных возможностей не запущена."
-                    if (service.tapText(action.text)) "Нажатие выполнено." else "Не удалось найти или нажать указанный текст."
+                    if (service.tapText(action.text)) "Нажатие выполнено." else "Элемент «${action.text}» не найден или недоступен для нажатия."
                 }
                 is JarvisAction.InputText -> {
                     val service = JarvisAccessibilityService.instance
                         ?: return@withContext "Служба специальных возможностей не запущена."
-                    if (service.inputText(action.text)) "Текст введён." else "Не удалось ввести текст."
+                    if (service.inputText(action.text)) "Текст введён." else "Текст не введён. Поле ввода недоступно."
                 }
                 JarvisAction.Back -> {
                     val service = JarvisAccessibilityService.instance
                         ?: return@withContext "Служба специальных возможностей не запущена."
-                    if (service.performBack()) "Команда «Назад» выполнена." else "Не удалось выполнить команду «Назад»."
+                    if (service.performBack()) "Команда «Назад» выполнена." else "Команда «Назад» не выполнена."
                 }
                 JarvisAction.Home -> {
                     val service = JarvisAccessibilityService.instance
                         ?: return@withContext "Служба специальных возможностей не запущена."
                     val ok = service.performHome()
-                    if (ok) "Переход на главный экран выполнен." else "Не удалось перейти на главный экран."
+                    if (ok) "Переход на главный экран выполнен." else "Переход на главный экран не выполнен."
                 }
                 is JarvisAction.SendToDevice ->
                     "Передача на другое устройство пока не подключена к движку."
                 is JarvisAction.CreateSkill -> {
                     if (action.name.isBlank() || action.name.length > 100 ||
                         action.description.length > 1000 || action.prompt.isBlank() || action.prompt.length > 10000
-                    ) return@withContext "Данные навыка некорректны или превышают допустимый размер."
+                    ) return@withContext "Навык не сохранён. Проверьте название, описание и инструкцию. Одно из полей пустое или превышает допустимый размер."
                     repository.addSkill(action.name.trim(), action.description.trim(), action.prompt.trim(), enabled = false)
                     "Навык «${action.name}» сохранён и отключён. Его можно проверить и включить отдельно."
                 }
@@ -421,13 +420,13 @@ class JarvisEngine(
         }
 
     private fun validatePatchFiles(patchFilesJson: String): String? {
-        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) return "Размер набора патчей превышает допустимый предел."
+        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) return "Патч не сохранён. Размер набора превышает лимит ${MAX_PATCH_JSON_LENGTH} символов."
         val files = try { JSONArray(patchFilesJson) } catch (_: Exception) {
-            return "Некорректный JSON патчей."
+            return "Патч не сохранён. Формат JSON некорректен."
         }
         if (files.length() > MAX_PATCH_FILES) return "В одном обновлении допускается не более $MAX_PATCH_FILES файлов."
         for (index in 0 until files.length()) {
-            val item = files.optJSONObject(index) ?: return "Некорректная запись патча №${index + 1}."
+            val item = files.optJSONObject(index) ?: return "Патч не сохранён. Запись №${index + 1} имеет неверный формат."
             val path = item.optString("path")
             val content = item.optString("content")
             if (!isSafeRelativePath(path)) return "Недопустимый путь файла: $path"
