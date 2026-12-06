@@ -211,15 +211,18 @@ internal fun ArchiveBrowserDialog(
                     .border(1.dp, ArchiveCyan.copy(alpha = .75f), RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (section == "NIGHT") {
-                        if (visibleEntries.isNotEmpty()) {
+                        val recordAnalysis = visibleEntries.filterNot { it.title.contains("анализ действий", true) }
+                        val actionAnalysis = visibleEntries.filter { it.title.contains("анализ действий", true) }
+                        if (recordAnalysis.isNotEmpty()) {
                             item { Text("АНАЛИЗ ЗАПИСЕЙ", color = ArchiveCyan, fontSize = 10.sp, modifier = Modifier.padding(8.dp)) }
-                            items(visibleEntries, key = { "night-\${it.id}" }) { ArchiveResultRow(it) }
+                            items(recordAnalysis, key = { "night-record-\${it.id}" }) { ArchiveResultRow(it) }
                         }
-                        if (actionResults.isNotEmpty()) {
+                        if (actionAnalysis.isNotEmpty() || actionResults.isNotEmpty()) {
                             item { Text("АНАЛИЗ ДЕЙСТВИЙ · ПРЕДЛОЖЕНИЯ И РЕШЕНИЯ", color = ArchiveCyan, fontSize = 10.sp, modifier = Modifier.padding(8.dp)) }
+                            items(actionAnalysis, key = { "night-action-\${it.id}" }) { ArchiveResultRow(it) }
                             items(actionResults, key = { "action-\${it.id}" }) { ArchiveAuditRow(it) }
                         }
-                        if (visibleEntries.isEmpty() && actionResults.isEmpty()) {
+                        if (recordAnalysis.isEmpty() && actionAnalysis.isEmpty() && actionResults.isEmpty()) {
                             item { ArchiveEmptyState("Результатов за выбранную дату пока нет", "После ночного анализа здесь появятся итоги, наблюдения и важные выводы") }
                         }
                     } else {
