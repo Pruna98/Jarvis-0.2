@@ -1,6 +1,7 @@
 package com.example.jarvis.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -110,6 +111,8 @@ object TaskOrchestrator {
                                 output = output,
                                 attempts = attempt
                             )
+                        } catch (timeout: TimeoutCancellationException) {
+                            lastError = "Истекло время выполнения попытки."
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
