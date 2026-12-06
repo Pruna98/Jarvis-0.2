@@ -140,7 +140,7 @@ class JarvisEngine(
             Верните только JSON: {"message":"ответ и обоснование","actions":[],"alternatives":[]}.
             Типы действий: open_app(packageName), tap_text(text), input_text(text), back, home.
             Максимум """ + MAX_PLANNED_ACTIONS + """ действий. При отсутствии безопасных действий верните пустой массив.
-        """.trimIndent()
+        """.trimIndent() + "\n\n" + com.example.jarvis.ai.Ste80WritingGuide.PROMPT
         val localContext = "ЦЕЛЬ: " + currentGoal + "\nОПЫТ: " + experienceContext +
             "\n" + provenContext + "\nАКТИВНЫЕ НАВЫКИ: " + skillsContext +
             "\nФАКТИЧЕСКИЕ ИЗМЕРЕНИЯ: " + llmClient.performanceSummary()
