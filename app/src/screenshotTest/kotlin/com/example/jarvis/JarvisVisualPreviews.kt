@@ -27,7 +27,24 @@ fun JarvisMainScreenScreenshot() {
                 ChatMessage("Вы", "Какая сегодня погода?"),
                 ChatMessage("Джарвис", "Сегодня облачно, без осадков. Ветер 3 м/с.")
             ),
-            input = "", onInputChange = {}, busy = false, pulse = 0f, onSend = {}
+            input = "", onInputChange = {}, busy = false, pulse = 0f, voiceRunning = true, onSend = {}
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "01b Главный экран · альбомная", widthDp = 852, heightDp = 393, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun JarvisMainScreenLandscapeScreenshot() {
+    MaterialTheme {
+        MainPage(
+            messages = listOf(
+                ChatMessage("Джарвис", "Готов к работе."),
+                ChatMessage("Вы", "Покажи состояние системы."),
+                ChatMessage("Джарвис", "Все основные компоненты доступны.")
+            ),
+            input = "", onInputChange = {}, busy = false, pulse = 1.2f,
+            voiceRunning = true, onSend = {}
         )
     }
 }
