@@ -56,6 +56,8 @@ jobs:
     name: Install, launch and capture portrait screens
     needs: build
     runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Download Debug APK
         uses: actions/download-artifact@v4
