@@ -303,7 +303,8 @@ class JarvisEngine(
             "Создано подзадач: ${specs.size}. Проверяются зависимости и возможность параллельного запуска.")
         val cloudModels = availableModels.distinct()
         val localInferenceGate = Semaphore(1)
-        val execution = TaskOrchestrator.execute(specs, maxAttempts = 3) { subtask, attempt ->
+        val maxAttempts = 3
+        val execution = TaskOrchestrator.execute(specs, maxAttempts = maxAttempts) { subtask, attempt ->
             val prompt = listOf(
                 LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
                 LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
@@ -338,7 +339,7 @@ class JarvisEngine(
             authority.grantToModule(moduleId, taskId, setOf(capability))
             check(authority.isAllowed(moduleId, taskId, capability))
             repository.recordAuditEvent(taskId, "subtask_started", moduleId,
-                "Подзадача ${subtask.id}, попытка $attempt из 2.")
+                "Подзадача ${subtask.id}, попытка $attempt из $maxAttempts.")
             try {
                 val answer = if (model != null) {
                     llmClient.ask(model, prompt)
