@@ -223,7 +223,7 @@ class JarvisEngine(
 
         // If both initial providers fail, try the remaining enabled providers one by one.
         // Voice input never reaches this block with allowCloudModels=true.
-        if (allowCloudModels && cloudAnswers.isEmpty()) {
+        if (allowCloudModels && selected.isNotEmpty() && cloudAnswers.isEmpty()) {
             val fallbackCandidates = (selected.drop(2) + available.filterNot { it in selected }).distinct()
             for (model in fallbackCandidates) {
                 attemptedModels += model
