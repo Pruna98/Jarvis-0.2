@@ -186,7 +186,8 @@ internal fun ArchiveBrowserDialog(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(ArchiveBackground)) {
-        val compact = maxWidth > maxHeight
+        val landscape = maxWidth > maxHeight
+        val compact = false
         Canvas(Modifier.fillMaxSize()) {
             val horizon = size.height * .83f
             val cx = size.width * .5f
@@ -200,11 +201,17 @@ internal fun ArchiveBrowserDialog(
                 val y=horizon+(size.height-horizon)*t*t
                 drawLine(Color(0xFF145264).copy(alpha=.3f),Offset(0f,y),Offset(size.width,y),.8.dp.toPx())
             }
-            drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-size.width*.38f,size.height*.9f),Size(size.width*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
-            drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-size.width*.34f,size.height*.905f),Size(size.width*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
+            val platformWidth = minOf(size.width, size.height)
+            drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-platformWidth*.38f,size.height*.9f),Size(platformWidth*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
+            drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-platformWidth*.34f,size.height*.905f),Size(platformWidth*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
+        }
+        val archiveContentModifier = if (landscape) {
+            Modifier.fillMaxWidth().height(820.dp).verticalScroll(rememberScrollState())
+        } else {
+            Modifier.fillMaxSize()
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 12.dp).padding(top = 6.dp, bottom = 6.dp),
+            archiveContentModifier.padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 43.dp), verticalAlignment = Alignment.CenterVertically) {
