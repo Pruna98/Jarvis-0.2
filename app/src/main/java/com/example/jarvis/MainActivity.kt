@@ -1212,8 +1212,8 @@ private fun BatteryMetricTile(
         modifier = modifier.clickable(onClick = onClick),
         color = Color(0xFF102631),
         shape = RoundedCornerShape(18.dp),
-        shadowElevation = 12.dp,
-        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF38CFEA).copy(alpha = .72f))
+        shadowElevation = 20.dp,
+        border = androidx.compose.foundation.BorderStroke(1.6.dp, Color(0xFF38CFEA).copy(alpha = .9f))
     ) {
         Row(
             Modifier.padding(12.dp).heightIn(min = 70.dp),
@@ -1238,7 +1238,9 @@ private fun MetricTile(title: String, value: String, subtitle: String, modifier:
         shadowElevation = 12.dp,
         border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF38CFEA).copy(alpha = .72f))
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF35515D), Color(0xFF102631), Color(0xFF07141B))))
+            .border(1.dp, Color.White.copy(alpha=.08f), RoundedCornerShape(18.dp))
+            .padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(value, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(subtitle, color = Muted, fontSize = 9.sp, maxLines = 2)
@@ -1251,11 +1253,13 @@ private fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @C
     Surface(
         color = Color(0xFF0C202A),
         shape = RoundedCornerShape(16.dp),
-        shadowElevation = 14.dp,
-        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF35CFE7).copy(alpha = .62f)),
-        modifier = modifier.fillMaxWidth()
+        shadowElevation = 22.dp,
+        border = androidx.compose.foundation.BorderStroke(1.6.dp, Color(0xFF35CFE7).copy(alpha = .82f)),
+        modifier = modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(16.dp))
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF314A55), Color(0xFF0C202A), Color(0xFF050D13))))
+            .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(16.dp))
+            .padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             content()
         }
@@ -1460,8 +1464,12 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
 
 @Composable
 private fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
-    Surface(color = Color(0xFF102631), shape = RoundedCornerShape(12.dp), shadowElevation = 9.dp, border = androidx.compose.foundation.BorderStroke(1.2.dp, Cyan.copy(alpha = .75f))) {
-        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Surface(color = Color(0xFF102631), shape = RoundedCornerShape(12.dp), shadowElevation = 18.dp,
+        border = androidx.compose.foundation.BorderStroke(1.6.dp, Cyan.copy(alpha = .92f)),
+        modifier = Modifier.shadow(12.dp, RoundedCornerShape(12.dp))) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF3B5964), Color(0xFF102631), Color(0xFF07141B))))
+            .border(1.dp, Color.White.copy(alpha=.08f), RoundedCornerShape(12.dp)).padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Color.White, fontSize = 10.sp)
             Text(value, color = Cyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text(detail, color = Muted, fontSize = 9.sp)
@@ -1479,7 +1487,9 @@ private fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: 
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                     Text(if (count == 0) "—" else percent.toString() + "%", color = Cyan, fontSize = 8.sp)
                     val barHeight = if (count == 0) 3.dp else (percent.coerceAtLeast(8) * .48f).dp
-                    Box(Modifier.fillMaxWidth().height(barHeight).background(Cyan.copy(alpha = if (count == 0) .18f else .85f), RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                    Box(Modifier.fillMaxWidth().height(barHeight).shadow(6.dp, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFBDFBFF), Cyan.copy(alpha=if(count==0).18f else .95f), Color(0xFF087B9A)), RoundedCornerShape(topStart=3.dp,topEnd=3.dp)))
+                        .border(.6.dp, Color.White.copy(alpha=.28f), RoundedCornerShape(topStart=3.dp,topEnd=3.dp)))
                     Text(label, color = Muted, fontSize = 8.sp)
                 }
             }

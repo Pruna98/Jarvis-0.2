@@ -389,9 +389,9 @@ private fun ArchiveModeCoreHeader() {
 @Composable
 private fun ArchiveShelf(date: LocalDate, selected: Boolean, onDay: () -> Unit, onNight: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF24343B), Color(0xFF08161D), Color(0xFF14252D))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF53636A), Color(0xFF1B3039), Color(0xFF07131A))))
             .border(1.dp, if (selected) ArchiveGold.copy(alpha = .9f) else ArchiveCyan.copy(alpha = .45f), RoundedCornerShape(10.dp))
             .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
@@ -414,15 +414,15 @@ private fun ArchiveShelf(date: LocalDate, selected: Boolean, onDay: () -> Unit, 
 @Composable
 private fun ArchiveCrate(icon: String, label: String, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier.height(74.dp).shadow(10.dp, RoundedCornerShape(8.dp))
+        modifier.height(78.dp).shadow(16.dp, RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF5B6970), Color(0xFF24343C), Color(0xFF09151B))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF899397), Color(0xFF3B4D55), Color(0xFF111D24))))
             .border(1.2.dp, accent.copy(alpha = .9f), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick).padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(Modifier.width(34.dp).height(5.dp).shadow(3.dp, RoundedCornerShape(2.dp))
+        Box(Modifier.width(42.dp).height(7.dp).shadow(6.dp, RoundedCornerShape(2.dp))
             .background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.65f), accent, Color(0xFF1B252B))))
             .border(.5.dp, accent, RoundedCornerShape(2.dp)))
         Text(icon, color = accent, fontSize = 22.sp)
@@ -439,7 +439,7 @@ private fun ArchiveEntryCard(
     onPlay: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF0B2029))
+        Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp)).background(Brush.verticalGradient(listOf(Color(0xFF25404A),Color(0xFF0B2029),Color(0xFF061018))))
             .border(1.dp, ArchiveCyan.copy(alpha = .28f), RoundedCornerShape(9.dp)).padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
