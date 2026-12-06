@@ -852,8 +852,8 @@ private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modi
         val cx = w * .5f
         val coreX = if (portrait) cx else w * .32f
         val shortSide = minOf(w, h)
-        val cy = h * if (portrait) .255f else .37f
-        val r = shortSide * if (portrait) .285f else .34f
+        val cy = h * if (portrait) .255f else .42f
+        val r = shortSide * if (portrait) .285f else .27f
         drawRect(Color.Black)
         drawRect(
             brush = Brush.verticalGradient(
