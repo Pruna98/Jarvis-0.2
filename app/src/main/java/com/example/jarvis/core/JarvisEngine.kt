@@ -12,6 +12,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
@@ -294,6 +296,7 @@ class JarvisEngine(
         repository.recordAuditEvent(taskId, "task_decomposed", "coordinator",
             "Создано подзадач: ${specs.size}. Проверяются зависимости и возможность параллельного запуска.")
         val cloudModels = availableModels.distinct()
+        val localInferenceGate = Semaphore(1)
         val execution = TaskOrchestrator.execute(specs) { subtask ->
             val prompt = listOf(
                 LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
@@ -301,7 +304,7 @@ class JarvisEngine(
             )
             // Assignment is made by the coordinator. Rotate enabled providers to
             // distribute independent work; never activate a disabled provider.
-            val model = cloudModels.getOrNull((specs.indexOfFirst { it.id == subtask.id }).coerceAtLeast(0) % (cloudModels.size.coerceAtLeast(1)))
+            val model = chooseCloudModels(subtask.description, cloudModels, localUnavailable = false).firstOrNull()
             val moduleId = if (model == null) "gemma-local-subtask-${subtask.id}" else "cloud-${model.name.lowercase(Locale.ROOT)}-${subtask.id}"
             val capability = if (model == null) CoordinatorCapability.LOCAL_REASONING else CoordinatorCapability.CLOUD_REASONING
             authority.grantToModule(moduleId, taskId, setOf(capability))
@@ -312,8 +315,9 @@ class JarvisEngine(
                     llmClient.ask(model, prompt)
                 } else {
                     // Local model engines may not support concurrent inference.
-                    localModel.generate(prompt.joinToString("\n") { it.content })
-                        ?: throw IllegalStateException("Нет доступной модели для подзадачи.")
+                    localInferenceGate.withPermit {
+                        localModel.generate(prompt.joinToString("\n") { it.content })
+                    } ?: throw IllegalStateException("Нет доступной модели для подзадачи.")
                 }
                 if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой результат.")
                 repository.recordAuditEvent(taskId, "subtask_completed", moduleId, "Подзадача ${subtask.id} завершена.", true)
