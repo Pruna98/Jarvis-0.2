@@ -387,7 +387,7 @@ class JarvisEngine(
             deepReasoning -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
             else -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
         }
-        val limit = if (deepReasoning || coding) 2 else 1
+        val limit = if (localUnavailable || deepReasoning || coding) 2 else 1
         return preferred.filter { it in available }.take(limit).ifEmpty { available.take(1) }
     }
     fun isPreapprovedSafeAction(action: JarvisAction): Boolean {
