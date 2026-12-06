@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -217,46 +218,75 @@ private fun ArchiveCabinet(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val day = label == "ДЕНЬ"
+    val accent = if (day) Color(0xFFFFB33D) else PassageCyan
     Column(
-        modifier.fillMaxHeight(.82f)
-            .clip(RoundedCornerShape(13.dp))
-            .background(Color(0xFF0B1A23))
-            .clickable(onClick = onClick)
-            .padding(8.dp),
+        modifier.fillMaxHeight(.88f)
+            .shadow(18.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF24343A), Color(0xFF08151C), Color(0xFF17272E))))
+            .border(1.5.dp, accent.copy(alpha = .8f), RoundedCornerShape(14.dp))
+            .padding(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Text(label, color = PassageCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+        Box(Modifier.fillMaxWidth().height(5.dp).background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.28f), accent.copy(alpha=.65f), Color(0xFF101A20)))))
+        Text(label, color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
         Text(subtitle, color = PassageSteel, fontSize = 6.sp, letterSpacing = 1.sp)
         repeat(3) { shelfIndex ->
             Column(
-                Modifier.fillMaxWidth().weight(1f)
+                Modifier.weight(1f).fillMaxWidth()
+                    .shadow(8.dp, RoundedCornerShape(5.dp))
                     .clip(RoundedCornerShape(5.dp))
-                    .background(Color(0xFF10232D))
-                    .padding(5.dp),
+                    .background(Brush.verticalGradient(listOf(Color(0xFF33434A), Color(0xFF111F26), Color(0xFF050C11))))
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Box(Modifier.fillMaxWidth().height(2.dp).background(PassageSteel))
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(2) { boxIndex ->
                         val date = dates.getOrNull(shelfIndex * 2 + boxIndex)
-                        Column(
-                            Modifier.weight(1f).fillMaxHeight()
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF172F3A)),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(if (date == null) "—" else date, color = PassageCyan.copy(alpha = .68f), fontSize = 8.sp)
-                            if (date != null) {
-                                Spacer(Modifier.height(4.dp))
-                                Box(Modifier.width(14.dp).height(1.dp).background(PassageCyan.copy(alpha = .25f)))
-                            }
-                        }
+                        PassageStorageCrate(
+                            date = date,
+                            day = day,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            onClick = onClick
+                        )
                     }
                 }
+                Box(Modifier.fillMaxWidth().height(7.dp)
+                    .shadow(5.dp, RoundedCornerShape(2.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFE6A0).copy(alpha=.72f), accent, Color(0xFF302A20)))))
             }
         }
-        Text("ОТКРЫТЬ", color = PassageCyan.copy(alpha = .5f), fontSize = 7.sp, letterSpacing = 2.sp)
+        Text("ОТКРЫТЬ", color = accent.copy(alpha = .72f), fontSize = 7.sp, letterSpacing = 2.sp,
+            modifier = Modifier.clickable(onClick = onClick).padding(2.dp))
+    }
+}
+
+@Composable
+private fun PassageStorageCrate(
+    date: String?,
+    day: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val accent = if (day) Color(0xFFFFB33D) else PassageCyan
+    Column(
+        modifier.shadow(9.dp, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF667078), Color(0xFF27343B), Color(0xFF0A141A))))
+            .border(1.dp, accent.copy(alpha=.8f), RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(Modifier.width(28.dp).height(5.dp).shadow(3.dp, RoundedCornerShape(2.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFDAE4E5), accent, Color(0xFF29343A))))
+            .border(.5.dp, accent, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.height(4.dp))
+        Text(if (date == null) "—" else if (day) "☼" else "☾", color = accent, fontSize = 22.sp)
+        if (date != null) Text(date, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().height(2.dp).background(accent.copy(alpha=.65f)))
     }
 }

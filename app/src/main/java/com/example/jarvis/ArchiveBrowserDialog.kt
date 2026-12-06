@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -149,15 +151,7 @@ internal fun ArchiveBrowserDialog(
                 Text("×", color = ArchiveCyan, fontSize = 27.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 12.dp))
             }
 
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ArchivePanel)
-                    .border(1.dp, ArchiveCyan.copy(alpha = .7f), RoundedCornerShape(12.dp)).padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                Text("☼  ДЕНЬ", color = ArchiveGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("—", color = ArchiveMuted, fontSize = 17.sp)
-                Text("☾  НОЧЬ", color = ArchiveCyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            }
+            ArchiveModeCoreHeader()
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 DatePartSelector(selectedDate.dayOfMonth.toString(), Modifier.weight(.7f)) { calendarOpen = true }
@@ -335,8 +329,9 @@ internal fun ArchiveBrowserDialog(
 @Composable
 private fun DatePartSelector(value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(43.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF071B24))
-            .border(1.dp, ArchiveCyan.copy(alpha = .7f), RoundedCornerShape(8.dp))
+        modifier.height(43.dp).shadow(7.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF31454D), Color(0xFF0B1C24), Color(0xFF172A32))))
+            .border(1.2.dp, ArchiveCyan.copy(alpha = .8f), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick).padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -348,10 +343,56 @@ private fun DatePartSelector(value: String, modifier: Modifier = Modifier, onCli
 }
 
 @Composable
+private fun ArchiveModeCoreHeader() {
+    Row(
+        Modifier.fillMaxWidth().height(108.dp).padding(vertical=2.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            Modifier.weight(1f).fillMaxHeight().shadow(10.dp, RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(13.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF27343A), Color(0xFF0B171D), Color(0xFF17252A))))
+                .border(1.dp, ArchiveGold.copy(alpha=.8f), RoundedCornerShape(13.dp))
+                .padding(7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("☼", color=ArchiveGold, fontSize=26.sp)
+            Text("ДЕНЬ", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
+            Text("ДНЕВНЫЕ ЗАПИСИ", color=ArchiveMuted, fontSize=7.sp)
+        }
+        Canvas(Modifier.weight(.85f).fillMaxHeight()) {
+            val c=Offset(size.width/2f,size.height/2f)
+            val r=size.minDimension*.34f
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF),Color(0xFF008FC9),Color(0xFF03121C)),c,r),r,c)
+            drawCircle(ArchiveCyan.copy(alpha=.8f),r*1.35f,c,style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            drawCircle(ArchiveCyan.copy(alpha=.4f),r*1.62f,c,style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha=.9f),r*.12f,c)
+        }
+        Column(
+            Modifier.weight(1f).fillMaxHeight().shadow(10.dp, RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(13.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF27343A), Color(0xFF0B171D), Color(0xFF17252A))))
+                .border(1.dp, ArchiveCyan.copy(alpha=.8f), RoundedCornerShape(13.dp))
+                .padding(7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("☾", color=ArchiveCyan, fontSize=26.sp)
+            Text("НОЧЬ", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
+            Text("НОЧНЫЕ ЗАПИСИ", color=ArchiveMuted, fontSize=7.sp)
+        }
+    }
+}
+
+@Composable
 private fun ArchiveShelf(date: LocalDate, selected: Boolean, onDay: () -> Unit, onNight: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFF07131A))
-            .border(1.dp, if (selected) ArchiveGold.copy(alpha = .8f) else ArchiveCyan.copy(alpha = .35f), RoundedCornerShape(9.dp))
+        Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF24343B), Color(0xFF08161D), Color(0xFF14252D))))
+            .border(1.dp, if (selected) ArchiveGold.copy(alpha = .9f) else ArchiveCyan.copy(alpha = .45f), RoundedCornerShape(10.dp))
             .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -359,8 +400,10 @@ private fun ArchiveShelf(date: LocalDate, selected: Boolean, onDay: () -> Unit, 
             ArchiveCrate("☾", "НОЧЬ", ArchiveCyan, Modifier.weight(1f), onNight)
         }
         Box(
-            Modifier.fillMaxWidth().padding(top = 4.dp).height(25.dp).clip(RoundedCornerShape(5.dp))
-                .background(Color(0xFF122832)).border(1.dp, ArchiveCyan.copy(alpha = .5f), RoundedCornerShape(5.dp)),
+            Modifier.fillMaxWidth().padding(top = 5.dp).height(27.dp).shadow(5.dp, RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(4.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF53636A), Color(0xFF142832), Color(0xFF09141A))))
+                .border(1.dp, ArchiveCyan.copy(alpha = .6f), RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -371,14 +414,20 @@ private fun ArchiveShelf(date: LocalDate, selected: Boolean, onDay: () -> Unit, 
 @Composable
 private fun ArchiveCrate(icon: String, label: String, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier.height(74.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF0A2029))
-            .border(1.dp, accent.copy(alpha = .8f), RoundedCornerShape(8.dp))
+        modifier.height(74.dp).shadow(10.dp, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF5B6970), Color(0xFF24343C), Color(0xFF09151B))))
+            .border(1.2.dp, accent.copy(alpha = .9f), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick).padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Box(Modifier.width(34.dp).height(5.dp).shadow(3.dp, RoundedCornerShape(2.dp))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.65f), accent, Color(0xFF1B252B))))
+            .border(.5.dp, accent, RoundedCornerShape(2.dp)))
         Text(icon, color = accent, fontSize = 22.sp)
         Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().height(2.dp).background(accent.copy(alpha=.55f)))
     }
 }
 

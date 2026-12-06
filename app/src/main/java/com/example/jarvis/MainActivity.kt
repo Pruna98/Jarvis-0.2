@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -1209,9 +1210,10 @@ private fun BatteryMetricTile(
 ) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = Color(0xB80B1C2B),
+        color = Color(0xFF102631),
         shape = RoundedCornerShape(18.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .55f))
+        shadowElevation = 12.dp,
+        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF38CFEA).copy(alpha = .72f))
     ) {
         Row(
             Modifier.padding(12.dp).heightIn(min = 70.dp),
@@ -1231,9 +1233,10 @@ private fun BatteryMetricTile(
 private fun MetricTile(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        color = Color(0xB80B1C2B),
+        color = Color(0xFF102631),
         shape = RoundedCornerShape(18.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .55f))
+        shadowElevation = 12.dp,
+        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF38CFEA).copy(alpha = .72f))
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1246,9 +1249,10 @@ private fun MetricTile(title: String, value: String, subtitle: String, modifier:
 @Composable
 private fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = Color(0xB80A1B2A),
+        color = Color(0xFF0C202A),
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B5B80).copy(alpha = .5f)),
+        shadowElevation = 14.dp,
+        border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF35CFE7).copy(alpha = .62f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1308,7 +1312,7 @@ private fun InfoLine(label: String, value: String) {
 
 @Composable
 private fun StatusCard(title: String, ok: Boolean, detail: String, action: () -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Cyan.copy(alpha = .18f), RoundedCornerShape(14.dp))) {
+    Surface(color = Color(0xFF102631), shape = RoundedCornerShape(14.dp), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth().border(1.dp, Cyan.copy(alpha = .42f), RoundedCornerShape(14.dp))) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -1456,7 +1460,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
 
 @Composable
 private fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
-    Surface(color = Panel, shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = .65f))) {
+    Surface(color = Color(0xFF102631), shape = RoundedCornerShape(12.dp), shadowElevation = 9.dp, border = androidx.compose.foundation.BorderStroke(1.2.dp, Cyan.copy(alpha = .75f))) {
         Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Color.White, fontSize = 10.sp)
             Text(value, color = Cyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
