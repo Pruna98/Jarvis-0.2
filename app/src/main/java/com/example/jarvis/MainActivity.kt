@@ -767,7 +767,7 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         val h = size.height
         val cx = w * .5f
         val cy = h * .255f
-        val r = w * .235f
+        val r = w * .285f
 
         drawRect(Color.Black)
         drawRect(
@@ -867,59 +867,101 @@ private fun JarvisFigure(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "jarvis-figure-rotation")
     val rotation by transition.animateFloat(
         initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(9000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(animation = tween(12000, easing = LinearEasing)),
         label = "rotation-y"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = .96f, targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "head-pulse"
     )
     Canvas(modifier.graphicsLayer {
         rotationY = rotation
-        cameraDistance = 18f * density
+        cameraDistance = 24f * density
     }) {
         val cx = size.width / 2f
-        val top = size.height * .08f
         val unit = size.minDimension / 300f
-        val glow = Color(0xFF21DFFF)
-        drawCircle(glow.copy(alpha = .12f), size.minDimension * .34f, Offset(cx, size.height * .52f))
-        drawCircle(glow.copy(alpha = .09f), size.minDimension * .29f, Offset(cx, size.height * .52f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        // Head and luminous face
-        drawOval(glow.copy(alpha = .22f), Offset(cx - 22f * unit, top), Size(44f * unit, 55f * unit))
-        drawOval(Color(0xFF071B29), Offset(cx - 17f * unit, top + 5f * unit), Size(34f * unit, 43f * unit))
-        drawLine(glow, Offset(cx - 10f * unit, top + 27f * unit), Offset(cx - 3f * unit, top + 27f * unit), 2.dp.toPx())
-        drawLine(glow, Offset(cx + 3f * unit, top + 27f * unit), Offset(cx + 10f * unit, top + 27f * unit), 2.dp.toPx())
-        drawCircle(Color(0xFF8AF7FF), 4f * unit, Offset(cx, top + 9f * unit))
-        // Neck, torso and shoulders
-        drawRoundRect(Color(0xFF0A2638), Offset(cx - 10f * unit, top + 51f * unit), Size(20f * unit, 20f * unit), androidx.compose.ui.geometry.CornerRadius(5f * unit))
+        val top = size.height * .045f
+        val glow = Color(0xFF28DFFF)
+        val headCenter = Offset(cx, top + 31f * unit)
+        val headR = 28f * unit * pulse
+
+        // Ground halo and platform.
+        drawCircle(Color(0xFF00CFFF).copy(alpha = .07f), size.minDimension * .34f, Offset(cx, size.height * .78f))
+        drawOval(glow.copy(alpha = .16f), Offset(cx - 65f * unit, top + 249f * unit), Size(130f * unit, 20f * unit))
+        drawOval(glow.copy(alpha = .85f), Offset(cx - 62f * unit, top + 246f * unit), Size(124f * unit, 13f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+
+        // Luminous spherical head: honeycomb shell, orbital rings and central light.
+        drawCircle(Color(0xFF006E9D).copy(alpha = .24f), headR * 2.15f, headCenter)
+        drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF087CB5), Color(0xFF031522)), headCenter, headR),
+            radius = headR, center = headCenter
+        )
+        val hex = 5.2f * unit
+        for (row in -4..4) for (col in -4..4) {
+            val x = headCenter.x + col * hex * 1.72f + (if (row % 2 == 0) 0f else hex * .86f)
+            val y = headCenter.y + row * hex * 1.5f
+            val dx = x - headCenter.x
+            val dy = y - headCenter.y
+            if (dx * dx + dy * dy < headR * headR * .78f) {
+                val path = androidx.compose.ui.graphics.Path()
+                repeat(6) { i ->
+                    val a = Math.PI / 3.0 * i - Math.PI / 6.0
+                    val px = x + (kotlin.math.cos(a) * hex).toFloat()
+                    val py = y + (kotlin.math.sin(a) * hex).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                drawPath(path, Color(0xFF8AF6FF).copy(alpha = .55f), style = androidx.compose.ui.graphics.drawscope.Stroke(.7.dp.toPx()))
+            }
+        }
+        listOf(-22f, 62f).forEachIndexed { index, angle ->
+            rotate(angle + rotation * (if (index == 0) .08f else -.05f), headCenter) {
+                drawOval(glow.copy(alpha = .9f), Offset(headCenter.x - headR * 1.62f, headCenter.y - headR * .38f),
+                    Size(headR * 3.24f, headR * .76f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+            }
+        }
+        drawCircle(Color.White, headR * .17f, headCenter)
+        drawCircle(Color(0xFFB8FAFF).copy(alpha = .75f), headR * .34f, headCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+
+        // Neck, armored shoulders and torso are drawn in front of the head's lower edge.
+        drawRoundRect(Color(0xFF0A2638), Offset(cx - 9f * unit, top + 54f * unit), Size(18f * unit, 18f * unit), androidx.compose.ui.geometry.CornerRadius(4f * unit))
         val torso = androidx.compose.ui.graphics.Path().apply {
-            moveTo(cx - 12f * unit, top + 65f * unit)
-            lineTo(cx - 42f * unit, top + 80f * unit)
+            moveTo(cx - 12f * unit, top + 66f * unit)
+            lineTo(cx - 42f * unit, top + 79f * unit)
             lineTo(cx - 34f * unit, top + 145f * unit)
             lineTo(cx - 20f * unit, top + 166f * unit)
             lineTo(cx + 20f * unit, top + 166f * unit)
             lineTo(cx + 34f * unit, top + 145f * unit)
-            lineTo(cx + 42f * unit, top + 80f * unit)
-            lineTo(cx + 12f * unit, top + 65f * unit)
+            lineTo(cx + 42f * unit, top + 79f * unit)
+            lineTo(cx + 12f * unit, top + 66f * unit)
             close()
         }
-        drawPath(torso, Color(0xFF0B2A3D))
-        drawPath(torso, glow.copy(alpha = .85f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-        drawLine(glow.copy(alpha = .7f), Offset(cx, top + 72f * unit), Offset(cx, top + 157f * unit), 1.5.dp.toPx())
-        drawLine(glow.copy(alpha = .55f), Offset(cx - 30f * unit, top + 104f * unit), Offset(cx + 30f * unit, top + 104f * unit), 1.dp.toPx())
-        // Arms, joints and legs
+        drawPath(torso, Color(0xFF0A2638))
+        drawPath(torso, glow.copy(alpha = .95f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx()))
+        drawLine(glow.copy(alpha = .75f), Offset(cx, top + 72f * unit), Offset(cx, top + 157f * unit), 1.5.dp.toPx())
+        drawLine(glow.copy(alpha = .55f), Offset(cx - 30f * unit, top + 103f * unit), Offset(cx + 30f * unit, top + 103f * unit), 1.dp.toPx())
+        drawLine(glow.copy(alpha = .5f), Offset(cx - 22f * unit, top + 133f * unit), Offset(cx + 22f * unit, top + 133f * unit), 1.dp.toPx())
+
+        // Arms with shoulder plates.
         drawLine(Color(0xFF0B2A3D), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 13f * unit)
         drawLine(Color(0xFF0B2A3D), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 13f * unit)
         drawLine(glow, Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 1.dp.toPx())
         drawLine(glow, Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 1.dp.toPx())
+        drawCircle(glow, 3f * unit, Offset(cx - 54f * unit, top + 139f * unit))
+        drawCircle(glow, 3f * unit, Offset(cx + 54f * unit, top + 139f * unit))
+
+        // Legs and illuminated feet.
         drawLine(Color(0xFF0B2A3D), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 17f * unit)
         drawLine(Color(0xFF0B2A3D), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 17f * unit)
         drawLine(glow, Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 1.dp.toPx())
         drawLine(glow, Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 1.dp.toPx())
         drawOval(Color(0xFF0B2A3D), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
         drawOval(Color(0xFF0B2A3D), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
-        drawOval(glow.copy(alpha = .7f), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-        drawOval(glow.copy(alpha = .7f), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-        drawOval(glow.copy(alpha = .85f), Offset(cx - 62f * unit, top + 246f * unit), Size(124f * unit, 13f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        drawOval(glow.copy(alpha = .75f), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        drawOval(glow.copy(alpha = .75f), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
     }
 }
-
 @Composable
 private fun JarvisCoreOrb(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "core-pulse")
@@ -1347,12 +1389,12 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
             if (portrait) {
                 Row(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        AnalyticsMiniPanel("Прогресс", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "задач")
+                        AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
                         AnalyticsMiniPanel("Сильные", strengths.size.toString(), "стороны")
                     }
                     JarvisFigure(Modifier.weight(1.15f).fillMaxHeight())
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        AnalyticsMiniPanel("Навыки", enabledSkills.toString(), "активны")
+                        AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
                         AnalyticsMiniPanel("Слабые", weaknesses.size.toString(), "стороны")
                     }
                 }
@@ -1364,26 +1406,28 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                     }
                     JarvisCoreOrb(Modifier.weight(.85f).fillMaxHeight())
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AnalyticsListPanel("Предложения по навыкам", skills.filter { it.enabled }.take(4).map { it.name }.ifEmpty { listOf("Пока нет активных предложений") })
+                        AnalyticsListPanel("Предложения по навыкам", skills.filter { !it.enabled }.take(4).map { it.name }.ifEmpty { listOf("Пока нет предложений") })
                         AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") })
                     }
                 }
-            }
-            if (portrait) {
-                AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
+                StatsPanel("Прогресс задач") {
+                    AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AnalyticsListPanel("Сильные стороны", strengths.ifEmpty { listOf("Данные появятся после выполнения и оценки задач") }, Modifier.weight(1f))
                     AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") }, Modifier.weight(1f))
                 }
             }
-            StatsPanel("Навыки и предложения по разрешениям") {
-                if (skills.isEmpty()) Text("Новых навыков пока нет.", color = Muted, fontSize = 11.sp)
-                else skills.take(5).forEach {
-                    ModelStateRow(it.name, if (it.enabled) "Активен" else "Ожидает включения")
-                    Text(it.description, color = Muted, fontSize = 10.sp)
+            if (!portrait) {
+                StatsPanel("Навыки и предложения по разрешениям") {
+                    if (skills.isEmpty()) Text("Новых навыков пока нет.", color = Muted, fontSize = 11.sp)
+                    else skills.take(5).forEach {
+                        ModelStateRow(it.name, if (it.enabled) "Активен" else "Ожидает включения")
+                        Text(it.description, color = Muted, fontSize = 10.sp)
+                    }
+                    Divider(color = Cyan.copy(alpha = .25f))
+                    Text("Предложений по разрешениям: нет данных.", color = Muted, fontSize = 11.sp)
                 }
-                Divider(color = Cyan.copy(alpha = .25f))
-                Text("Предложений по разрешениям: нет данных.", color = Muted, fontSize = 11.sp)
             }
             StatsPanel("Оценка задачи") {
                 if (recentRatings.isEmpty()) Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
