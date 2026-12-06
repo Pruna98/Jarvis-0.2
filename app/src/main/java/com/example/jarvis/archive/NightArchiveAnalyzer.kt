@@ -147,6 +147,66 @@ class NightArchiveAnalyzer(
             return NightAnalysisResult(analyzed, skipped, "Последний пакет не обработан; продолжение возможно при следующем запуске.")
         }
 
+        // Separate analysis of Jarvis's own actions and task outcomes.
+        // Its result is stored independently from summaries of recorded conversations.
+        val recentScenarios = repository.getRecentScenarioExperiences(100)
+        val recentEvents = repository.getRecentAuditEvents(300)
+        if (recentScenarios.isNotEmpty() || recentEvents.isNotEmpty()) {
+            val actionSource = buildString {
+                recentScenarios.forEach { item ->
+                    appendLine("Сценарий #\${item.id}: \${item.goal}")
+                    appendLine("Успех: \${item.successful}; оценка: \${item.userRating}")
+                    appendLine("Результат: \${item.summary}")
+                    if (item.resultNote.isNotBlank()) appendLine("Примечание: \${item.resultNote}")
+                }
+                recentEvents.forEach { event ->
+                    appendLine("Событие #\${event.id}: \${event.eventType}; успешно: \${event.success}")
+                    appendLine(event.detail)
+                }
+            }.take(24_000)
+            val actionFingerprint = MessageDigest.getInstance("SHA-256")
+                .digest(actionSource.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            val actionKey = "action-analysis:$actionFingerprint"
+            val actionCompleted = preferences.getStringSet(KEY_ACTION_COMPLETED, emptySet()).orEmpty().toMutableSet()
+            if (actionKey !in actionCompleted) {
+                val actionPrompt = """
+                    Выполни ночной анализ собственных действий Джарвиса по локальному журналу.
+                    Найди повторяющиеся ошибки, успешные решения, незавершённые задачи,
+                    узкие места и конкретные улучшения поведения или навыков.
+                    Раздели результат на: «Наблюдения», «Предложения», «Решения для рассмотрения».
+                    Не выдавай предложение за уже принятое решение. Не выполняй действия,
+                    не меняй настройки и не запрашивай разрешения самостоятельно.
+                    Не придумывай факты; ссылайся на номера сценариев и событий.
+                    Используй только предоставленные локальные данные. Ответ на русском.
+                    
+                    ЛОКАЛЬНЫЕ ДАННЫЕ:
+                    $actionSource
+                """.trimIndent()
+                val actionResult = try {
+                    localModel.generate(actionPrompt)?.trim()?.takeIf { it.isNotBlank() }
+                } catch (_: Exception) { null }
+                if (actionResult != null) {
+                    repository.addArchiveEntry(
+                        category = "NIGHT",
+                        title = "Ночной анализ действий",
+                        content = "Источники сценариев: \${recentScenarios.joinToString { it.id.toString() }}\n" +
+                            "Источники событий: \${recentEvents.joinToString { it.id.toString() }}\n\n$actionResult"
+                    )
+                    actionCompleted += actionKey
+                    preferences.edit().putStringSet(KEY_ACTION_COMPLETED, actionCompleted).apply()
+                } else {
+                    repository.recordAuditEvent(
+                        taskId = analysisTaskId,
+                        eventType = "NIGHT_ACTION_ANALYSIS_FAILED",
+                        actor = "Gemma-local",
+                        detail = "Не удалось сформировать отдельный анализ действий; он будет повторён при следующем запуске.",
+                        success = false
+                    )
+                }
+            }
+        }
+
         repository.recordAuditEvent(
             taskId = "night-analysis-${System.currentTimeMillis()}",
             eventType = "NIGHT_ANALYSIS_COMPLETED",
@@ -169,6 +229,7 @@ class NightArchiveAnalyzer(
 
     companion object {
         private const val KEY_COMPLETED = "completed_batches"
+        private const val KEY_ACTION_COMPLETED = "completed_action_fingerprints"
         private const val ANALYSIS_PREFIX = "Ночной анализ"
         private const val BATCH_SIZE = 8
         private const val PAGE_SIZE = 100
