@@ -308,7 +308,7 @@ class JarvisEngine(
             val localReady = runCatching { localModel.isReady() }.getOrDefault(false)
             val candidates: List<CloudModel?> = when {
                 selectedCloud.isNotEmpty() -> selectedCloud.take(2).map { it as CloudModel? } +
-                    if (selectedCloud.size < 2 && localReady) listOf(null) else emptyList()
+                    if (selectedCloud.size < 2) listOf(null) else emptyList()
                 else -> listOf(null)
             }
             val model = candidates.getOrNull(attempt - 1)
