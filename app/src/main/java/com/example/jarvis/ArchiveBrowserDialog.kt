@@ -46,8 +46,25 @@ internal fun ArchiveBrowserDialog(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var calendarOpen by remember { mutableStateOf(false) }
     var drawerMenuOpen by remember { mutableStateOf(false) }
-    var drawerFilter by remember { mutableStateOf("По дате") }
-    var openedCabinet by remember { mutableStateOf<String?>(null) }
+    var drawerFilter by remember(initialSection, initialCallTab) {
+        mutableStateOf(when (initialSection) {
+            "CALL" -> when (initialCallTab) {
+                1 -> "По контакту"
+                2 -> "Важное"
+                else -> "По дате"
+            }
+            else -> "По дате"
+        })
+    }
+    var openedCabinet by remember(initialSection, initialCallTab) {
+        mutableStateOf(
+            when {
+                initialSection == "CALL" && initialCallTab == 2 -> "IMPORTANT"
+                initialSection == "CALL" -> "CALL"
+                else -> null
+            }
+        )
+    }
     var entries by remember { mutableStateOf<List<ArchiveEntryEntity>>(emptyList()) }
     var importantEntries by remember { mutableStateOf<List<ArchiveEntryEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -235,6 +252,9 @@ internal fun ArchiveBrowserDialog(
             mode == "IMPORTANT" -> source
             mode == "CALL" && drawerFilter == "По контакту" && selectedContact != null ->
                 source.filter { it.contactName == selectedContact }
+            mode == "CALL" && drawerFilter == "По дате" -> source.filter {
+                Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == selectedDate
+            }
             mode == "CALL" -> source
             else -> source
         }.sortedByDescending { it.createdAt }
