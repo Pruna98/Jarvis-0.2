@@ -34,6 +34,18 @@ enum class GemmaVariant(
     )
 }
 
+data class GemmaFileInspection(
+    val path: String,
+    val exists: Boolean,
+    val actualBytes: Long,
+    val expectedBytes: Long,
+    val markerExists: Boolean,
+    val markerMatches: Boolean
+) {
+    val isVerified: Boolean
+        get() = exists && actualBytes == expectedBytes && markerExists && markerMatches
+}
+
 /**
  * Загружает модели отдельно от APK. Каждая загрузка проверяется по размеру и SHA-256.
  * Частичный файл никогда не считается установленной моделью.
@@ -49,13 +61,27 @@ class GemmaModelStore(context: Context) {
 
     fun modelFile(variant: GemmaVariant): File = File(modelDir, variant.fileName)
 
-    fun isInstalled(variant: GemmaVariant): Boolean {
+    fun inspect(variant: GemmaVariant): GemmaFileInspection {
         val file = modelFile(variant)
         val marker = File(modelDir, variant.fileName + ".verified")
-        return file.isFile && file.length() == variant.expectedBytes && marker.isFile && marker.readText().trim().equals(variant.sha256, ignoreCase = true)
+        val markerText = try {
+            if (marker.isFile) marker.readText().trim() else ""
+        } catch (_: Exception) {
+            ""
+        }
+        return GemmaFileInspection(
+            path = file.absolutePath,
+            exists = file.isFile,
+            actualBytes = if (file.isFile) file.length() else 0L,
+            expectedBytes = variant.expectedBytes,
+            markerExists = marker.isFile,
+            markerMatches = markerText.equals(variant.sha256, ignoreCase = true)
+        )
     }
 
-    fun availableBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
+    fun isInstalled(variant: GemmaVariant): Boolean = inspect(variant).isVerified
+
+    fun availableBytes(): Long = StatFs(modelDir.absolutePath)
 
     suspend fun download(
         variant: GemmaVariant,

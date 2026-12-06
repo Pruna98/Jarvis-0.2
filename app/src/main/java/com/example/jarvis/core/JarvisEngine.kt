@@ -178,33 +178,81 @@ class JarvisEngine(
             LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения."),
             LlmMessage("user", currentGoal)
         )
-        val cloudAnswers = if (selected.isNotEmpty()) {
-            coroutineScope {
-                selected.map { model -> async {
+        val attemptedModels = mutableListOf<CloudModel>()
+        val cloudErrors = mutableListOf<String>()
+        val cloudAnswers = mutableListOf<Pair<CloudModel, String>>()
+        val primaryModels = selected.take(2)
+
+        if (primaryModels.isNotEmpty()) {
+            val primaryResults = coroutineScope {
+                primaryModels.map { model -> async {
                     val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
-                    authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
                     try {
+                        authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
                         check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
                         repository.recordAuditEvent(
                             taskId, "model_invoked", moduleId,
                             "Отправлена только текущая формулировка задачи; архив и память не передавались."
                         )
                         val answer = llmClient.ask(model, cloudPrompt)
+                        if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
                         repository.recordAuditEvent(
                             taskId, "model_response_received", moduleId,
                             "Получен ответ облачной модели: ${answer.length} символов.",
-                            answer.isNotBlank()
+                            true
                         )
                         model to answer
                     } catch (error: Exception) {
-                        repository.recordAuditEvent(taskId, "model_failed", moduleId, error.message ?: error.javaClass.simpleName, false)
+                        repository.recordAuditEvent(
+                            taskId, "model_failed", moduleId,
+                            error.message ?: error.javaClass.simpleName, false
+                        )
                         model to ("ОШИБКА: " + (error.message ?: error.javaClass.simpleName))
                     }
-                } }.awaitAll().filterNot { it.second.startsWith("ОШИБКА:") }
+                } }.awaitAll()
             }
-        } else emptyList()
+            attemptedModels.addAll(primaryModels)
+            primaryResults.forEach { (model, answer) ->
+                if (answer.startsWith("ОШИБКА:")) {
+                    cloudErrors += model.name + ": " + answer.removePrefix("ОШИБКА:").trim()
+                } else {
+                    cloudAnswers.add(model to answer)
+                }
+            }
+        }
 
-        val cloudFailures = selected.filter { model -> cloudAnswers.none { it.first == model } }
+        // If both initial providers fail, try the remaining enabled providers one by one.
+        // Voice input never reaches this block with allowCloudModels=true.
+        if (allowCloudModels && cloudAnswers.isEmpty()) {
+            val fallbackCandidates = (selected.drop(2) + available.filterNot { it in selected }).distinct()
+            for (model in fallbackCandidates) {
+                attemptedModels += model
+                val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
+                try {
+                    authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
+                    check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
+                    repository.recordAuditEvent(
+                        taskId, "model_invoked", moduleId,
+                        "Резервная попытка: передана только текущая формулировка задачи; архив и память не передавались."
+                    )
+                    val answer = llmClient.ask(model, cloudPrompt)
+                    if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
+                    repository.recordAuditEvent(
+                        taskId, "model_response_received", moduleId,
+                        "Получен ответ резервной облачной модели: ${answer.length} символов.",
+                        true
+                    )
+                    cloudAnswers.add(model to answer)
+                    break
+                } catch (error: Exception) {
+                    val detail = error.message ?: error.javaClass.simpleName
+                    cloudErrors += model.name + ": " + detail
+                    repository.recordAuditEvent(taskId, "model_failed", moduleId, detail, false)
+                }
+            }
+        }
+
+        val cloudFailures = attemptedModels.filter { model -> cloudAnswers.none { it.first == model } }
         val finalRaw = when {
             localAnswer != null && cloudAnswers.isNotEmpty() -> {
                 val comparison = buildString {
@@ -223,16 +271,18 @@ class JarvisEngine(
             localAnswer != null -> localAnswer
             cloudAnswers.isNotEmpty() -> cloudAnswers.first().second
             else -> {
-                val cloudReason = if (selected.isEmpty()) {
-                    "подходящие облачные модели выключены или не настроены"
-                } else {
-                    "облачные модели не ответили: " + cloudFailures.joinToString(", ") { it.name }
+                val cloudReason = when {
+                    !allowCloudModels -> "облачные модели намеренно отключены для голосового ввода; требуется установленная локальная Gemma"
+                    selected.isEmpty() -> "подходящие облачные модели выключены или не настроены"
+                    else -> "облачные модели не ответили: " +
+                        (cloudErrors.takeIf { it.isNotEmpty() }?.joinToString("; ")
+                            ?: cloudFailures.joinToString(", ") { it.name })
                 }
                 "Ответ не получен. Локальная модель недоступна. Причина: " + cloudReason + ". Установите Gemma или проверьте настройки облачных моделей."
             }
         }
 
-        repository.recordAuditEvent(taskId, "model_selection", "coordinator", "Выбраны облачные модели: " + selected.joinToString { it.name } + ". GPT включается только по настройке пользователя.")
+        repository.recordAuditEvent(taskId, "model_selection", "coordinator", "Выбраны облачные модели: " + attemptedModels.joinToString { it.name } + ". GPT включается только по настройке пользователя.")
         repository.recordAuditEvent(taskId, "planning_completed", "coordinator", "Локальный ответ: ${if (localAnswer != null) "получен" else "недоступен"}; облачных ответов: ${cloudAnswers.size}.", localAnswer != null || cloudAnswers.isNotEmpty())
         val orchestratedRaw = executeDecomposedSubtasks(finalRaw, currentGoal, taskId, available, allowCloudModels)
         val parsed = parsePlannerResponse(orchestratedRaw, taskId)
@@ -388,7 +438,7 @@ class JarvisEngine(
             deepReasoning -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
             else -> listOf(CloudModel.GEMINI, CloudModel.GROQ, CloudModel.GPT)
         }
-        val limit = if (localUnavailable || deepReasoning || coding) 2 else 1
+        val limit = if (localUnavailable) available.size else if (deepReasoning || coding) 2 else 1
         return preferred.filter { it in available }.take(limit).ifEmpty { available.take(1) }
     }
     fun isPreapprovedSafeAction(action: JarvisAction): Boolean {

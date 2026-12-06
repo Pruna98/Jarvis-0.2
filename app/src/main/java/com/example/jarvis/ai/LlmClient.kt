@@ -165,10 +165,13 @@ class LlmClient(context: Context) {
     fun configurationStatus(): String {
         val state = settings.snapshot()
         return listOf(
-            "Gemini: " + if (state.geminiEnabled && state.geminiApiKey.isNotBlank()) "включена" else "выключена или нет ключа",
-            "Groq: " + if (state.groqEnabled && state.groqApiKey.isNotBlank()) "включён" else "выключен или нет ключа",
-            "GPT: " + if (state.paidEnabled && state.apiKey.isNotBlank()) "включён вручную" else "выключен",
-            "API-ключи зашифрованы Android Keystore.",
+            "Gemini: " + (if (state.geminiEnabled) "включена" else "выключена") +
+                "; ключ: " + state.geminiKeyStatus,
+            "Groq: " + (if (state.groqEnabled) "включён" else "выключен") +
+                "; ключ: " + state.groqKeyStatus,
+            "GPT: " + (if (state.paidEnabled) "включён вручную" else "выключен") +
+                "; ключ: " + state.openAiKeyStatus,
+            "Ключи не выводятся в отчёт; хранение — Android Keystore.",
             "Автоматическая передача архива, Room и истории запрещена."
         ).joinToString("\n")
     }

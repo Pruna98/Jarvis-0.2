@@ -39,6 +39,24 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
         }
     }
 
+    suspend fun diagnosticStatus(variant: GemmaVariant): String = withContext(dispatcher) {
+        val file = modelStore.inspect(variant)
+        val runtimeState = if (loadedVariant == variant && engine != null && conversation != null) {
+            "движок загружен"
+        } else {
+            "движок не загружен"
+        }
+        val fileState = when {
+            file.isVerified -> "файл установлен и проверен"
+            !file.exists -> "файл отсутствует"
+            !file.markerExists -> "нет маркера проверки SHA-256"
+            !file.markerMatches -> "маркер SHA-256 не совпадает"
+            file.actualBytes != file.expectedBytes -> "неверный размер файла"
+            else -> "неизвестное состояние файла"
+        }
+        "${variant.title}: $fileState; $runtimeState; ${file.actualBytes}/${file.expectedBytes} байт; путь: ${file.path}"
+    }
+
     suspend fun generateWithVariant(variant: GemmaVariant, prompt: String): String? =
         withContext(dispatcher) {
             if (prompt.isBlank()) return@withContext null
@@ -59,7 +77,10 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
                 activeConversation.sendMessageAsync(prompt).collect { message ->
                     output.append(message.toString())
                 }
-                output.toString().trim().takeIf { it.isNotBlank() }
+                output.toString().trim().takeIf { it.isNotBlank() } ?: run {
+                    lastError = "LiteRT-LM завершил генерацию без текстового ответа."
+                    null
+                }
             } catch (error: Exception) {
                 lastError = error.message ?: error.javaClass.simpleName
                 closeCurrent()
@@ -68,9 +89,10 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
         }
 
     override suspend fun isReady(): Boolean = withContext(dispatcher) {
-        val preferred = loadedVariant ?: GemmaVariant.E2B
-        modelStore.isInstalled(preferred) || modelStore.isInstalled(GemmaVariant.E2B) ||
-            modelStore.isInstalled(GemmaVariant.E4B)
+        val ready = modelStore.isInstalled(GemmaVariant.E2B) ||
+            (modelStore.isInstalled(GemmaVariant.E4B) && hasMemoryHeadroom())
+        if (!ready) lastError = "Ни одна локальная модель Gemma не установлена и не готова к запуску."
+        ready
     }
 
     override suspend fun generate(prompt: String): String? {
@@ -88,7 +110,13 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
             } else if (modelStore.isInstalled(GemmaVariant.E4B) && hasMemoryHeadroom()) {
                 GemmaVariant.E4B
             } else null
-        } ?: return null
+        }
+        if (selected == null) {
+            withContext(dispatcher) {
+                lastError = "Файлы Gemma E2B и E4B отсутствуют либо E4B недоступна из-за нехватки свободной RAM. Загрузите E2B в разделе Статистика."
+            }
+            return null
+        }
         return generateWithVariant(selected, prompt)
     }
 
@@ -111,29 +139,33 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
             backend = Backend.GPU(),
             cacheDir = appContext.cacheDir.absolutePath
         )
-        val candidate = Engine(config)
+        val gpuCandidate = Engine(config)
         try {
-            candidate.initialize()
-            engine = candidate
-            conversation = candidate.createConversation()
+            gpuCandidate.initialize()
+            val gpuConversation = gpuCandidate.createConversation()
+            engine = gpuCandidate
+            conversation = gpuConversation
             loadedVariant = variant
             lastError = null
         } catch (gpuError: Exception) {
+            try { gpuCandidate.close() } catch (_: Exception) {}
             // GPU backend may not be available on a given firmware. Retry once on CPU.
-            try {
-                val cpuCandidate = Engine(
-                    EngineConfig(
-                        modelPath = file.absolutePath,
-                        backend = Backend.CPU(),
-                        cacheDir = appContext.cacheDir.absolutePath
-                    )
+            val cpuCandidate = Engine(
+                EngineConfig(
+                    modelPath = file.absolutePath,
+                    backend = Backend.CPU(),
+                    cacheDir = appContext.cacheDir.absolutePath
                 )
+            )
+            try {
                 cpuCandidate.initialize()
+                val cpuConversation = cpuCandidate.createConversation()
                 engine = cpuCandidate
-                conversation = cpuCandidate.createConversation()
+                conversation = cpuConversation
                 loadedVariant = variant
                 lastError = "GPU недоступен; используется CPU."
             } catch (cpuError: Exception) {
+                try { cpuCandidate.close() } catch (_: Exception) {}
                 lastError = "GPU: ${gpuError.message}; CPU: ${cpuError.message}"
                 throw cpuError
             }

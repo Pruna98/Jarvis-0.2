@@ -27,7 +27,10 @@ class ModelSettingsStore(context: Context) {
         val geminiEnabled: Boolean,
         val geminiApiKey: String,
         val groqEnabled: Boolean,
-        val groqApiKey: String
+        val groqApiKey: String,
+        val openAiKeyStatus: String,
+        val geminiKeyStatus: String,
+        val groqKeyStatus: String
     )
 
     init {
@@ -42,7 +45,10 @@ class ModelSettingsStore(context: Context) {
         geminiEnabled = preferences.getBoolean(KEY_GEMINI_ENABLED, false),
         geminiApiKey = readSecret(KEY_GEMINI_API_KEY),
         groqEnabled = preferences.getBoolean(KEY_GROQ_ENABLED, false),
-        groqApiKey = readSecret(KEY_GROQ_API_KEY)
+        groqApiKey = readSecret(KEY_GROQ_API_KEY),
+        openAiKeyStatus = secretStatus(KEY_API_KEY),
+        geminiKeyStatus = secretStatus(KEY_GEMINI_API_KEY),
+        groqKeyStatus = secretStatus(KEY_GROQ_API_KEY)
     )
 
     fun setPaidEnabled(enabled: Boolean) {
@@ -73,6 +79,21 @@ class ModelSettingsStore(context: Context) {
         val encrypted = preferences.getString(key, "").orEmpty()
         if (encrypted.isBlank()) return ""
         return try { secrets.decrypt(encrypted) } catch (_: Exception) { "" }
+    }
+
+    /**
+     * Диагностирует только состояние секрета. Сам ключ никогда не возвращается
+     * в статус, журнал или диагностический отчёт.
+     */
+    private fun secretStatus(key: String): String {
+        val encrypted = preferences.getString(key, "").orEmpty()
+        if (encrypted.isBlank()) return "не сохранён"
+        return try {
+            if (secrets.decrypt(encrypted).isNotBlank()) "сохранён, расшифровка успешна"
+            else "запись существует, значение пустое"
+        } catch (_: Exception) {
+            "запись существует, ошибка расшифровки Android Keystore"
+        }
     }
 
     private fun writeSecret(key: String, value: String) {

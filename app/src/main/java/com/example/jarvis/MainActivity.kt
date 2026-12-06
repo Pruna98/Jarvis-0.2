@@ -288,18 +288,21 @@ class MainActivity : ComponentActivity() {
                 results += "Распознавание речи: ${if (android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity)) "доступно" else "ОШИБКА — сервис распознавания не найден"}"
                 results += "Уведомления: ${if (notificationsGranted) "OK" else "нет разрешения"}"
                 results += "Accessibility: ${if (accessibilityGranted) "OK — служба включена" else "ОШИБКА — служба выключена"}"
-                results += "LLM config:\\n${jarvis.llmClient.configurationStatus()}"
-                results += "LLM request: ${jarvis.llmClient.testConnection()}"
+                results += "LLM config:\n${jarvis.llmClient.configurationStatus()}"
+                results += "Gemma E2B: ${jarvis.localModel.diagnosticStatus(GemmaVariant.E2B)}"
+                results += "Gemma E4B: ${jarvis.localModel.diagnosticStatus(GemmaVariant.E4B)}"
+                results += "Голосовой маршрут: только локальная Gemma; облачные модели отключены по политике конфиденциальности."
+                results += "Cloud API test: ${jarvis.llmClient.testConnection()}"
                 val marker = "JARVIS_DIAGNOSTIC_${System.currentTimeMillis()}"
                 jarvis.repository.rememberInteraction("diagnostic", marker)
                 val found = jarvis.repository.getRecentInteractions(50).any { it.content == marker }
                 results += "Room: ${if (found) "OK — запись и чтение подтверждены" else "ОШИБКА — запись не найдена"}"
                 results += "Локальный синтез речи: ${jarvis.tts.configurationStatus()}"
-                diagnosticsText = results.joinToString("\\n\\n")
+                diagnosticsText = results.joinToString("\n\n")
                 jarvis.repository.rememberInteraction("diagnostic", diagnosticsText)
             } catch (error: Exception) {
                 results += "Ошибка тестера: ${error.message ?: error.javaClass.simpleName}"
-                diagnosticsText = results.joinToString("\\n")
+                diagnosticsText = results.joinToString("\n")
             } finally {
                 diagnosticsRunning = false
             }
