@@ -692,77 +692,37 @@ internal fun MainPage(
     busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-        val portrait = maxHeight >= maxWidth
-        MainBackgroundVisual(pulse, portrait, Modifier.fillMaxSize())
-        if (portrait) {
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 12.dp, bottom = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "Джарвис",
-                    color = Color(0xFFE9FCFF),
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.5.sp
-                )
-                Spacer(Modifier.weight(1f))
-                VoiceWaveform(pulse, voiceRunning, Modifier.width(190.dp).height(34.dp))
-                VoiceStatusHud(voiceRunning)
-                Spacer(Modifier.weight(.7f))
-                if (messages.isNotEmpty() || busy) {
-                    LazyColumn(
-                        Modifier.fillMaxWidth().widthIn(max = 680.dp).heightIn(max = 210.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(messages) { msg ->
-                            val speaker = if (msg.role == "Вы") "Ты" else msg.role
-                            Text("$speaker: ${msg.content}", color = Color(0xFFF3F8FC), fontSize = 15.sp, lineHeight = 21.sp)
-                        }
-                        if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 13.sp) }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                }
-                MainCommandInput(input, onInputChange, busy, onSend, true)
-            }
-        } else {
-            Row(
-                Modifier.fillMaxSize().padding(horizontal = 26.dp).padding(top = 8.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(22.dp)
-            ) {
-                Column(
-                    Modifier.weight(.9f).fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+        val landscape = maxWidth > maxHeight
+        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
+        Column(
+            Modifier.fillMaxSize()
+                .padding(horizontal = 22.dp)
+                .padding(top = if (landscape) 8.dp else 12.dp, bottom = if (landscape) 10.dp else 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.weight(if (landscape) .28f else 1f))
+            VoiceWaveform(pulse, voiceRunning, Modifier.width(if (landscape) 170.dp else 190.dp).height(if (landscape) 28.dp else 34.dp))
+            VoiceStatusHud(voiceRunning)
+            Spacer(Modifier.weight(if (landscape) .22f else .7f))
+            if (messages.isNotEmpty() || busy) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().widthIn(max = 680.dp).heightIn(max = if (landscape) 104.dp else 210.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Джарвис", color = Color(0xFFE9FCFF), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Spacer(Modifier.weight(1f))
-                    VoiceWaveform(pulse, voiceRunning, Modifier.width(170.dp).height(28.dp))
-                    VoiceStatusHud(voiceRunning)
-                    Spacer(Modifier.weight(1f))
-                }
-                Column(
-                    Modifier.weight(1.1f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.Bottom
-                ) {
-                    if (messages.isNotEmpty() || busy) {
-                        LazyColumn(
-                            Modifier.fillMaxWidth().weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            items(messages) { msg ->
-                                val speaker = if (msg.role == "Вы") "Ты" else msg.role
-                                Text("$speaker: ${msg.content}", color = Color(0xFFF3F8FC), fontSize = 14.sp, lineHeight = 18.sp)
-                            }
-                            if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 12.sp) }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    } else {
-                        Spacer(Modifier.weight(1f))
+                    items(messages) { msg ->
+                        val speaker = if (msg.role == "Вы") "Ты" else msg.role
+                        Text(
+                            "$speaker: ${msg.content}",
+                            color = Color(0xFFF3F8FC),
+                            fontSize = if (landscape) 13.sp else 15.sp,
+                            lineHeight = if (landscape) 18.sp else 21.sp
+                        )
                     }
-                    MainCommandInput(input, onInputChange, busy, onSend, false)
+                    if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 12.sp) }
                 }
+                Spacer(Modifier.height(if (landscape) 8.dp else 14.dp))
             }
+            MainCommandInput(input, onInputChange, busy, onSend, !landscape)
         }
     }
 }
@@ -845,15 +805,15 @@ private fun MainCommandInput(
 }
 
 @Composable
-private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modifier = Modifier) {
+private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val cx = w * .5f
-        val coreX = if (portrait) cx else w * .32f
+        val coreX = cx
         val shortSide = minOf(w, h)
-        val cy = h * if (portrait) .255f else .42f
-        val r = shortSide * if (portrait) .285f else .27f
+        val cy = h * .255f
+        val r = shortSide * .285f
         drawRect(Color.Black)
         drawRect(
             brush = Brush.verticalGradient(
@@ -905,7 +865,7 @@ private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modi
         drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF19CFFF).copy(alpha = .35f), Color.Transparent), Offset(coreX, cy), r * .42f), r * .42f, Offset(coreX, cy))
         drawCircle(Color.White, r * .055f, Offset(coreX, cy))
         // Perspective floor and horizon.
-        val horizon = h * if (portrait) .62f else .73f
+        val horizon = h * .62f
         drawLine(Color(0xFF0B536C).copy(alpha = .5f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
         drawLine(Color(0xFF0B536C).copy(alpha = .22f), Offset(0f, horizon + 8.dp.toPx()), Offset(w, horizon + 8.dp.toPx()), .7.dp.toPx())
         for (i in 0..16) {
@@ -1175,13 +1135,14 @@ private fun StatusPage(
                                     BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
                                     MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: " + device.thermalStatus, Modifier.fillMaxWidth())
                                     MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
-                                    StatsPanel("Память") {
-                                        InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                                        InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
-                                    }
                                 }
                                 JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
                                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    StatsPanel("Система") {
+                                        ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
+                                        ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
+                                        ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                                    }
                                     StatsPanel("Модели AI") {
                                         ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
                                         ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
@@ -1196,14 +1157,9 @@ private fun StatusPage(
                                             Text(if (showModelPerformance) "Скрыть" else "Производительность", color = Cyan, fontSize = 8.sp)
                                         }
                                     }
-                                    StatsPanel("Архив") {
-                                        Text("Локальное хранилище", color = Color.White, fontSize = 9.sp)
-                                        Text(String.format(java.util.Locale.US, "%.1f ГБ свободно", device.freeStorageGb), color = Muted, fontSize = 8.sp)
-                                    }
-                                    StatsPanel("Система") {
-                                        ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
-                                        ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
-                                        ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                                    StatsPanel("Память") {
+                                        InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
+                                        InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
                                     }
                                 }
                             }
@@ -1223,13 +1179,18 @@ private fun StatusPage(
                             InfoLine("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
                             InfoLine("Нагрузка Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
                         }
-                        StatsPanel("Память") {
-                            InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                            InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                    }
+                    JarvisFigure(Modifier.weight(.9f).height(300.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatsPanel("Система") {
+                            ModelStateRow("Состояние", "Активна")
+                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
+                            ModelStateRow("Голосовой сервис", if (voice) "Работает" else "Остановлен")
+                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                            ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
+                            ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                         }
                     }
-                    JarvisCoreOrb(Modifier.weight(.9f).height(300.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatsPanel("Модели AI") {
                             GemmaModelCard(GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress, onDownload = {
                                 if (downloading == null) scope.launch {
@@ -1260,17 +1221,9 @@ private fun StatusPage(
                             Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Text(modelPerformance, color = Muted, fontSize = 9.sp)
                         }
-                        StatsPanel("Архив") {
-                            Text("Локальный архив", color = Color.White, fontSize = 10.sp)
-                            Text("Доступен по команде", color = Muted, fontSize = 9.sp)
-                        }
-                        StatsPanel("Система") {
-                            ModelStateRow("Состояние", "Активна")
-                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
-                            ModelStateRow("Голосовой сервис", if (voice) "Работает" else "Остановлен")
-                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
-                            ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
-                            ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
+                        StatsPanel("Память") {
+                            InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
+                            InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
                         }
                     }
                 }
