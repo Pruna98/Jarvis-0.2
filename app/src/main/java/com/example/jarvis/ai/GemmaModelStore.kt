@@ -81,7 +81,7 @@ class GemmaModelStore(context: Context) {
 
     fun isInstalled(variant: GemmaVariant): Boolean = inspect(variant).isVerified
 
-    fun availableBytes(): Long = StatFs(modelDir.absolutePath)
+    fun availableBytes(): Long = StatFs(modelDir.absolutePath).availableBytes
 
     suspend fun download(
         variant: GemmaVariant,
