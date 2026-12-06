@@ -879,7 +879,7 @@ private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modi
         for (row in -10..10) for (col in -10..10) {
             val x = coreX + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
             val y = cy + row * hexSize * 1.5f
-            val dx = (x - cx) / r
+            val dx = (x - coreX) / r
             val dy = (y - cy) / r
             val d2 = dx * dx + dy * dy
             if (d2 < .94f) {
