@@ -1190,36 +1190,19 @@ private fun StatusPage(
                             ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
                             ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                         }
-                    }
                         StatsPanel("Модели AI") {
-                            GemmaModelCard(GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress, onDownload = {
-                                if (downloading == null) scope.launch {
-                                    downloading = GemmaVariant.E2B
-                                    try {
-                                        modelStore.download(GemmaVariant.E2B) { done, total -> scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) } }
-                                        e2bInstalled = true
-                                        downloadMessage = "Gemma E2B установлена и проверена."
-                                    } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E2B" }
-                                    finally { downloading = null }
-                                }
-                            })
-                            GemmaModelCard(GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress, onDownload = {
-                                if (downloading == null) scope.launch {
-                                    downloading = GemmaVariant.E4B
-                                    try {
-                                        modelStore.download(GemmaVariant.E4B) { done, total -> scope.launch(Dispatchers.Main.immediate) { downloadProgress = done.toFloat() / total.coerceAtLeast(1L) } }
-                                        e4bInstalled = true
-                                        downloadMessage = "Gemma E4B установлена и проверена."
-                                    } catch (error: Exception) { downloadMessage = error.message ?: "Ошибка загрузки E4B" }
-                                    finally { downloading = null }
-                                }
-                            })
+                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
+                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
                             ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
                             ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
                             ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
-                            Divider(color = Cyan.copy(alpha = .25f))
-                            Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            Text(modelPerformance, color = Muted, fontSize = 9.sp)
+                            if (showModelPerformance) {
+                                Divider(color = Cyan.copy(alpha = .25f))
+                                Text(modelPerformance, color = Muted, fontSize = 8.sp)
+                            }
+                            TextButton(onClick = { showModelPerformance = !showModelPerformance }, contentPadding = PaddingValues(0.dp)) {
+                                Text(if (showModelPerformance) "Скрыть" else "Производительность", color = Cyan, fontSize = 8.sp)
+                            }
                         }
                         StatsPanel("Память") {
                             InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
