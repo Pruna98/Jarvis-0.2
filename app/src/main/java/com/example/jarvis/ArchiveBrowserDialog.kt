@@ -412,7 +412,6 @@ private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean,
 }
 
 @Composable
-@Composable
 private fun ArchiveTranscriptPanel(entry: ArchiveEntryEntity?, compact: Boolean) {
     Column(
         Modifier.fillMaxWidth().height(if (compact) 54.dp else 72.dp)
