@@ -119,6 +119,23 @@ class TaskOrchestratorTest {
     }
 
     @Test
+    fun reportsConfiguredAttemptCountWhenAllThreeAttemptsFail() = runBlocking {
+        val attemptedModels = mutableListOf<Int>()
+        val result = TaskOrchestrator.execute(
+            listOf(CoordinatorSubtask("exhausted", "Исчерпать резервную цепочку")),
+            maxAttempts = 3
+        ) { _, attempt ->
+            attemptedModels += attempt
+            error("provider unavailable")
+        }.single()
+
+        assertEquals(listOf(1, 2, 3), attemptedModels)
+        assertEquals(3, result.attempts)
+        assertEquals(SubtaskExecutionResult.Status.FAILED, result.status)
+        assertEquals("provider unavailable", result.error)
+    }
+
+    @Test
     fun rejectsUnknownDependenciesAndCycles() = runBlocking {
         try {
             TaskOrchestrator.execute(
