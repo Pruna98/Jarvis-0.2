@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,20 +57,59 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF02070B))) {
         val portrait=maxHeight>maxWidth
         Canvas(Modifier.fillMaxSize()) {
-            val w=size.width; val h=size.height; val cx=w*.5f; val horizon=h*.82f
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF010407),Color(0xFF0B1A22),Color(0xFF020609))))
-            drawRect(Color(0xFF24353D).copy(alpha=.72f),Offset(w*.045f,h*.055f),Size(w*.91f,h*.74f))
-            drawRect(Color(0xFF03090E),Offset(w*.065f,h*.075f),Size(w*.87f,h*.70f))
-            drawLine(PassageCyan.copy(alpha=.95f),Offset(w*.14f,h*.065f),Offset(w*.86f,h*.065f),4.dp.toPx())
-            drawLine(PassageGold.copy(alpha=.8f),Offset(w*.08f,h*.09f),Offset(w*.08f,h*.77f),3.dp.toPx())
-            drawLine(PassageCyan.copy(alpha=.8f),Offset(w*.92f,h*.09f),Offset(w*.92f,h*.77f),3.dp.toPx())
-            for(i in 0..14){val x=w*i/14f;drawLine(PassageSteel.copy(alpha=.34f),Offset(cx+(x-cx)*.08f,horizon),Offset(x,h),1.dp.toPx())}
-            for(i in 1..8){val t=i/8f;val y=horizon+(h-horizon)*t*t;drawLine(PassageSteel.copy(alpha=.28f),Offset(0f,y),Offset(w,y),1.dp.toPx())}
-            drawOval(PassageCyan.copy(alpha=.12f),Offset(cx-w*.37f,h*.89f),Size(w*.74f,h*.08f))
-            drawOval(PassageCyan,Offset(cx-w*.34f,h*.895f),Size(w*.68f,h*.07f),style=Stroke(2.5.dp.toPx()))
-            drawOval(Color(0xFF0C3443),Offset(cx-w*.25f,h*.907f),Size(w*.50f,h*.04f),style=Stroke(1.4.dp.toPx()))
-            drawOval(PassageCyan.copy(alpha=.4f),Offset(cx-w*.15f,h*.916f),Size(w*.30f,h*.02f),style=Stroke(1.dp.toPx()))
-            drawLine(PassageCyan.copy(alpha=.65f),Offset(cx,h*.82f),Offset(cx,h*.96f),1.dp.toPx())
+            val w = size.width
+            val h = size.height
+            val cx = w * .5f
+            val horizon = h * .79f
+            val outer = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .12f, h * .075f); lineTo(w * .88f, h * .075f)
+                lineTo(w * .96f, h * .77f); lineTo(w * .04f, h * .77f); close()
+            }
+            val inner = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .17f, h * .105f); lineTo(w * .83f, h * .105f)
+                lineTo(w * .89f, h * .745f); lineTo(w * .11f, h * .745f); close()
+            }
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF020509), Color(0xFF10232D), Color(0xFF02070B))))
+            drawCircle(Brush.radialGradient(listOf(Color(0x3300DFFF), Color.Transparent), Offset(cx, h * .43f), w * .72f), w * .72f, Offset(cx, h * .43f))
+            drawPath(outer, Brush.verticalGradient(listOf(Color(0xFF53636B), Color(0xFF162831), Color(0xFF050C12))))
+            drawPath(outer, Color(0xFF37DDF2).copy(alpha = .8f), style = Stroke(1.3.dp.toPx()))
+            drawPath(inner, Brush.verticalGradient(listOf(Color(0xFF06131B), Color(0xFF02080D), Color(0xFF101D24))))
+            drawPath(inner, Color(0xFF8AF6FF).copy(alpha = .22f), style = Stroke(1.dp.toPx()))
+            // Structural ribs and recessed ceiling light strips.
+            for (i in 0..5) {
+                val x = w * (.19f + i * .124f)
+                drawLine(Color(0xFF8DA0A8).copy(alpha = .18f), Offset(x, h * .1f), Offset(cx + (x - cx) * 1.12f, h * .75f), 1.2.dp.toPx())
+            }
+            drawLine(PassageCyan.copy(alpha = .95f), Offset(w * .25f, h * .09f), Offset(w * .75f, h * .09f), 3.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .8f), Offset(w * .16f, h * .13f), Offset(w * .16f, h * .72f), 2.4.dp.toPx())
+            drawLine(PassageCyan.copy(alpha = .8f), Offset(w * .84f, h * .13f), Offset(w * .84f, h * .72f), 2.4.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .23f), Offset(w * .78f, h * .23f), 4.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .43f), Offset(w * .78f, h * .43f), 4.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .63f), Offset(w * .78f, h * .63f), 4.dp.toPx())
+            // Side cabinets and metallic bevels.
+            drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF53636B), Color(0xFF0A1921))), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(PassageCyan.copy(alpha = .75f), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+            drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF46565D), Color(0xFF07131B))), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(PassageCyan.copy(alpha = .65f), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+            // Recessed floor with vanishing-point grid.
+            val floor = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, horizon); lineTo(w, horizon); lineTo(w, h); lineTo(0f, h); close()
+            }
+            drawPath(floor, Brush.verticalGradient(listOf(Color(0xFF07131A), Color(0xFF020609))))
+            for (i in 0..16) {
+                val x = w * i / 16f
+                drawLine(PassageSteel.copy(alpha = .42f), Offset(cx + (x - cx) * .08f, horizon), Offset(x, h), if (i % 4 == 0) 1.1.dp.toPx() else .65.dp.toPx())
+            }
+            for (i in 1..8) {
+                val t = i / 8f
+                val y = horizon + (h - horizon) * t * t
+                drawLine(PassageSteel.copy(alpha = .34f), Offset(0f, y), Offset(w, y), .8.dp.toPx())
+            }
+            drawOval(PassageCyan.copy(alpha = .12f), Offset(cx - w * .39f, h * .89f), Size(w * .78f, h * .075f))
+            drawOval(PassageCyan.copy(alpha = .9f), Offset(cx - w * .36f, h * .895f), Size(w * .72f, h * .07f), style = Stroke(2.5.dp.toPx()))
+            drawOval(Color(0xFF0C3443), Offset(cx - w * .27f, h * .908f), Size(w * .54f, h * .042f), style = Stroke(1.4.dp.toPx()))
+            drawOval(PassageCyan.copy(alpha = .45f), Offset(cx - w * .17f, h * .918f), Size(w * .34f, h * .02f), style = Stroke(1.dp.toPx()))
+            drawCircle(PassageCyan.copy(alpha = .28f), w * .08f, Offset(cx, h * .93f))
         }
         if(arrived) {
             Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {

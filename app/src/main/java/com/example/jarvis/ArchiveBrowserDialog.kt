@@ -1,7 +1,10 @@
 package com.example.jarvis
 
 import android.media.MediaPlayer
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,8 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +52,8 @@ internal fun ArchiveBrowserDialog(
     onDismiss: () -> Unit
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedMode by remember(initialSection) { mutableStateOf(if (initialSection == "NIGHT") "NIGHT" else if (initialSection == "CALL") "ALL" else "DAY") }
+    var selectedFilter by remember(initialSection, initialCallTab) { mutableStateOf(if (initialSection == "CALL") "Звонки" else "Все") }
     var calendarOpen by remember { mutableStateOf(false) }
     var drawerMenuOpen by remember { mutableStateOf(false) }
     var drawerFilter by remember(initialSection, initialCallTab) {
@@ -74,6 +82,8 @@ internal fun ArchiveBrowserDialog(
     var selectedContact by remember { mutableStateOf<String?>(null) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var playingId by remember { mutableStateOf<Long?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var playerDurationMs by remember { mutableIntStateOf(0) }
     var storage by remember { mutableStateOf(DeviceStateMonitor(app).snapshot()) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -117,6 +127,20 @@ internal fun ArchiveBrowserDialog(
     val dateEntries = entries.filter {
         Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == selectedDate
     }
+    val modeEntries = if (selectedFilter != "Все") dateEntries else when (selectedMode) {
+        "DAY" -> dateEntries.filter { it.category == "DAY" }
+        "NIGHT" -> dateEntries.filter { it.category == "NIGHT" }
+        else -> dateEntries
+    }
+    val visibleEntries = when (selectedFilter) {
+        "Разговоры" -> modeEntries.filter { it.category == "DAY" || it.category == "NIGHT" }
+        "Звонки" -> modeEntries.filter { it.category == "CALL" }
+        "Заметки" -> modeEntries.filter { it.category == "NOTE" }
+        "Логи" -> modeEntries.filter { it.category == "LOG" || it.category == "SYSTEM" }
+        "Важное" -> modeEntries.filter { it.important }
+        else -> modeEntries
+    }.sortedByDescending { it.createdAt }
+    val audioEntry = visibleEntries.firstOrNull { !it.audioFilePath.isNullOrBlank() }
 
     fun toggleImportant(entry: ArchiveEntryEntity) {
         scope.launch {
@@ -127,103 +151,147 @@ internal fun ArchiveBrowserDialog(
         }
     }
 
+    fun playEntry(entry: ArchiveEntryEntity) {
+        val path = entry.audioFilePath
+        if (path.isNullOrBlank() || !File(path).exists()) {
+            error = "Аудиофайл для этой записи недоступен."
+            return
+        }
+        runCatching {
+            if (playingId == entry.id && player != null) {
+                if (isPlaying) {
+                    player?.pause()
+                    isPlaying = false
+                } else {
+                    player?.start()
+                    isPlaying = true
+                }
+            } else {
+                runCatching { player?.stop() }
+                runCatching { player?.release() }
+                player = MediaPlayer().apply {
+                    setDataSource(path)
+                    setOnCompletionListener { playingId = null; isPlaying = false }
+                    prepare()
+                    playerDurationMs = duration
+                    start()
+                }
+                playingId = entry.id
+                isPlaying = true
+            }
+        }.onFailure { error = it.message ?: "Ошибка воспроизведения"; isPlaying = false }
+    }
+
     Box(Modifier.fillMaxSize().background(ArchiveBackground)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val horizon = size.height * .83f
+            val cx = size.width * .5f
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF02070B), Color(0xFF06131B), Color(0xFF020609))))
+            for (i in 0..16) {
+                val x = size.width * i / 16f
+                drawLine(Color(0xFF145264).copy(alpha=.34f), Offset(cx + (x-cx)*.1f,horizon), Offset(x,size.height), .8.dp.toPx())
+            }
+            for (i in 1..7) {
+                val t=i/7f
+                val y=horizon+(size.height-horizon)*t*t
+                drawLine(Color(0xFF145264).copy(alpha=.3f),Offset(0f,y),Offset(size.width,y),.8.dp.toPx())
+            }
+            drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-size.width*.38f,size.height*.9f),Size(size.width*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
+            drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-size.width*.34f,size.height*.905f),Size(size.width*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
+        }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxSize().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("АРХИВ", color = ArchiveCyan, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().height(43.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("▱", color = ArchiveCyan, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("АРХИВ", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("ПАМЯТЬ", color = ArchiveMuted, fontSize = 8.sp)
+                    Text("ПАМЯТЬ", color = ArchiveMuted, fontSize = 8.sp, letterSpacing = 1.sp)
                     Text(
                         String.format(Locale("ru"), "%.1f / %.1f ГБ", storage.totalStorageGb - storage.freeStorageGb, storage.totalStorageGb),
-                        color = Color.White, fontSize = 11.sp
+                        color = Color.White, fontSize = 10.sp
                     )
-                    LinearProgressIndicator(
-                        progress = { usedPercent / 100f },
-                        modifier = Modifier.width(112.dp).height(4.dp),
-                        color = ArchiveCyan,
-                        trackColor = Color(0xFF173642)
-                    )
-                }
-                Text("×", color = ArchiveCyan, fontSize = 27.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 12.dp))
-            }
-
-            ArchiveModeCoreHeader()
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                DatePartSelector(selectedDate.dayOfMonth.toString(), Modifier.weight(.7f)) { calendarOpen = true }
-                DatePartSelector(selectedDate.month.getDisplayName(java.time.format.TextStyle.FULL, Locale("ru")).replaceFirstChar { it.uppercase() }, Modifier.weight(1.35f)) { calendarOpen = true }
-                DatePartSelector(selectedDate.year.toString(), Modifier.weight(.9f)) { calendarOpen = true }
-            }
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.width(72.dp).height(420.dp)) {
-                    Column(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(ArchivePanel)
-                            .border(1.dp, ArchiveCyan.copy(alpha = .45f), RoundedCornerShape(12.dp))
-                            .clickable { drawerMenuOpen = true }.padding(7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        repeat(3) {
-                            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical = 3.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF10232B)), contentAlignment = Alignment.Center) {
-                                Text("—", color = ArchiveCyan, fontSize = 18.sp)
-                            }
-                        }
+                    Box(Modifier.width(112.dp).height(5.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF173642))) {
+                        Box(Modifier.fillMaxWidth(usedPercent / 100f).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFBDFBFF), ArchiveCyan))))
                     }
-                    DropdownMenu(expanded = drawerMenuOpen, onDismissRequest = { drawerMenuOpen = false }) {
-                        listOf("По дате", "По контакту", "Важное").forEach { item ->
-                            DropdownMenuItem(
-                                text = { Text(item) },
-                                onClick = {
-                                    drawerFilter = item
-                                    drawerMenuOpen = false
-                                    selectedContact = null
-                                    openedCabinet = when (item) {
-                                        "Важное" -> "IMPORTANT"
-                                        "По контакту" -> "CALL"
-                                        else -> "DAY"
-                                    }
-                                }
+                }
+                Text("×", color = ArchiveCyan, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 10.dp))
+            }
+
+            ArchiveModeCoreHeader(
+                dayCount = dateEntries.count { it.category == "DAY" },
+                nightCount = dateEntries.count { it.category == "NIGHT" },
+                selectedMode = selectedMode,
+                onDay = { selectedMode = "DAY"; selectedFilter = "Все" },
+                onNight = { selectedMode = "NIGHT"; selectedFilter = "Все" }
+            )
+
+            Row(
+                Modifier.fillMaxWidth().height(42.dp).shadow(9.dp, RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF24434F), Color(0xFF071923), Color(0xFF030A10))))
+                    .border(1.dp, ArchiveCyan.copy(alpha=.72f), RoundedCornerShape(11.dp)).padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("‹", color = ArchiveCyan, fontSize = 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.minusDays(1) }.padding(horizontal = 8.dp))
+                Text("▣  " + selectedDate.format(dateFormatter), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { calendarOpen = true })
+                Text("›", color = ArchiveCyan, fontSize = 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp))
+            }
+
+            ArchiveAudioPlayer(
+                title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
+                durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
+                playing = isPlaying && playingId == audioEntry?.id,
+                enabled = audioEntry != null,
+                onPlay = { audioEntry?.let { playEntry(it) } }
+            )
+
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
+                    ArchiveFilterTab(filter, selectedFilter == filter) {
+                        selectedFilter = filter
+                        if (filter == "Все") selectedMode = "ALL"
+                    }
+                }
+            }
+
+            Box(
+                Modifier.fillMaxWidth().weight(1f).shadow(16.dp, RoundedCornerShape(15.dp))
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
+                    .border(1.2.dp, ArchiveCyan.copy(alpha=.75f), RoundedCornerShape(15.dp))
+                    .padding(8.dp)
+            ) {
+                when {
+                    loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
+                    error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
+                    visibleEntries.isEmpty() -> ArchiveEmptyState(
+                        "Записей за выбранную дату нет",
+                        "Здесь будут разговоры, звонки, заметки и системные логи"
+                    )
+                    else -> LazyColumn(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(visibleEntries, key = { it.id }) { entry ->
+                            ArchiveEntryCard(
+                                entry = entry,
+                                playing = playingId == entry.id && isPlaying,
+                                onFavorite = { toggleImportant(entry) },
+                                onPlay = { playEntry(entry) }
                             )
                         }
                     }
                 }
-
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(
-                        Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(14.dp)).background(ArchivePanel)
-                            .border(1.dp, ArchiveCyan.copy(alpha = .7f), RoundedCornerShape(14.dp)).padding(7.dp)
-                    ) {
-                        LazyColumn(
-                            Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items((0..59).toList(), key = { it }) { offset ->
-                                val shelfDate = selectedDate.minusDays(offset.toLong())
-                                ArchiveShelf(
-                                    date = shelfDate,
-                                    selected = shelfDate == selectedDate,
-                                    onDay = { openedCabinet = "DAY"; selectedDate = shelfDate },
-                                    onNight = { openedCabinet = "NIGHT"; selectedDate = shelfDate }
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "Прокрутите полки вверх или вниз, чтобы перейти к другим датам",
-                        color = ArchiveMuted, fontSize = 8.sp,
-                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
             }
-
-            if (loading) Text("Загрузка архива…", color = ArchiveMuted, fontSize = 11.sp)
-            if (error != null) Text(error ?: "", color = ArchiveGold, fontSize = 10.sp)
         }
     }
 
@@ -235,95 +303,7 @@ internal fun ArchiveBrowserDialog(
         )
     }
 
-    openedCabinet?.let { mode ->
-        val source = when (mode) {
-            "IMPORTANT" -> importantEntries
-            "CALL" -> entries.filter { it.category == "CALL" }
-            "NIGHT" -> dateEntries.filter { it.category == "NIGHT" }
-            else -> dateEntries.filter { it.category in setOf("DAY", "NOTE", "CALL") }
-        }
-        val visible = when {
-            mode == "IMPORTANT" -> source
-            mode == "CALL" && drawerFilter == "По контакту" && selectedContact != null ->
-                source.filter { it.contactName == selectedContact }
-            mode == "CALL" && drawerFilter == "По дате" -> source.filter {
-                Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == selectedDate
-            }
-            mode == "CALL" -> source
-            else -> source
-        }.sortedByDescending { it.createdAt }
 
-        AlertDialog(
-            onDismissRequest = { openedCabinet = null },
-            containerColor = Color(0xFF07151D),
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        when (mode) {
-                            "IMPORTANT" -> "Важное"
-                            "CALL" -> "Записи звонков"
-                            "NIGHT" -> "Ночной архив"
-                            "DAY" -> "Архив за дату"
-                            else -> "Дневной архив"
-                        },
-                        color = ArchiveCyan, fontWeight = FontWeight.Bold
-                    )
-                    Text(selectedDate.format(dateFormatter), color = ArchiveMuted, fontSize = 11.sp)
-                    if (mode == "CALL" && drawerFilter == "По контакту") {
-                        var contactMenu by remember { mutableStateOf(false) }
-                        Box {
-                            Text(
-                                selectedContact ?: "Выбрать контакт ▾",
-                                color = ArchiveGold,
-                                modifier = Modifier.clickable { contactMenu = true }.padding(vertical = 5.dp)
-                            )
-                            DropdownMenu(expanded = contactMenu, onDismissRequest = { contactMenu = false }) {
-                                contacts.forEach { contact ->
-                                    DropdownMenuItem(text = { Text(contact) }, onClick = {
-                                        selectedContact = contact
-                                        contactMenu = false
-                                    })
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            text = {
-                if (visible.isEmpty()) {
-                    Text("Записей в этом разделе пока нет.", color = ArchiveMuted)
-                } else {
-                    LazyColumn(Modifier.heightIn(max = 430.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(visible, key = { it.id }) { entry ->
-                            ArchiveEntryCard(
-                                entry = entry,
-                                playing = playingId == entry.id,
-                                onFavorite = { toggleImportant(entry) },
-                                onPlay = {
-                                    val path = entry.audioFilePath
-                                    if (path.isNullOrBlank() || !File(path).exists()) {
-                                        error = "Аудиофайл для этой записи недоступен."
-                                    } else runCatching {
-                                        player?.release()
-                                        player = MediaPlayer().apply {
-                                            setDataSource(path)
-                                            setOnCompletionListener { playingId = null }
-                                            prepare()
-                                            start()
-                                        }
-                                        playingId = entry.id
-                                    }.onFailure { error = it.message ?: "Ошибка воспроизведения" }
-                                }
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { openedCabinet = null }) { Text("Закрыть", color = ArchiveCyan) }
-            }
-        )
-    }
 }
 
 @Composable
@@ -343,46 +323,107 @@ private fun DatePartSelector(value: String, modifier: Modifier = Modifier, onCli
 }
 
 @Composable
-private fun ArchiveModeCoreHeader() {
+private fun ArchiveModeCoreHeader(
+    dayCount: Int,
+    nightCount: Int,
+    selectedMode: String,
+    onDay: () -> Unit,
+    onNight: () -> Unit
+) {
     Row(
-        Modifier.fillMaxWidth().height(108.dp).padding(vertical=2.dp),
+        Modifier.fillMaxWidth().height(108.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight().shadow(10.dp, RoundedCornerShape(13.dp))
-                .clip(RoundedCornerShape(13.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF27343A), Color(0xFF0B171D), Color(0xFF17252A))))
-                .border(1.dp, ArchiveGold.copy(alpha=.8f), RoundedCornerShape(13.dp))
-                .padding(7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("☼", color=ArchiveGold, fontSize=26.sp)
-            Text("ДЕНЬ", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
-            Text("ДНЕВНЫЕ ЗАПИСИ", color=ArchiveMuted, fontSize=7.sp)
+        ArchiveModeTile("☼", "День", dayCount, ArchiveGold, selectedMode == "DAY", Modifier.weight(1f), onDay)
+        Canvas(Modifier.weight(.88f).fillMaxHeight()) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension * .34f
+            drawCircle(Color(0xFF00CFFF).copy(alpha=.16f), r*1.9f, c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), c, r), r, c)
+            drawCircle(ArchiveCyan.copy(alpha=.9f), r*1.25f, c, style=Stroke(1.8.dp.toPx()))
+            drawCircle(ArchiveCyan.copy(alpha=.35f), r*1.55f, c, style=Stroke(.8.dp.toPx()))
+            drawOval(ArchiveCyan.copy(alpha=.8f), Offset(c.x-r*1.7f,c.y-r*.35f),Size(r*3.4f,r*.7f),style=Stroke(1.2.dp.toPx()))
+            drawCircle(Color.White, r*.12f, c)
         }
-        Canvas(Modifier.weight(.85f).fillMaxHeight()) {
+        ArchiveModeTile("☾", "Ночь", nightCount, ArchiveCyan, selectedMode == "NIGHT", Modifier.weight(1f), onNight)
+    }
+}
+
+@Composable
+private fun ArchiveModeTile(icon: String, label: String, count: Int, accent: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.shadow(if (selected) 18.dp else 9.dp, RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(13.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF294653), Color(0xFF0B202A), Color(0xFF030A10))))
+            .border(if (selected) 1.8.dp else 1.dp, accent.copy(alpha = if (selected) 1f else .55f), RoundedCornerShape(13.dp))
+            .clickable(onClick = onClick).padding(7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(icon, color = accent, fontSize = 25.sp)
+        Text(label.uppercase(Locale("ru")), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("Записей: $count", color = ArchiveMuted, fontSize = 8.sp)
+    }
+}
+
+@Composable
+private fun ArchiveAudioPlayer(title: String, durationMs: Int, playing: Boolean, enabled: Boolean, onPlay: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).shadow(13.dp, RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(13.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1E3D49), Color(0xFF061720), Color(0xFF02090F))))
+            .border(1.2.dp, ArchiveCyan.copy(alpha=.88f), RoundedCornerShape(13.dp)).padding(horizontal=8.dp, vertical=6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(Color(0xFF06131B))
+                .border(1.5.dp, ArchiveCyan, RoundedCornerShape(50))
+                .clickable(enabled=enabled,onClick=onPlay),
+            contentAlignment = Alignment.Center
+        ) { Text(if (playing) "Ⅱ" else "▶", color=ArchiveCyan, fontSize=20.sp) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color=Color.White, fontSize=9.sp, maxLines=1)
+            Canvas(Modifier.fillMaxWidth().height(25.dp)) {
+                val bars= intArrayOf(3,5,8,4,11,7,14,9,18,8,12,20,10,15,7,18,12,22,9,15,6,12,8,17,5,11,7,14,4,9,3)
+                val gap=size.width*.012f
+                val barW=(size.width-gap*(bars.size-1))/bars.size
+                bars.forEachIndexed { index, value ->
+                    val x=index*(barW+gap)
+                    val barH=size.height*value/24f
+                    drawRoundRect(ArchiveCyan.copy(alpha=if(playing).95f else .72f),Offset(x,(size.height-barH)/2f),Size(barW,barH),androidx.compose.ui.geometry.CornerRadius(barW/2f))
+                }
+            }
+        }
+        Text(if(durationMs>0) String.format(Locale.US,"%02d:%02d",durationMs/60000,(durationMs/1000)%60) else "00:00", color=Color.White,fontSize=9.sp)
+    }
+}
+
+@Composable
+private fun ArchiveFilterTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.height(34.dp).shadow(if(selected) 9.dp else 2.dp,RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(9.dp))
+            .background(if(selected) Brush.verticalGradient(listOf(Color(0xFF2D6574),Color(0xFF08232D))) else Brush.verticalGradient(listOf(Color(0xFF132B35),Color(0xFF06131B))))
+            .border(1.dp,ArchiveCyan.copy(alpha=if(selected)1f else .4f),RoundedCornerShape(9.dp))
+            .clickable(onClick=onClick).padding(horizontal=10.dp),
+        contentAlignment=Alignment.Center
+    ) { Text(label,color=if(selected)Color.White else ArchiveMuted,fontSize=9.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Normal) }
+}
+
+@Composable
+private fun ArchiveEmptyState(title: String, subtitle: String) {
+    Column(Modifier.fillMaxSize().padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+        Canvas(Modifier.size(88.dp)) {
             val c=Offset(size.width/2f,size.height/2f)
-            val r=size.minDimension*.34f
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF),Color(0xFF008FC9),Color(0xFF03121C)),c,r),r,c)
-            drawCircle(ArchiveCyan.copy(alpha=.8f),r*1.35f,c,style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-            drawCircle(ArchiveCyan.copy(alpha=.4f),r*1.62f,c,style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            drawCircle(Color.White.copy(alpha=.9f),r*.12f,c)
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF24515E),Color(0xFF06151E))),Offset(size.width*.16f,size.height*.2f),Size(size.width*.68f,size.height*.58f),androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+            drawRoundRect(ArchiveCyan,Offset(size.width*.16f,size.height*.2f),Size(size.width*.68f,size.height*.58f),androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),style=Stroke(2.dp.toPx()))
+            drawCircle(ArchiveCyan,size.minDimension*.15f,c,style=Stroke(2.dp.toPx()))
+            drawCircle(ArchiveCyan.copy(alpha=.5f),size.minDimension*.24f,c,style=Stroke(1.dp.toPx()))
         }
-        Column(
-            Modifier.weight(1f).fillMaxHeight().shadow(10.dp, RoundedCornerShape(13.dp))
-                .clip(RoundedCornerShape(13.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF27343A), Color(0xFF0B171D), Color(0xFF17252A))))
-                .border(1.dp, ArchiveCyan.copy(alpha=.8f), RoundedCornerShape(13.dp))
-                .padding(7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("☾", color=ArchiveCyan, fontSize=26.sp)
-            Text("НОЧЬ", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
-            Text("НОЧНЫЕ ЗАПИСИ", color=ArchiveMuted, fontSize=7.sp)
-        }
+        Text(title,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.padding(top=10.dp))
+        Text(subtitle,color=ArchiveMuted,fontSize=10.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.padding(top=5.dp))
     }
 }
 

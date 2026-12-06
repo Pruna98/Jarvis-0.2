@@ -721,7 +721,7 @@ private fun MainPage(
                 Spacer(Modifier.weight(1f))
             }
             Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
                 color = Color.Black.copy(alpha = .82f),
                 shape = RoundedCornerShape(32.dp),
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, Cyan)
@@ -769,97 +769,72 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         val cx = w * .5f
         val cy = h * .255f
         val r = w * .285f
-
         drawRect(Color.Black)
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                .58f to Color(0xFF02080D),
-                .72f to Color(0xFF07131B),
-                1f to Color.Black,
-                startY = h * .52f,
-                endY = h
+                0f to Color.Transparent, .52f to Color(0xFF02080D),
+                .72f to Color(0xFF07131B), 1f to Color.Black,
+                startY = h * .52f, endY = h
             ),
-            topLeft = Offset(0f, h * .52f),
-            size = Size(w, h * .48f)
+            topLeft = Offset(0f, h * .52f), size = Size(w, h * .48f)
         )
-
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xAA00BFFF), Color(0x44006DAD), Color.Transparent),
-                center = Offset(cx, cy), radius = r * 1.65f
-            ),
-            radius = r * 1.65f, center = Offset(cx, cy)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFF06304F), Color(0xFF06192C), Color(0xFF02070D)),
-                center = Offset(cx - r * .2f, cy - r * .25f), radius = r * 1.1f
-            ),
-            radius = r, center = Offset(cx, cy)
-        )
-
+        // Atmospheric bloom behind the core.
+        drawCircle(Brush.radialGradient(listOf(Color(0x9900CFFF), Color(0x33006DAD), Color.Transparent), Offset(cx, cy), r * 2.0f), r * 2f, Offset(cx, cy))
+        // Spherical shell: dark glass body, rim light and directional specular highlight.
+        drawCircle(Brush.radialGradient(
+            0f to Color(0xFF123C58), .46f to Color(0xFF061B2C),
+            .82f to Color(0xFF020A12), 1f to Color(0xFF001018),
+            center = Offset(cx - r * .24f, cy - r * .3f), radius = r * 1.18f
+        ), r, Offset(cx, cy))
+        drawCircle(Brush.radialGradient(listOf(Color(0xAA19CFFF), Color(0x3320AFFF), Color.Transparent), Offset(cx - r * .22f, cy - r * .28f), r * .92f), r * .92f, Offset(cx, cy))
+        drawCircle(Color(0xFF39DFFF).copy(alpha = .72f), r * .985f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        drawCircle(Color(0xFFB7F8FF).copy(alpha = .38f), r * .94f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+        // Hexagonal surface mesh follows the sphere contour.
         val hexSize = r * .105f
-        val hexPath = androidx.compose.ui.graphics.Path()
-        val rows = (-10..10)
-        rows.forEach { row ->
-            (-10..10).forEach { col ->
-                val x = cx + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
-                val y = cy + row * hexSize * 1.5f
-                val dx = x - cx
-                val dy = y - cy
-                if (dx * dx + dy * dy < r * r * .91f) {
-                    val path = androidx.compose.ui.graphics.Path()
-                    repeat(6) { i ->
-                        val a = Math.PI / 3.0 * i - Math.PI / 6.0
-                        val px = x + (kotlin.math.cos(a) * hexSize).toFloat()
-                        val py = y + (kotlin.math.sin(a) * hexSize).toFloat()
-                        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                    }
-                    path.close()
-                    drawPath(path, Color(0xFF35DFFF).copy(alpha = .38f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
+        for (row in -10..10) for (col in -10..10) {
+            val x = cx + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
+            val y = cy + row * hexSize * 1.5f
+            val dx = (x - cx) / r
+            val dy = (y - cy) / r
+            val d2 = dx * dx + dy * dy
+            if (d2 < .94f) {
+                val path = androidx.compose.ui.graphics.Path()
+                repeat(6) { i ->
+                    val a = Math.PI / 3.0 * i - Math.PI / 6.0
+                    val px = x + (kotlin.math.cos(a) * hexSize).toFloat()
+                    val py = y + (kotlin.math.sin(a) * hexSize).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
                 }
+                path.close()
+                val alpha = (.18f + (1f - d2) * .32f).coerceIn(.18f, .52f)
+                drawPath(path, Color(0xFF55E9FF).copy(alpha = alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(.85.dp.toPx()))
             }
         }
-
-        val orbitColor = Color(0xFF58E8FF)
+        // Three orbital rings, with a brighter near-side arc.
         listOf(-12f, 18f, 72f).forEachIndexed { index, angle ->
             rotate(angle + if (index == 1) pulse * 1.5f else 0f, Offset(cx, cy)) {
-                drawOval(
-                    color = orbitColor.copy(alpha = .92f),
-                    topLeft = Offset(cx - r * 1.28f, cy - r * .34f),
-                    size = Size(r * 2.56f, r * .68f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.4f + index * .35f).dp.toPx())
-                )
+                drawOval(Color(0xFF56E9FF).copy(alpha = .12f), Offset(cx - r * 1.32f, cy - r * .36f), Size(r * 2.64f, r * .72f), style = androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx()))
+                drawOval(Color(0xFF67ECFF).copy(alpha = .96f), Offset(cx - r * 1.28f, cy - r * .34f), Size(r * 2.56f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke((2.3f + index * .35f).dp.toPx()))
             }
         }
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color.White, Color(0xFF8BF5FF), Color(0xFF00AFFF).copy(alpha = .2f), Color.Transparent),
-                center = Offset(cx, cy), radius = r * .36f
-            ),
-            radius = r * .36f, center = Offset(cx, cy)
-        )
-        drawCircle(Color.White, r * .045f, Offset(cx, cy))
-
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF19CFFF).copy(alpha = .35f), Color.Transparent), Offset(cx, cy), r * .42f), r * .42f, Offset(cx, cy))
+        drawCircle(Color.White, r * .055f, Offset(cx, cy))
+        // Perspective floor and horizon.
         val horizon = h * .62f
-        drawLine(Color(0xFF0B536C).copy(alpha = .45f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
-        for (i in 0..12) {
-            val x = w * i / 12f
-            drawLine(
-                Color(0xFF123747).copy(alpha = .42f),
-                Offset(cx + (x - cx) * .12f, horizon),
-                Offset(x, h),
-                if (i % 3 == 0) 1.2.dp.toPx() else .65.dp.toPx()
-            )
+        drawLine(Color(0xFF0B536C).copy(alpha = .5f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
+        drawLine(Color(0xFF0B536C).copy(alpha = .22f), Offset(0f, horizon + 8.dp.toPx()), Offset(w, horizon + 8.dp.toPx()), .7.dp.toPx())
+        for (i in 0..16) {
+            val x = w * i / 16f
+            drawLine(Color(0xFF123747).copy(alpha = if (i % 4 == 0) .5f else .3f),
+                Offset(cx + (x - cx) * .10f, horizon), Offset(x, h), if (i % 4 == 0) 1.1.dp.toPx() else .65.dp.toPx())
         }
-        for (i in 1..7) {
-            val t = i / 7f
+        for (i in 1..8) {
+            val t = i / 8f
             val y = horizon + (h - horizon) * t * t
-            drawLine(Color(0xFF123747).copy(alpha = .32f), Offset(0f, y), Offset(w, y), .7.dp.toPx())
+            drawLine(Color(0xFF123747).copy(alpha = .34f), Offset(0f, y), Offset(w, y), .7.dp.toPx())
         }
-        drawLine(Color(0xFF00CFFF).copy(alpha = .65f), Offset(w * .06f, horizon + 16.dp.toPx()), Offset(w * .095f, horizon + 38.dp.toPx()), 2.dp.toPx())
-        drawLine(Color(0xFF00CFFF).copy(alpha = .65f), Offset(w * .94f, horizon + 16.dp.toPx()), Offset(w * .905f, horizon + 38.dp.toPx()), 2.dp.toPx())
+        drawLine(Color(0xFF00CFFF).copy(alpha = .75f), Offset(w * .06f, horizon + 16.dp.toPx()), Offset(w * .095f, horizon + 38.dp.toPx()), 2.dp.toPx())
+        drawLine(Color(0xFF00CFFF).copy(alpha = .75f), Offset(w * .94f, horizon + 16.dp.toPx()), Offset(w * .905f, horizon + 38.dp.toPx()), 2.dp.toPx())
     }
 }
 
@@ -867,8 +842,8 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
 private fun JarvisFigure(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "jarvis-figure-rotation")
     val rotation by transition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(12000, easing = LinearEasing)),
+        initialValue = -4f, targetValue = 4f,
+        animationSpec = infiniteRepeatable(animation = tween(9000, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "rotation-y"
     )
     val pulse by transition.animateFloat(
@@ -881,7 +856,7 @@ private fun JarvisFigure(modifier: Modifier = Modifier) {
         cameraDistance = 24f * density
     }) {
         val cx = size.width / 2f
-        val unit = size.minDimension / 300f
+        val unit = minOf(size.width / 130f, size.height / 270f)
         val top = size.height * .045f
         val glow = Color(0xFF28DFFF)
         val headCenter = Offset(cx, top + 31f * unit)
@@ -893,11 +868,12 @@ private fun JarvisFigure(modifier: Modifier = Modifier) {
         drawOval(glow.copy(alpha = .85f), Offset(cx - 62f * unit, top + 246f * unit), Size(124f * unit, 13f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
 
         // Luminous spherical head: honeycomb shell, orbital rings and central light.
-        drawCircle(Color(0xFF006E9D).copy(alpha = .24f), headR * 2.15f, headCenter)
+        drawCircle(Color(0xFF006E9D).copy(alpha = .28f), headR * 2.25f, headCenter)
         drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF087CB5), Color(0xFF031522)), headCenter, headR),
+            brush = Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF537F91), Color(0xFF102E42), Color(0xFF020A13)), Offset(headCenter.x - headR * .28f, headCenter.y - headR * .3f), headR * 1.25f),
             radius = headR, center = headCenter
         )
+        drawCircle(glow.copy(alpha=.85f), headR, headCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(1.3.dp.toPx()))
         val hex = 5.2f * unit
         for (row in -4..4) for (col in -4..4) {
             val x = headCenter.x + col * hex * 1.72f + (if (row % 2 == 0) 0f else hex * .86f)
@@ -938,23 +914,39 @@ private fun JarvisFigure(modifier: Modifier = Modifier) {
             lineTo(cx + 12f * unit, top + 66f * unit)
             close()
         }
-        drawPath(torso, Color(0xFF0A2638))
+        drawPath(torso, Brush.linearGradient(listOf(Color(0xFF9ABBC4), Color(0xFF31596A), Color(0xFF0B2434), Color(0xFF020A12)), Offset(cx - 48f * unit, top + 68f * unit), Offset(cx + 48f * unit, top + 168f * unit)))
         drawPath(torso, glow.copy(alpha = .95f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx()))
+        val leftArmor = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx - 11f * unit, top + 76f * unit); lineTo(cx - 36f * unit, top + 84f * unit)
+            lineTo(cx - 29f * unit, top + 116f * unit); lineTo(cx - 5f * unit, top + 128f * unit); close()
+        }
+        val rightArmor = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx + 11f * unit, top + 76f * unit); lineTo(cx + 36f * unit, top + 84f * unit)
+            lineTo(cx + 29f * unit, top + 116f * unit); lineTo(cx + 5f * unit, top + 128f * unit); close()
+        }
+        drawPath(leftArmor, Brush.linearGradient(listOf(Color(0xFFB6DCE2), Color(0xFF315C6B), Color(0xFF071722)), Offset(cx-38f*unit,top+80f*unit),Offset(cx-4f*unit,top+130f*unit)))
+        drawPath(rightArmor, Brush.linearGradient(listOf(Color(0xFFB6DCE2), Color(0xFF315C6B), Color(0xFF071722)), Offset(cx+4f*unit,top+80f*unit),Offset(cx+38f*unit,top+130f*unit)))
+        drawCircle(Color(0xFFBDFBFF), 4.5f * unit, Offset(cx, top + 111f * unit))
+        drawCircle(glow.copy(alpha=.8f), 9f * unit, Offset(cx, top + 111f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.1.dp.toPx()))
         drawLine(glow.copy(alpha = .75f), Offset(cx, top + 72f * unit), Offset(cx, top + 157f * unit), 1.5.dp.toPx())
         drawLine(glow.copy(alpha = .55f), Offset(cx - 30f * unit, top + 103f * unit), Offset(cx + 30f * unit, top + 103f * unit), 1.dp.toPx())
         drawLine(glow.copy(alpha = .5f), Offset(cx - 22f * unit, top + 133f * unit), Offset(cx + 22f * unit, top + 133f * unit), 1.dp.toPx())
 
         // Arms with shoulder plates.
-        drawLine(Color(0xFF0B2A3D), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 13f * unit)
-        drawLine(Color(0xFF0B2A3D), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 13f * unit)
+        drawLine(Color(0xFF5C8794), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 15f * unit)
+        drawLine(Color(0xFF5C8794), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 15f * unit)
+        drawLine(Color(0xFF0A2535), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 10f * unit)
+        drawLine(Color(0xFF0A2535), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 10f * unit)
         drawLine(glow, Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 1.dp.toPx())
         drawLine(glow, Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 1.dp.toPx())
         drawCircle(glow, 3f * unit, Offset(cx - 54f * unit, top + 139f * unit))
         drawCircle(glow, 3f * unit, Offset(cx + 54f * unit, top + 139f * unit))
 
         // Legs and illuminated feet.
-        drawLine(Color(0xFF0B2A3D), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 17f * unit)
-        drawLine(Color(0xFF0B2A3D), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 17f * unit)
+        drawLine(Color(0xFF597D8A), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 18f * unit)
+        drawLine(Color(0xFF597D8A), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 18f * unit)
+        drawLine(Color(0xFF081C2A), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 12f * unit)
+        drawLine(Color(0xFF081C2A), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 12f * unit)
         drawLine(glow, Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 1.dp.toPx())
         drawLine(glow, Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 1.dp.toPx())
         drawOval(Color(0xFF0B2A3D), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
@@ -966,15 +958,42 @@ private fun JarvisFigure(modifier: Modifier = Modifier) {
 @Composable
 private fun JarvisCoreOrb(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "core-pulse")
-    val pulse by transition.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "pulse")
+    val pulse by transition.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "pulse")
     Canvas(modifier) {
-        val c = Offset(size.width / 2f, size.height * .52f)
-        val r = size.minDimension * .28f * pulse
-        drawCircle(Color(0xFF006E9D).copy(alpha = .18f), r * 1.65f, c)
-        drawCircle(brush = Brush.radialGradient(listOf(Color(0xFF9CFBFF), Color(0xFF087CB5), Color(0xFF041523)), c, r), radius = r, center = c)
-        drawCircle(Cyan.copy(alpha = .8f), r * 1.28f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        drawOval(Cyan.copy(alpha = .8f), Offset(c.x - r * 1.5f, c.y - r * .3f), Size(r * 3f, r * .6f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        drawCircle(Color.White, r * .08f, c)
+        val c = Offset(size.width / 2f, size.height * .48f)
+        val r = size.minDimension * .29f * pulse
+        drawCircle(Color(0xFF00CFFF).copy(alpha = .09f), r * 1.95f, c)
+        drawCircle(Brush.radialGradient(
+            0f to Color(0xFF0A4565), .55f to Color(0xFF061B2C), .86f to Color(0xFF020912), 1f to Color(0xFF00070C),
+            center = Offset(c.x - r * .25f, c.y - r * .3f), radius = r * 1.18f
+        ), r, c)
+        drawCircle(Cyan.copy(alpha = .95f), r * .99f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        drawCircle(Color(0xFFBDFBFF).copy(alpha = .42f), r * .92f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+        val hex = r * .105f
+        for (row in -9..9) for (col in -9..9) {
+            val x = c.x + col * hex * 1.72f + (if (row % 2 == 0) 0f else hex * .86f)
+            val y = c.y + row * hex * 1.5f
+            val dx = (x - c.x) / r; val dy = (y - c.y) / r
+            if (dx * dx + dy * dy < .9f) {
+                val path = androidx.compose.ui.graphics.Path()
+                repeat(6) { i ->
+                    val a = Math.PI / 3.0 * i - Math.PI / 6.0
+                    val px = x + (kotlin.math.cos(a) * hex).toFloat()
+                    val py = y + (kotlin.math.sin(a) * hex).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                drawPath(path, Color(0xFF7AEFFF).copy(alpha = .42f), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+            }
+        }
+        listOf(-24f, 65f, 0f).forEachIndexed { i, angle ->
+            rotate(angle, c) {
+                drawOval(Color(0xFF54E9FF).copy(alpha = .13f), Offset(c.x - r * 1.62f, c.y - r * .34f), Size(r * 3.24f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
+                drawOval(Cyan.copy(alpha = .9f), Offset(c.x - r * 1.62f, c.y - r * .34f), Size(r * 3.24f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke((1.4f + i * .35f).dp.toPx()))
+            }
+        }
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF00BFFF).copy(alpha = .25f), Color.Transparent), c, r * .42f), r * .42f, c)
+        drawCircle(Color.White, r * .065f, c)
     }
 }
 
@@ -1047,42 +1066,68 @@ private fun StatusPage(
                 Text(if (hot) "● Есть предупреждение" else "● Система стабильна", color = if (hot) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
             }
             if (portrait) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 450.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
-                        MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: " + device.thermalStatus, Modifier.fillMaxWidth())
-                        MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
-                        StatsPanel("Память") {
-                            InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                            InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .shadow(24.dp, RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF142B38), Color(0xFF06131D), Color(0xFF02070C))))
+                            .border(1.5.dp, Cyan.copy(alpha = .92f), RoundedCornerShape(22.dp))
+                            .padding(8.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
+                                Text("СОСТОЯНИЕ СИСТЕМЫ", color = Color(0xFFBDFBFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                                Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().height(420.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
+                                    MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: " + device.thermalStatus, Modifier.fillMaxWidth())
+                                    MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
+                                    StatsPanel("Память") {
+                                        InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
+                                        InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                                    }
+                                }
+                                JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
+                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    StatsPanel("Модели AI") {
+                                        ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
+                                        ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                                        ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
+                                        ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
+                                        ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
+                                        if (showModelPerformance) {
+                                            Divider(color = Cyan.copy(alpha = .25f))
+                                            Text(modelPerformance, color = Muted, fontSize = 8.sp)
+                                        }
+                                        TextButton(onClick = { showModelPerformance = !showModelPerformance }, contentPadding = PaddingValues(0.dp)) {
+                                            Text(if (showModelPerformance) "Скрыть" else "Производительность", color = Cyan, fontSize = 8.sp)
+                                        }
+                                    }
+                                    StatsPanel("Архив") {
+                                        Text("Локальное хранилище", color = Color.White, fontSize = 9.sp)
+                                        Text(String.format(java.util.Locale.US, "%.1f ГБ свободно", device.freeStorageGb), color = Muted, fontSize = 8.sp)
+                                    }
+                                    StatsPanel("Система") {
+                                        ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
+                                        ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
+                                        ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                                    }
+                                }
+                            }
                         }
                     }
-                    JarvisFigure(Modifier.weight(1.05f).height(340.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatsPanel("Модели AI") {
-                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
-                            ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
-                            ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
-                            if (showModelPerformance) {
-                                Divider(color = Cyan.copy(alpha = .25f))
-                                Text("Производительность моделей", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                Text(modelPerformance, color = Muted, fontSize = 9.sp)
-                            }
-                            TextButton(onClick = { showModelPerformance = !showModelPerformance }, contentPadding = PaddingValues(0.dp)) {
-                                Text(if (showModelPerformance) "Скрыть измерения" else "Измерения производительности", color = Cyan, fontSize = 9.sp)
-                            }
-                        }
-                        StatsPanel("Архив") {
-                            Text("Локальный архив", color = Color.White, fontSize = 10.sp)
-                            Text("Доступен по команде", color = Muted, fontSize = 9.sp)
-                        }
-                        StatsPanel("Система") {
-                            ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
-                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
-                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HudStatusTile("СЕТЬ", if (device.internetConnected) "ОНЛАЙН" else "НЕТ СЕТИ", device.internetConnected, Modifier.weight(1f))
+                        HudStatusTile("ГОЛОС", if (voice) "АКТИВЕН" else "ОСТАНОВЛЕН", voice, Modifier.weight(1f))
+                        HudStatusTile("ДОСТУП", if (accessibility) "РАЗРЕШЁН" else "ОТКЛЮЧЁН", accessibility, Modifier.weight(1f))
                     }
                 }
             } else {
@@ -1251,17 +1296,42 @@ private fun MetricTile(title: String, value: String, subtitle: String, modifier:
 @Composable
 private fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = Color(0xFF0C202A),
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 22.dp,
-        border = androidx.compose.foundation.BorderStroke(1.6.dp, Color(0xFF35CFE7).copy(alpha = .82f)),
-        modifier = modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(16.dp))
+        color = Color(0xFF071722),
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 15.dp,
+        border = androidx.compose.foundation.BorderStroke(1.15.dp, Color(0xFF38DFF3).copy(alpha = .72f)),
+        modifier = modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(12.dp))
     ) {
-        Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF314A55), Color(0xFF0C202A), Color(0xFF050D13))))
-            .border(1.dp, Color.White.copy(alpha=.07f), RoundedCornerShape(16.dp))
-            .padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Column(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xFF284652), Color(0xFF0B202B), Color(0xFF030A10))))
+                .border(.7.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             content()
+        }
+    }
+}
+
+@Composable
+private fun HudStatusTile(title: String, value: String, ok: Boolean, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.height(58.dp),
+        color = Color(0xFF06141E),
+        shape = RoundedCornerShape(9.dp),
+        shadowElevation = 12.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, (if (ok) Color(0xFF31E98B) else Cyan).copy(alpha = .82f))
+    ) {
+        Column(
+            Modifier.background(Brush.verticalGradient(listOf(Color(0xFF203C49), Color(0xFF06141E), Color(0xFF02070B))))
+                .padding(horizontal = 4.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(title, color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+            Text(value, color = if (ok) Color(0xFF42E69A) else Color(0xFFFFB45C), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -1395,15 +1465,35 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
             Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
             Text("Качество работы и развитие Джарвиса", color = Muted, fontSize = 12.sp)
             if (portrait) {
-                Row(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
-                        AnalyticsMiniPanel("Сильные", strengths.size.toString(), "стороны")
-                    }
-                    JarvisFigure(Modifier.weight(1.15f).fillMaxHeight())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
-                        AnalyticsMiniPanel("Слабые", weaknesses.size.toString(), "стороны")
+                Box(
+                    Modifier.fillMaxWidth()
+                        .shadow(22.dp, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF102631), Color(0xFF040C13), Color.Black)))
+                        .border(1.5.dp, Cyan.copy(alpha = .9f), RoundedCornerShape(22.dp))
+                        .padding(8.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
+                            Text("АНАЛИЗ И РАЗВИТИЕ", color = Color(0xFFBDFBFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(horizontal = 7.dp))
+                            Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().height(290.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
+                                AnalyticsMiniPanel("Сильные стороны", strengths.size.toString(), "подтверждено")
+                            }
+                            JarvisAnalyticsBust(Modifier.weight(1.2f).fillMaxHeight())
+                            Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
+                                AnalyticsMiniPanel("Слабые стороны", weaknesses.size.toString(), "обнаружено")
+                            }
+                        }
                     }
                 }
             } else {
@@ -1464,16 +1554,66 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
 
 @Composable
 private fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
-    Surface(color = Color(0xFF102631), shape = RoundedCornerShape(12.dp), shadowElevation = 18.dp,
-        border = androidx.compose.foundation.BorderStroke(1.6.dp, Cyan.copy(alpha = .92f)),
-        modifier = Modifier.shadow(12.dp, RoundedCornerShape(12.dp))) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF3B5964), Color(0xFF102631), Color(0xFF07141B))))
-            .border(1.dp, Color.White.copy(alpha=.08f), RoundedCornerShape(12.dp)).padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontSize = 10.sp)
-            Text(value, color = Cyan, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(detail, color = Muted, fontSize = 9.sp)
+    Surface(
+        color = Color(0xFF06141E),
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 16.dp,
+        border = androidx.compose.foundation.BorderStroke(1.35.dp, Cyan.copy(alpha = .9f)),
+        modifier = Modifier.fillMaxWidth().height(112.dp).shadow(9.dp, RoundedCornerShape(12.dp))
+    ) {
+        Column(
+            Modifier.background(Brush.verticalGradient(listOf(Color(0xFF284B58), Color(0xFF0B202B), Color(0xFF030A10))))
+                .border(.8.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(12.dp))
+                .padding(7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 11.sp)
+            Text(value, color = Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = Muted, fontSize = 8.sp)
         }
+    }
+}
+
+@Composable
+private fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "analytics-bust")
+    val pulse by transition.animateFloat(.96f, 1.04f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "bust-pulse")
+    Canvas(modifier) {
+        val cx = size.width * .5f
+        val top = size.height * .08f
+        val unit = size.minDimension / 250f
+        val cyan = Color(0xFF3DE5FF)
+        val head = Offset(cx, top + 43f * unit)
+        val hr = 35f * unit * pulse
+        drawCircle(Color(0xFF00BFFF).copy(alpha=.13f), hr*2.7f, head)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF527E8C), Color(0xFF122B3B), Color(0xFF020911)), Offset(head.x-hr*.25f,head.y-hr*.3f),hr*1.35f),hr*1.12f,head)
+        drawCircle(cyan.copy(alpha=.75f),hr*1.12f,head,style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+        // Helmet brow and faceplate.
+        drawArc(Color(0xFF9AF7FF), 205f, 130f, false, Offset(cx-hr*.83f,head.y-hr*.8f), Size(hr*1.66f,hr*1.55f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF04101A),Color(0xFF2C6678),Color(0xFF06131E))),Offset(cx-hr*.58f,head.y-hr*.02f),Size(hr*1.16f,hr*.48f),androidx.compose.ui.geometry.CornerRadius(7f*unit))
+        drawRoundRect(cyan.copy(alpha=.95f),Offset(cx-hr*.42f,head.y+hr*.12f),Size(hr*.26f,2.4f*unit),androidx.compose.ui.geometry.CornerRadius(2f*unit))
+        drawRoundRect(cyan.copy(alpha=.95f),Offset(cx+hr*.16f,head.y+hr*.12f),Size(hr*.26f,2.4f*unit),androidx.compose.ui.geometry.CornerRadius(2f*unit))
+        // Neck and armored chest.
+        drawRoundRect(Color(0xFF173B4C),Offset(cx-10f*unit,head.y+hr*.85f),Size(20f*unit,23f*unit),androidx.compose.ui.geometry.CornerRadius(4f*unit))
+        val chest=androidx.compose.ui.graphics.Path().apply{
+            moveTo(cx-10f*unit,head.y+hr*1.18f);lineTo(cx-48f*unit,head.y+hr*1.52f)
+            lineTo(cx-78f*unit,head.y+hr*2.75f);lineTo(cx-65f*unit,size.height)
+            lineTo(cx+65f*unit,size.height);lineTo(cx+78f*unit,head.y+hr*2.75f)
+            lineTo(cx+48f*unit,head.y+hr*1.52f);lineTo(cx+10f*unit,head.y+hr*1.18f);close()
+        }
+        drawPath(chest,Brush.linearGradient(listOf(Color(0xFF8DAFB8),Color(0xFF183C4E),Color(0xFF030B14)),Offset(cx-size.width*.45f,0f),Offset(cx+size.width*.45f,size.height)))
+        drawPath(chest,cyan.copy(alpha=.85f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        val left=androidx.compose.ui.graphics.Path().apply{moveTo(cx-9f*unit,head.y+hr*1.2f);lineTo(cx-43f*unit,head.y+hr*1.55f);lineTo(cx-30f*unit,head.y+hr*2.3f);lineTo(cx-5f*unit,head.y+hr*2.12f);close()}
+        val right=androidx.compose.ui.graphics.Path().apply{moveTo(cx+9f*unit,head.y+hr*1.2f);lineTo(cx+43f*unit,head.y+hr*1.55f);lineTo(cx+30f*unit,head.y+hr*2.3f);lineTo(cx+5f*unit,head.y+hr*2.12f);close()}
+        drawPath(left,Brush.linearGradient(listOf(Color(0xFFB6DCE2),Color(0xFF214C5D),Color(0xFF06111A))))
+        drawPath(right,Brush.linearGradient(listOf(Color(0xFFB6DCE2),Color(0xFF214C5D),Color(0xFF06111A))))
+        drawCircle(Color(0xFFBDFBFF),4f*unit,Offset(cx,head.y+hr*1.8f))
+        drawCircle(Color(0xFF00DFFF).copy(alpha=.7f),11f*unit,Offset(cx,head.y+hr*1.8f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+        drawLine(cyan.copy(alpha=.6f),Offset(cx,head.y+hr*2.35f),Offset(cx,size.height),1.dp.toPx())
+        // Orbit halo behind shoulders.
+        drawOval(cyan.copy(alpha=.16f),Offset(cx-size.width*.48f,size.height*.68f),Size(size.width*.96f,size.height*.32f),style=androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx()))
+        drawOval(cyan.copy(alpha=.85f),Offset(cx-size.width*.48f,size.height*.68f),Size(size.width*.96f,size.height*.32f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
     }
 }
 
@@ -1488,7 +1628,7 @@ private fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: 
                     Text(if (count == 0) "—" else percent.toString() + "%", color = Cyan, fontSize = 8.sp)
                     val barHeight = if (count == 0) 3.dp else (percent.coerceAtLeast(8) * .48f).dp
                     Box(Modifier.fillMaxWidth().height(barHeight).shadow(6.dp, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFFBDFBFF), Cyan.copy(alpha=if(count==0).18f else .95f), Color(0xFF087B9A)), RoundedCornerShape(topStart=3.dp,topEnd=3.dp)))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFBDFBFF), Cyan.copy(alpha=if(count==0).18f else .95f), Color(0xFF087B9A))), RoundedCornerShape(topStart=3.dp,topEnd=3.dp))
                         .border(.6.dp, Color.White.copy(alpha=.28f), RoundedCornerShape(topStart=3.dp,topEnd=3.dp)))
                     Text(label, color = Muted, fontSize = 8.sp)
                 }
