@@ -91,10 +91,7 @@ jobs:
             adb shell monkey -p com.example.jarvis 1
             sleep 25
             adb logcat -d -t 12000 > artifacts/logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: com.example.jarvis" artifacts/logcat.txt; then
-              echo "Jarvis crashed during emulator startup"
-              exit 1
-            fi
+            python3 -c 'import pathlib,re,sys; data=pathlib.Path("artifacts/logcat.txt").read_text(errors="replace"); crashed=re.search(r"FATAL EXCEPTION|Process: com\\.example\\.jarvis", data) is not None; print("Jarvis crashed during emulator startup" if crashed else "No fatal Jarvis crash found"); sys.exit(1 if crashed else 0)'
             adb shell screencap -p /sdcard/jarvis-home.png
             adb pull /sdcard/jarvis-home.png artifacts/screenshots/jarvis-home.png
             test -s artifacts/screenshots/jarvis-home.png
