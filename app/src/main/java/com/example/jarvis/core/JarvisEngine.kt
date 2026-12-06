@@ -297,33 +297,44 @@ class JarvisEngine(
             "Создано подзадач: ${specs.size}. Проверяются зависимости и возможность параллельного запуска.")
         val cloudModels = availableModels.distinct()
         val localInferenceGate = Semaphore(1)
-        val execution = TaskOrchestrator.execute(specs) { subtask ->
+        val execution = TaskOrchestrator.execute(specs, maxAttempts = 2) { subtask, attempt ->
             val prompt = listOf(
                 LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
-                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
+                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\\nВАША ПОДЗАДАЧА: ${subtask.description}")
             )
-            // Assignment is made by the coordinator. Rotate enabled providers to
-            // distribute independent work; never activate a disabled provider.
-            val model = chooseCloudModels(subtask.description, cloudModels, localUnavailable = false).firstOrNull()
-            val moduleId = if (model == null) "gemma-local-subtask-${subtask.id}" else "cloud-${model.name.lowercase(Locale.ROOT)}-${subtask.id}"
+            // Coordinator selects a primary provider and one independent fallback.
+            // A retry never reuses a failed cloud provider when another is enabled.
+            val selectedCloud = chooseCloudModels(subtask.description, cloudModels, localUnavailable = false)
+            val localReady = runCatching { localModel.isReady() }.getOrDefault(false)
+            val candidates: List<CloudModel?> = when {
+                selectedCloud.isNotEmpty() -> selectedCloud.take(2).map { it as CloudModel? } +
+                    if (selectedCloud.size < 2 && localReady) listOf(null) else emptyList()
+                else -> listOf(null)
+            }
+            val model = candidates.getOrNull(attempt - 1)
+                ?: throw IllegalStateException("Нет резервной модели для повторной попытки.")
+            val moduleId = if (model == null) "gemma-local-subtask-${subtask.id}-try$attempt"
+                else "cloud-${model.name.lowercase(Locale.ROOT)}-${subtask.id}-try$attempt"
             val capability = if (model == null) CoordinatorCapability.LOCAL_REASONING else CoordinatorCapability.CLOUD_REASONING
             authority.grantToModule(moduleId, taskId, setOf(capability))
             check(authority.isAllowed(moduleId, taskId, capability))
-            repository.recordAuditEvent(taskId, "subtask_started", moduleId, "Начата подзадача ${subtask.id}.")
+            repository.recordAuditEvent(taskId, "subtask_started", moduleId,
+                "Подзадача ${subtask.id}, попытка $attempt из 2.")
             try {
                 val answer = if (model != null) {
                     llmClient.ask(model, prompt)
                 } else {
-                    // Local model engines may not support concurrent inference.
                     localInferenceGate.withPermit {
-                        localModel.generate(prompt.joinToString("\n") { it.content })
-                    } ?: throw IllegalStateException("Нет доступной модели для подзадачи.")
+                        localModel.generate(prompt.joinToString("\\n") { it.content })
+                    } ?: throw IllegalStateException("Локальная модель недоступна.")
                 }
                 if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой результат.")
-                repository.recordAuditEvent(taskId, "subtask_completed", moduleId, "Подзадача ${subtask.id} завершена.", true)
+                repository.recordAuditEvent(taskId, "subtask_completed", moduleId,
+                    "Подзадача ${subtask.id} завершена.", true)
                 answer
             } catch (error: Exception) {
-                repository.recordAuditEvent(taskId, "subtask_failed", moduleId, error.message ?: error.javaClass.simpleName, false)
+                repository.recordAuditEvent(taskId, "subtask_attempt_failed", moduleId,
+                    "Подзадача ${subtask.id}, попытка $attempt: ${error.message ?: error.javaClass.simpleName}", false)
                 throw error
             }
         }
