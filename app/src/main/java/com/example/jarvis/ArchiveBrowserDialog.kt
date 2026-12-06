@@ -171,8 +171,12 @@ internal fun ArchiveBrowserDialog(
                                 onClick = {
                                     drawerFilter = item
                                     drawerMenuOpen = false
-                                    if (item == "Важное") openedCabinet = "IMPORTANT"
-                                    else openedCabinet = "CALL"
+                                    selectedContact = null
+                                    openedCabinet = when (item) {
+                                        "Важное" -> "IMPORTANT"
+                                        "По контакту" -> "CALL"
+                                        else -> "DAY"
+                                    }
                                 }
                             )
                         }
@@ -225,15 +229,13 @@ internal fun ArchiveBrowserDialog(
             "IMPORTANT" -> importantEntries
             "CALL" -> entries.filter { it.category == "CALL" }
             "NIGHT" -> dateEntries.filter { it.category == "NIGHT" }
-            else -> dateEntries.filter { it.category in setOf("DAY", "NOTE") }
+            else -> dateEntries.filter { it.category in setOf("DAY", "NOTE", "CALL") }
         }
         val visible = when {
             mode == "IMPORTANT" -> source
             mode == "CALL" && drawerFilter == "По контакту" && selectedContact != null ->
                 source.filter { it.contactName == selectedContact }
-            mode == "CALL" -> source.filter {
-                Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == selectedDate
-            }
+            mode == "CALL" -> source
             else -> source
         }.sortedByDescending { it.createdAt }
 
@@ -247,6 +249,7 @@ internal fun ArchiveBrowserDialog(
                             "IMPORTANT" -> "Важное"
                             "CALL" -> "Записи звонков"
                             "NIGHT" -> "Ночной архив"
+                            "DAY" -> "Архив за дату"
                             else -> "Дневной архив"
                         },
                         color = ArchiveCyan, fontWeight = FontWeight.Bold
