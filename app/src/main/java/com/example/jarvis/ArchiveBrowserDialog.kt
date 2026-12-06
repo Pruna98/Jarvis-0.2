@@ -193,6 +193,29 @@ internal fun ArchiveBrowserDialog(
             val horizon = size.height * .83f
             val cx = size.width * .5f
             drawRect(Brush.verticalGradient(listOf(Color(0xFF02070B), Color(0xFF06131B), Color(0xFF020609))))
+            val wallDepth = minOf(size.width, size.height) * .075f
+            val wallTop = size.height * .055f
+            val wallBottom = size.height * .84f
+            val leftWall = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, 0f)
+                lineTo(wallDepth, wallTop)
+                lineTo(wallDepth, wallBottom)
+                lineTo(0f, wallBottom)
+                close()
+            }
+            val rightWall = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width, 0f)
+                lineTo(size.width - wallDepth, wallTop)
+                lineTo(size.width - wallDepth, wallBottom)
+                lineTo(size.width, wallBottom)
+                close()
+            }
+            drawPath(leftWall, Brush.horizontalGradient(listOf(Color(0xFF142B35), Color(0xFF03090E))))
+            drawPath(rightWall, Brush.horizontalGradient(listOf(Color(0xFF03090E), Color(0xFF142B35))))
+            drawPath(leftWall, ArchiveCyan.copy(alpha = .5f), style = Stroke(1.4.dp.toPx()))
+            drawPath(rightWall, ArchiveCyan.copy(alpha = .5f), style = Stroke(1.4.dp.toPx()))
+            drawLine(ArchiveGold.copy(alpha = .72f), Offset(wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
+            drawLine(ArchiveCyan.copy(alpha = .72f), Offset(size.width - wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(size.width - wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
             for (i in 0..16) {
                 val x = size.width * i / 16f
                 drawLine(Color(0xFF145264).copy(alpha=.34f), Offset(cx + (x-cx)*.1f,horizon), Offset(x,size.height), .8.dp.toPx())
@@ -232,11 +255,9 @@ internal fun ArchiveBrowserDialog(
                 Text("×", color = ArchiveCyan, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 10.dp))
             }
 
-            ArchiveModeCoreHeader(
-                compact = compact,
-                dayCount = dateEntries.count { it.category == "DAY" },
-                nightCount = dateEntries.count { it.category == "NIGHT" },
-                selectedMode = selectedMode,
+            ArchiveShelf(
+                date = selectedDate,
+                selected = true,
                 onDay = { selectedMode = "DAY"; selectedFilter = "Все" },
                 onNight = { selectedMode = "NIGHT"; selectedFilter = "Все" }
             )
