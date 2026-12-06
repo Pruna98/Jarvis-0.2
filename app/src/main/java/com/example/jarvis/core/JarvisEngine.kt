@@ -137,7 +137,7 @@ class JarvisEngine(
             Не начинайте фоновые действия на основании догадок о намерениях пользователя. Анализировать и готовить решение можно самостоятельно, но действия на устройстве выполняются только после явной команды пользователя. Любое предложенное действие показывайте пользователю до выполнения; модель не может сама подтвердить своё предложение.
             Не выполняйте платежи, покупки, отправку сообщений, удаление данных, публикации, ввод паролей и кодов.
             Если не знаете точный packageName приложения, не создавайте действие open_app.
-            Верните только JSON: {"message":"ответ и обоснование","actions":[],"alternatives":[]}.
+            Верните только JSON: {"message":"краткий общий план","subtasks":[{"id":"task_1","description":"конкретная самостоятельная часть работы","dependsOn":[]}],"actions":[],"alternatives":[]}. Если задача простая или её нельзя безопасно разделить, верните пустой массив subtasks. Разделяйте только действительно независимые части; зависимые части указывайте через dependsOn. Не более 8 подзадач. Не включайте в подзадачи действия на устройстве.
             Типы действий: open_app(packageName), tap_text(text), input_text(text), back, home.
             Максимум """ + MAX_PLANNED_ACTIONS + """ действий. При отсутствии безопасных действий верните пустой массив.
         """.trimIndent() + "\n\n" + com.example.jarvis.ai.Ste80WritingGuide.PROMPT
@@ -227,7 +227,8 @@ class JarvisEngine(
 
         repository.recordAuditEvent(taskId, "model_selection", "coordinator", "Выбраны облачные модели: " + selected.joinToString { it.name } + ". GPT включается только по настройке пользователя.")
         repository.recordAuditEvent(taskId, "planning_completed", "coordinator", "Локальный ответ: ${if (localAnswer != null) "получен" else "недоступен"}; облачных ответов: ${cloudAnswers.size}.", localAnswer != null || cloudAnswers.isNotEmpty())
-        val parsed = parsePlannerResponse(finalRaw, taskId)
+        val orchestratedRaw = executeDecomposedSubtasks(finalRaw, currentGoal, taskId, available)
+        val parsed = parsePlannerResponse(orchestratedRaw, taskId)
         val message = parsed.first
         val actions = parsed.second
         repository.recordAuditEvent(
@@ -259,6 +260,86 @@ class JarvisEngine(
             resultNote = if (actions.isEmpty()) "План предложен; действий для выполнения нет" else "Ожидает выполнения и оценки пользователя"
         )
         return JarvisEngineResponse(message, actions)
+    }
+
+
+    /**
+     * Executes only coordinator-approved subtasks. Dependencies are resolved by
+     * TaskOrchestrator; independent tasks run concurrently. Models receive only
+     * their assigned subtask, never archive or Room contents.
+     */
+    private suspend fun executeDecomposedSubtasks(
+        plannerRaw: String,
+        originalGoal: String,
+        taskId: String,
+        availableModels: List<CloudModel>
+    ): String {
+        val cleaned = plannerRaw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val plan = try { JSONObject(cleaned) } catch (_: Exception) { return plannerRaw }
+        val subtasksJson = plan.optJSONArray("subtasks") ?: return plannerRaw
+        if (subtasksJson.length() == 0) return plannerRaw
+
+        val specs = mutableListOf<CoordinatorSubtask>()
+        for (i in 0 until minOf(subtasksJson.length(), 8)) {
+            val item = subtasksJson.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            val description = item.optString("description").trim()
+            if (!id.matches(Regex("[A-Za-z0-9_-]{1,40}")) || description.isBlank() || description.length > 2000) continue
+            val dependencies = item.optJSONArray("dependsOn") ?: JSONArray()
+            val dependsOn = (0 until dependencies.length()).map { dependencies.optString(it) }.filter { it.isNotBlank() }
+            specs += CoordinatorSubtask(id, description, dependsOn)
+        }
+        if (specs.isEmpty()) return plannerRaw
+
+        repository.recordAuditEvent(taskId, "task_decomposed", "coordinator",
+            "Создано подзадач: ${specs.size}. Проверяются зависимости и возможность параллельного запуска.")
+        val cloudModels = availableModels.distinct()
+        val execution = TaskOrchestrator.execute(specs) { subtask ->
+            val prompt = listOf(
+                LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
+                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
+            )
+            // Assignment is made by the coordinator. Rotate enabled providers to
+            // distribute independent work; never activate a disabled provider.
+            val model = cloudModels.getOrNull((specs.indexOfFirst { it.id == subtask.id }).coerceAtLeast(0) % (cloudModels.size.coerceAtLeast(1)))
+            val moduleId = if (model == null) "gemma-local-subtask-${subtask.id}" else "cloud-${model.name.lowercase(Locale.ROOT)}-${subtask.id}"
+            val capability = if (model == null) CoordinatorCapability.LOCAL_REASONING else CoordinatorCapability.CLOUD_REASONING
+            authority.grantToModule(moduleId, taskId, setOf(capability))
+            check(authority.isAllowed(moduleId, taskId, capability))
+            repository.recordAuditEvent(taskId, "subtask_started", moduleId, "Начата подзадача ${subtask.id}.")
+            try {
+                val answer = if (model != null) {
+                    llmClient.ask(model, prompt)
+                } else {
+                    // Local model engines may not support concurrent inference.
+                    localModel.generate(prompt.joinToString("\n") { it.content })
+                        ?: throw IllegalStateException("Нет доступной модели для подзадачи.")
+                }
+                if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой результат.")
+                repository.recordAuditEvent(taskId, "subtask_completed", moduleId, "Подзадача ${subtask.id} завершена.", true)
+                answer
+            } catch (error: Exception) {
+                repository.recordAuditEvent(taskId, "subtask_failed", moduleId, error.message ?: error.javaClass.simpleName, false)
+                throw error
+            }
+        }
+
+        val resultsText = execution.joinToString("\n\n") { result ->
+            "${result.id} [${result.status}]: ${result.output ?: result.error.orEmpty()}"
+        }
+        val synthesisPrompt = """
+            Вы — локальный координатор Джарвиса. Объедините результаты подзадач в один ответ на исходную цель.
+            Учитывайте только успешно выполненные результаты. Укажите, если часть работы не выполнена или заблокирована.
+            Устраните противоречия, не выдавайте предположения за факты. Сохраните исходные безопасные действия из плана.
+            Верните только JSON с полями message, actions, alternatives.
+        """.trimIndent() + "\nИСХОДНАЯ ЦЕЛЬ: $originalGoal\nПЕРВИЧАЛЬНЫЙ ПЛАН: ${plan.optString("message")}\nРЕЗУЛЬТАТЫ:\n$resultsText"
+        val synthesized = try { localModel.generate(synthesisPrompt) } catch (_: Exception) { null }
+        val fallback = JSONObject()
+            .put("message", plan.optString("message") + "\n\nРезультаты выполнения частей:\n" + resultsText)
+            .put("actions", plan.optJSONArray("actions") ?: JSONArray())
+            .put("alternatives", plan.optJSONArray("alternatives") ?: JSONArray())
+            .toString()
+        return synthesized?.takeIf { it.isNotBlank() } ?: fallback
     }
 
     private fun chooseCloudModels(goal: String, available: List<CloudModel>, localUnavailable: Boolean): List<CloudModel> {
