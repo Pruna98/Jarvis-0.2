@@ -2,6 +2,7 @@ package com.example.jarvis.archive
 
 import android.content.Context
 import com.example.jarvis.ai.LocalModelEngine
+import com.example.jarvis.ai.Ste80WritingGuide
 import com.example.jarvis.database.ArchiveEntryEntity
 import com.example.jarvis.database.JarvisRepository
 import java.security.MessageDigest
@@ -82,7 +83,7 @@ class NightArchiveAnalyzer(
 
                 ИСТОЧНИКИ:
                 $sourceText
-            """.trimIndent()
+            """.trimIndent() + "\n\n" + Ste80WritingGuide.PROMPT
             val result = try {
                 localModel.generate(prompt)?.trim()?.takeIf { it.isNotBlank() }
             } catch (_: Exception) { null }
@@ -182,7 +183,7 @@ class NightArchiveAnalyzer(
                     
                     ЛОКАЛЬНЫЕ ДАННЫЕ:
                     $actionSource
-                """.trimIndent()
+                """.trimIndent() + "\n\n" + Ste80WritingGuide.PROMPT
                 val actionResult = try {
                     localModel.generate(actionPrompt)?.trim()?.takeIf { it.isNotBlank() }
                 } catch (_: Exception) { null }
