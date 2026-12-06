@@ -691,44 +691,60 @@ internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
     busy: Boolean, pulse: Float, onSend: () -> Unit
 ) {
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Color.Black)
+    ) {
+        val portrait = maxHeight >= maxWidth
+        MainBackgroundVisual(pulse, portrait, Modifier.fillMaxSize())
+
         Column(
-            Modifier.fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .padding(top = 12.dp, bottom = 16.dp),
+            modifier = Modifier.fillMaxSize()
+                .padding(horizontal = if (portrait) 24.dp else 32.dp)
+                .padding(top = if (portrait) 12.dp else 8.dp, bottom = if (portrait) 16.dp else 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Bottom
         ) {
             if (messages.isNotEmpty() || busy) {
                 LazyColumn(
-                    Modifier.fillMaxWidth().heightIn(max = 300.dp).weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxWidth()
+                        .widthIn(max = if (portrait) 900.dp else 760.dp)
+                        .heightIn(max = if (portrait) 300.dp else 116.dp)
+                        .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(if (portrait) 12.dp else 6.dp)
                 ) {
                     items(messages) { msg ->
                         val speaker = if (msg.role == "Вы") "Ты" else msg.role
                         Text(
                             "$speaker: ${msg.content}",
                             color = Color(0xFFF3F8FC),
-                            fontSize = 17.sp,
-                            lineHeight = 23.sp
+                            fontSize = if (portrait) 17.sp else 14.sp,
+                            lineHeight = if (portrait) 23.sp else 18.sp
                         )
                     }
                     if (busy) item {
                         Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 14.sp)
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (portrait) 24.dp else 10.dp))
             } else {
                 Spacer(Modifier.weight(1f))
             }
+
             Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .widthIn(max = if (portrait) 900.dp else 760.dp)
+                    .heightIn(min = if (portrait) 68.dp else 56.dp),
                 color = Color.Black.copy(alpha = .82f),
                 shape = RoundedCornerShape(32.dp),
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, Cyan)
             ) {
                 Row(
-                    Modifier.padding(start = 18.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                    Modifier.padding(
+                        start = if (portrait) 18.dp else 16.dp,
+                        end = 8.dp,
+                        top = 5.dp,
+                        bottom = 5.dp
+                    ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BasicTextField(
@@ -738,14 +754,14 @@ internal fun MainPage(
                         enabled = !busy,
                         singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(
-                            color = Color.White, fontSize = 17.sp
+                            color = Color.White, fontSize = if (portrait) 17.sp else 15.sp
                         ),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                         decorationBox = { inner ->
                             if (input.isBlank()) Text(
                                 "Введите сообщение...",
                                 color = Color(0xFFB8C6D0),
-                                fontSize = 17.sp
+                                fontSize = if (portrait) 17.sp else 15.sp
                             )
                             inner()
                         }
@@ -763,13 +779,14 @@ internal fun MainPage(
 }
 
 @Composable
-private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
+private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val cx = w * .5f
-        val cy = h * .255f
-        val r = w * .285f
+        val shortSide = minOf(w, h)
+        val cy = h * if (portrait) .255f else .37f
+        val r = shortSide * if (portrait) .285f else .34f
         drawRect(Color.Black)
         drawRect(
             brush = Brush.verticalGradient(
@@ -821,7 +838,7 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF19CFFF).copy(alpha = .35f), Color.Transparent), Offset(cx, cy), r * .42f), r * .42f, Offset(cx, cy))
         drawCircle(Color.White, r * .055f, Offset(cx, cy))
         // Perspective floor and horizon.
-        val horizon = h * .62f
+        val horizon = h * if (portrait) .62f else .73f
         drawLine(Color(0xFF0B536C).copy(alpha = .5f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
         drawLine(Color(0xFF0B536C).copy(alpha = .22f), Offset(0f, horizon + 8.dp.toPx()), Offset(w, horizon + 8.dp.toPx()), .7.dp.toPx())
         for (i in 0..16) {
