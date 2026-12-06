@@ -32,7 +32,11 @@ internal fun extractCommandAfterWakeWord(recognizedText: String): String? {
         before.isBlank() -> after.trimStart(*punctuation).trim()
         after.isBlank() -> before.trimEnd(*punctuation).trim()
         else -> before.trimEnd(*punctuation).trim() + " " + after.trimStart(*punctuation).trim()
-    }.replace(Regex("\\s+"), " ").trim()
+    }.replace(Regex("\\s+"), " ")
+        .trim()
+        .lowercase(Locale.ROOT)
+        .trim(*punctuation)
+        .trim()
     return command.takeIf { it.isNotBlank() }
 }
 
