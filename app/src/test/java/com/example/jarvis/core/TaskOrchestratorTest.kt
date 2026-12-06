@@ -61,7 +61,7 @@ class TaskOrchestratorTest {
 
     @Test
     fun failedBranchDoesNotStopIndependentBranchAndBlocksDescendants() = runBlocking {
-        val invoked = mutableSetOf<String>()
+        val invoked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val results = TaskOrchestrator.execute(
             listOf(
                 CoordinatorSubtask("broken", "Падающая ветвь"),
