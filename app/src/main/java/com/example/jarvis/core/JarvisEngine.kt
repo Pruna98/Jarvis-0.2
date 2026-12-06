@@ -331,7 +331,7 @@ class JarvisEngine(
                     llmClient.ask(model, prompt)
                 } else {
                     localInferenceGate.withPermit {
-                        localModel.generate(prompt.joinToString("\\n") { it.content })
+                        localModel.generate(prompt.joinToString("\n") { it.content })
                     } ?: throw IllegalStateException("Локальная модель недоступна.")
                 }
                 if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой результат.")
