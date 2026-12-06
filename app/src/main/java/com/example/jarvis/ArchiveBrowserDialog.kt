@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -279,7 +280,7 @@ internal fun ArchiveBrowserDialog(
             }
 
             Box(
-                Modifier.fillMaxWidth().weight(1f).shadow(16.dp, RoundedCornerShape(15.dp))
+                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)).shadow(16.dp, RoundedCornerShape(15.dp))
                     .clip(RoundedCornerShape(15.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
                     .border(1.2.dp, ArchiveCyan.copy(alpha=.75f), RoundedCornerShape(15.dp))
