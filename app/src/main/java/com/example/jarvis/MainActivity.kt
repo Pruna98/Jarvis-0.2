@@ -628,7 +628,7 @@ private fun JarvisDashboard(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, onSend)
+                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend)
                 else -> AnalyticsPage(messages, onRate)
             }
         }
@@ -689,90 +689,156 @@ private fun JarvisDashboard(
 @Composable
 internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
-    busy: Boolean, pulse: Float, onSend: () -> Unit
+    busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit
 ) {
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Black)
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight >= maxWidth
         MainBackgroundVisual(pulse, portrait, Modifier.fillMaxSize())
-
-        Column(
-            modifier = Modifier.fillMaxSize()
-                .padding(horizontal = if (portrait) 24.dp else 32.dp)
-                .padding(top = if (portrait) 12.dp else 8.dp, bottom = if (portrait) 16.dp else 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            if (messages.isNotEmpty() || busy) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth()
-                        .widthIn(max = if (portrait) 900.dp else 760.dp)
-                        .heightIn(max = if (portrait) 300.dp else 116.dp)
-                        .weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(if (portrait) 12.dp else 6.dp)
-                ) {
-                    items(messages) { msg ->
-                        val speaker = if (msg.role == "Вы") "Ты" else msg.role
-                        Text(
-                            "$speaker: ${msg.content}",
-                            color = Color(0xFFF3F8FC),
-                            fontSize = if (portrait) 17.sp else 14.sp,
-                            lineHeight = if (portrait) 23.sp else 18.sp
-                        )
-                    }
-                    if (busy) item {
-                        Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 14.sp)
-                    }
-                }
-                Spacer(Modifier.height(if (portrait) 24.dp else 10.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth()
-                    .widthIn(max = if (portrait) 900.dp else 760.dp)
-                    .heightIn(min = if (portrait) 68.dp else 56.dp),
-                color = Color.Black.copy(alpha = .82f),
-                shape = RoundedCornerShape(32.dp),
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, Cyan)
+        if (portrait) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 12.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    Modifier.padding(
-                        start = if (portrait) 18.dp else 16.dp,
-                        end = 8.dp,
-                        top = 5.dp,
-                        bottom = 5.dp
-                    ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BasicTextField(
-                        value = input,
-                        onValueChange = onInputChange,
-                        modifier = Modifier.weight(1f).padding(vertical = 10.dp),
-                        enabled = !busy,
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = Color.White, fontSize = if (portrait) 17.sp else 15.sp
-                        ),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-                        decorationBox = { inner ->
-                            if (input.isBlank()) Text(
-                                "Введите сообщение...",
-                                color = Color(0xFFB8C6D0),
-                                fontSize = if (portrait) 17.sp else 15.sp
-                            )
-                            inner()
-                        }
-                    )
-                    IconButton(
-                        onClick = onSend,
-                        enabled = !busy && input.isNotBlank()
+                Text(
+                    "Джарвис",
+                    color = Color(0xFFE9FCFF),
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.5.sp
+                )
+                Spacer(Modifier.weight(1f))
+                VoiceWaveform(pulse, voiceRunning, Modifier.width(190.dp).height(34.dp))
+                VoiceStatusHud(voiceRunning)
+                Spacer(Modifier.weight(.7f))
+                if (messages.isNotEmpty() || busy) {
+                    LazyColumn(
+                        Modifier.fillMaxWidth().widthIn(max = 680.dp).heightIn(max = 210.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("➤", color = if (!busy && input.isNotBlank()) Cyan else Color(0xFF65747B), fontSize = 25.sp)
+                        items(messages) { msg ->
+                            val speaker = if (msg.role == "Вы") "Ты" else msg.role
+                            Text("$speaker: ${msg.content}", color = Color(0xFFF3F8FC), fontSize = 15.sp, lineHeight = 21.sp)
+                        }
+                        if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 13.sp) }
                     }
+                    Spacer(Modifier.height(14.dp))
                 }
+                MainCommandInput(input, onInputChange, busy, onSend, true)
+            }
+        } else {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 26.dp).padding(top = 8.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                Column(
+                    Modifier.weight(.9f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Джарвис", color = Color(0xFFE9FCFF), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Spacer(Modifier.weight(1f))
+                    VoiceWaveform(pulse, voiceRunning, Modifier.width(170.dp).height(28.dp))
+                    VoiceStatusHud(voiceRunning)
+                    Spacer(Modifier.weight(1f))
+                }
+                Column(
+                    Modifier.weight(1.1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    if (messages.isNotEmpty() || busy) {
+                        LazyColumn(
+                            Modifier.fillMaxWidth().weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(messages) { msg ->
+                                val speaker = if (msg.role == "Вы") "Ты" else msg.role
+                                Text("$speaker: ${msg.content}", color = Color(0xFFF3F8FC), fontSize = 14.sp, lineHeight = 18.sp)
+                            }
+                            if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 12.sp) }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    MainCommandInput(input, onInputChange, busy, onSend, false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceStatusHud(voiceRunning: Boolean) {
+    Row(
+        Modifier.padding(top = 8.dp).clip(RoundedCornerShape(24.dp))
+            .background(Color(0xCC020A10)).border(1.dp, Cyan.copy(alpha = .8f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("●", color = if (voiceRunning) Color(0xFF42E69A) else Color(0xFFFFB45C), fontSize = 10.sp)
+        Text(
+            if (voiceRunning) "Слушаю · ожидание «Джарвис»" else "Голосовой сервис остановлен",
+            color = Color(0xFFD8F8FC), fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun VoiceWaveform(pulse: Float, active: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val count = 27
+        val gap = size.width * .018f
+        val barWidth = (size.width - gap * (count - 1)) / count
+        repeat(count) { index ->
+            val wave = kotlin.math.abs(kotlin.math.sin(index * .48f + pulse * 1.8f))
+            val envelope = 0.22f + 0.78f * wave
+            val barHeight = size.height * envelope * if (active) 1f else .38f
+            val x = index * (barWidth + gap)
+            drawRoundRect(
+                color = Cyan.copy(alpha = if (active) .55f + .4f * envelope else .22f),
+                topLeft = Offset(x, (size.height - barHeight) / 2f),
+                size = Size(barWidth, barHeight),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MainCommandInput(
+    input: String,
+    onInputChange: (String) -> Unit,
+    busy: Boolean,
+    onSend: () -> Unit,
+    portrait: Boolean
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().widthIn(max = if (portrait) 680.dp else 760.dp)
+            .heightIn(min = if (portrait) 58.dp else 52.dp),
+        color = Color.Black.copy(alpha = .84f),
+        shape = RoundedCornerShape(30.dp),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, Cyan)
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 7.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = input,
+                onValueChange = onInputChange,
+                modifier = Modifier.weight(1f).padding(vertical = 9.dp),
+                enabled = !busy,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = if (portrait) 16.sp else 14.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                decorationBox = { inner ->
+                    if (input.isBlank()) Text("Введите команду...", color = Color(0xFFB8C6D0), fontSize = if (portrait) 16.sp else 14.sp)
+                    inner()
+                }
+            )
+            IconButton(onClick = onSend, enabled = !busy && input.isNotBlank()) {
+                Text("➤", color = if (!busy && input.isNotBlank()) Cyan else Color(0xFF65747B), fontSize = 24.sp)
             }
         }
     }
@@ -784,6 +850,7 @@ private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modi
         val w = size.width
         val h = size.height
         val cx = w * .5f
+        val coreX = if (portrait) cx else w * .32f
         val shortSide = minOf(w, h)
         val cy = h * if (portrait) .255f else .37f
         val r = shortSide * if (portrait) .285f else .34f
@@ -797,20 +864,20 @@ private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modi
             topLeft = Offset(0f, h * .52f), size = Size(w, h * .48f)
         )
         // Atmospheric bloom behind the core.
-        drawCircle(Brush.radialGradient(listOf(Color(0x9900CFFF), Color(0x33006DAD), Color.Transparent), Offset(cx, cy), r * 2.0f), r * 2f, Offset(cx, cy))
+        drawCircle(Brush.radialGradient(listOf(Color(0x9900CFFF), Color(0x33006DAD), Color.Transparent), Offset(coreX, cy), r * 2.0f), r * 2f, Offset(coreX, cy))
         // Spherical shell: dark glass body, rim light and directional specular highlight.
         drawCircle(Brush.radialGradient(
             0f to Color(0xFF123C58), .46f to Color(0xFF061B2C),
             .82f to Color(0xFF020A12), 1f to Color(0xFF001018),
-            center = Offset(cx - r * .24f, cy - r * .3f), radius = r * 1.18f
-        ), r, Offset(cx, cy))
-        drawCircle(Brush.radialGradient(listOf(Color(0xAA19CFFF), Color(0x3320AFFF), Color.Transparent), Offset(cx - r * .22f, cy - r * .28f), r * .92f), r * .92f, Offset(cx, cy))
-        drawCircle(Color(0xFF39DFFF).copy(alpha = .72f), r * .985f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-        drawCircle(Color(0xFFB7F8FF).copy(alpha = .38f), r * .94f, Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+            center = Offset(coreX - r * .24f, cy - r * .3f), radius = r * 1.18f
+        ), r, Offset(coreX, cy))
+        drawCircle(Brush.radialGradient(listOf(Color(0xAA19CFFF), Color(0x3320AFFF), Color.Transparent), Offset(coreX - r * .22f, cy - r * .28f), r * .92f), r * .92f, Offset(coreX, cy))
+        drawCircle(Color(0xFF39DFFF).copy(alpha = .72f), r * .985f, Offset(coreX, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        drawCircle(Color(0xFFB7F8FF).copy(alpha = .38f), r * .94f, Offset(coreX, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
         // Hexagonal surface mesh follows the sphere contour.
         val hexSize = r * .105f
         for (row in -10..10) for (col in -10..10) {
-            val x = cx + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
+            val x = coreX + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
             val y = cy + row * hexSize * 1.5f
             val dx = (x - cx) / r
             val dy = (y - cy) / r
@@ -830,13 +897,13 @@ private fun MainBackgroundVisual(pulse: Float, portrait: Boolean, modifier: Modi
         }
         // Three orbital rings, with a brighter near-side arc.
         listOf(-12f, 18f, 72f).forEachIndexed { index, angle ->
-            rotate(angle + if (index == 1) pulse * 1.5f else 0f, Offset(cx, cy)) {
-                drawOval(Color(0xFF56E9FF).copy(alpha = .12f), Offset(cx - r * 1.32f, cy - r * .36f), Size(r * 2.64f, r * .72f), style = androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx()))
-                drawOval(Color(0xFF67ECFF).copy(alpha = .96f), Offset(cx - r * 1.28f, cy - r * .34f), Size(r * 2.56f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke((2.3f + index * .35f).dp.toPx()))
+            rotate(angle + if (index == 1) pulse * 1.5f else 0f, Offset(coreX, cy)) {
+                drawOval(Color(0xFF56E9FF).copy(alpha = .12f), Offset(coreX - r * 1.32f, cy - r * .36f), Size(r * 2.64f, r * .72f), style = androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx()))
+                drawOval(Color(0xFF67ECFF).copy(alpha = .96f), Offset(coreX - r * 1.28f, cy - r * .34f), Size(r * 2.56f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke((2.3f + index * .35f).dp.toPx()))
             }
         }
-        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF19CFFF).copy(alpha = .35f), Color.Transparent), Offset(cx, cy), r * .42f), r * .42f, Offset(cx, cy))
-        drawCircle(Color.White, r * .055f, Offset(cx, cy))
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF19CFFF).copy(alpha = .35f), Color.Transparent), Offset(coreX, cy), r * .42f), r * .42f, Offset(coreX, cy))
+        drawCircle(Color.White, r * .055f, Offset(coreX, cy))
         // Perspective floor and horizon.
         val horizon = h * if (portrait) .62f else .73f
         drawLine(Color(0xFF0B536C).copy(alpha = .5f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
