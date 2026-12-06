@@ -1,5 +1,16 @@
 package com.example.jarvis.voice
 
+internal fun extractCommandAfterWakeWord(recognizedText: String): String? {
+    val wakeWord = Regex("(?<![\\\\p{L}\\\\p{N}])джарвис(?![\\\\p{L}\\\\p{N}])", RegexOption.IGNORE_CASE)
+    val match = wakeWord.find(recognizedText) ?: return null
+    val command = (recognizedText.substring(0, match.range.first) +
+        " " + recognizedText.substring(match.range.last + 1))
+        .trim()
+        .trim(',', '.', '!', '?', ':', ';', '—', '-')
+        .trim()
+    return command.takeIf { it.isNotBlank() }
+}
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -180,14 +191,8 @@ class JarvisVoiceService : Service() {
     }
 
     private fun processRecognizedSpeech(recognizedText: String) {
-        val normalized = recognizedText.lowercase(Locale("ru", "RU")).trim()
-        if (!normalized.startsWith(WAKE_WORD)) {
-            scheduleRestart(RETRY_BASE_MS)
-            return
-        }
-        val command = normalized.removePrefix(WAKE_WORD).trim()
-            .trimStart(',', '.', '!', '?', ':', ';', '—', '-')
-        if (command.isBlank()) {
+        val command = extractCommandAfterWakeWord(recognizedText)
+        if (command == null) {
             scheduleRestart(RETRY_BASE_MS)
             return
         }
