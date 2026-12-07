@@ -79,6 +79,38 @@ class JarvisRepository(
     suspend fun getRecentInteractions(limit: Int = 30): List<InteractionEntity> = dao.getRecentInteractions(limit)
     suspend fun clearInteractions() = dao.clearInteractions()
 
+
+    suspend fun claimNightAnalysisBatch(fingerprint: String): Boolean {
+        val now = System.currentTimeMillis()
+        return dao.claimNightAnalysisBatch(
+            fingerprint = fingerprint,
+            now = now,
+            leaseUntil = now + 60L * 60L * 1000L
+        )
+    }
+
+    suspend fun completeNightAnalysisBatch(
+        fingerprint: String,
+        title: String,
+        content: String,
+        createdAt: Long = System.currentTimeMillis()
+    ): Long {
+        ensureArchiveEncryption()
+        val entry = encryptEntry(
+            ArchiveEntryEntity(
+                category = "NIGHT",
+                title = title.trim(),
+                content = content,
+                createdAt = createdAt
+            )
+        )
+        return dao.completeNightAnalysisBatch(fingerprint, entry, System.currentTimeMillis())
+    }
+
+    suspend fun failNightAnalysisBatch(fingerprint: String) {
+        dao.failNightAnalysisBatch(fingerprint, System.currentTimeMillis())
+    }
+
     suspend fun addArchiveEntry(
         category: String,
         title: String,
