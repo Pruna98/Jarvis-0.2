@@ -33,7 +33,7 @@ class JarvisDiagnosticsProvider : ContentProvider() {
         val cursor = MatrixCursor(columns)
         val app = context?.applicationContext as? JarvisApplication
         val state: Map<String, Boolean> = app?.diagnosticInitializationState() ?: emptyMap<String, Boolean>()
-        cursor.addRow(arrayOf(
+        cursor.addRow(arrayOf<Any?>(
             1,
             BuildConfig.VERSION_NAME,
             if (state["engine_ready"] == true) 1 else 0,
