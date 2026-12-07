@@ -57,3 +57,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Write verified build evidence
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p app/build/outputs/evidence
+          cat > app/build/outputs/evidence/build-evidence.json <<EOF
+          {
+            "commitSha": "${GITHUB_SHA}",
+            "workflowRunUrl": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
+            "unitTestsPassed": true,
+            "apkBuildPassed": true
+          }
+          EOF
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-0.5-build-evidence
+          path: app/build/outputs/evidence/build-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Render Compose visual previews (host-side, no emulator)
+        run: gradle :app:updateDebugScreenshotTest --no-build-cache --rerun-tasks --stacktrace
+
+      - name: Upload Compose visual previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-0.5-visual-previews
+          path: app/src/screenshotTestDebug/reference/
+          if-no-files-found: error
+          retention-days: 14
+
