@@ -100,7 +100,7 @@ class NewsRepository(
         require(evidence.isNotEmpty())
         require(evidence.size == expectedEvidenceIds.size)
         require(evidence.map { it.evidenceId }.toSet() == expectedEvidenceIds)
-        require(evidence.all { it.claimId == claim.claimId })
+        require(evidence.all { it.claimId == claim.claimId && it.role == "SUPPORTS" && it.scopeAssessmentJson.isNotBlank() })
         database.withTransaction {
             dao.persistVerifiedClaim(claim, evidence)
         }
