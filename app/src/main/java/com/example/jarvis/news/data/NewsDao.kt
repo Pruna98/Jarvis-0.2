@@ -32,8 +32,31 @@ interface NewsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceCheckpoint(checkpoint: NewsFeedCheckpointEntity)
 
+    @Transaction
+    suspend fun recordNotModified(checkpoint: NewsFeedCheckpointEntity) {
+        replaceCheckpoint(checkpoint)
+    }
+
     @Query("SELECT * FROM news_feed_checkpoints WHERE sourceId = :sourceId LIMIT 1")
     suspend fun getCheckpoint(sourceId: String): NewsFeedCheckpointEntity?
+
+    @Query("SELECT * FROM news_articles WHERE canonicalUrl = :canonicalUrl LIMIT 1")
+    suspend fun getArticleByCanonicalUrl(canonicalUrl: String): NewsArticleEntity?
+
+    @Query("SELECT * FROM news_article_revisions WHERE articleId = :articleId AND sourceId = :sourceId ORDER BY observedAt DESC LIMIT 1")
+    suspend fun getLatestRevision(articleId: String, sourceId: String): NewsArticleRevisionEntity?
+
+    @Query("SELECT * FROM news_article_revisions WHERE articleId = :articleId AND sourceId = :sourceId AND contentSha256 = :contentSha256 LIMIT 1")
+    suspend fun getRevisionByFingerprint(articleId: String, sourceId: String, contentSha256: String): NewsArticleRevisionEntity?
+
+    @Query("SELECT COUNT(*) FROM news_articles")
+    suspend fun countArticles(): Int
+
+    @Query("SELECT COUNT(*) FROM news_article_revisions")
+    suspend fun countRevisions(): Int
+
+    @Query("SELECT COUNT(*) FROM news_source_sightings")
+    suspend fun countSightings(): Int
 
     /**
      * The checkpoint is advanced in the same SQLite transaction as every
