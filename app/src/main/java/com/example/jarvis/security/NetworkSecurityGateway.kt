@@ -1,0 +1,122 @@
+package com.example.jarvis.security
+
+import okhttp3.Interceptor
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.net.URI
+import java.util.UUID
+
+enum class NetworkPurpose { CLOUD_INFERENCE, API_DIAGNOSTIC, MODEL_DOWNLOAD }
+enum class OutboundDataClass { TASK_TEXT, DIAGNOSTIC_TEXT, MODEL_ARTIFACT, API_CREDENTIAL, ROOM_DATA, ARCHIVE_DATA, AUDIO_RECORDING, DEVICE_FILE }
+
+class NetworkPermit internal constructor(
+    internal val issuer: String,
+    internal val taskId: String,
+    internal val purpose: NetworkPurpose,
+    internal val allowedHosts: Set<String>,
+    internal val dataClasses: Set<OutboundDataClass>,
+    internal val expiresAtMillis: Long
+)
+
+/**
+ * Mandatory outbound HTTP boundary for Jarvis-owned OkHttp clients.
+ * Requests without a coordinator/user-action permit, non-HTTPS URLs, unknown hosts,
+ * expired permits, or private-data classifications are denied before transmission.
+ */
+class NetworkSecurityGateway {
+    private val issuer = UUID.randomUUID().toString()
+
+    fun coordinatorCloudPermit(host: String, taskId: String, coordinatorCapabilityGranted: Boolean): NetworkPermit {
+        require(coordinatorCapabilityGranted) { "Координатор не выдал разрешение на облачный запрос." }
+        require(taskId.isNotBlank())
+        val normalized = normalizeHost(host)
+        require(normalized in PROVIDER_HOSTS) { "Облачный адрес отсутствует в списке разрешённых." }
+        return permit(taskId, NetworkPurpose.CLOUD_INFERENCE, setOf(normalized),
+            setOf(OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL))
+    }
+
+    fun diagnosticPermit(host: String): NetworkPermit {
+        val normalized = normalizeHost(host)
+        require(normalized in PROVIDER_HOSTS) { "Адрес диагностики не разрешён." }
+        return permit("diagnostic", NetworkPurpose.API_DIAGNOSTIC, setOf(normalized),
+            setOf(OutboundDataClass.DIAGNOSTIC_TEXT, OutboundDataClass.API_CREDENTIAL))
+    }
+
+    fun userInitiatedModelDownloadPermit(url: String): NetworkPermit {
+        val uri = parseHttps(url)
+        require(uri.host.lowercase() in MODEL_HOSTS) { "Источник модели не входит в список доверенных." }
+        return permit("user-model-download", NetworkPurpose.MODEL_DOWNLOAD, MODEL_HOSTS,
+            setOf(OutboundDataClass.MODEL_ARTIFACT))
+    }
+
+    fun interceptor(): Interceptor = Interceptor { chain ->
+        val request = chain.request()
+        validate(request)
+        chain.proceed(request)
+    }
+
+    internal fun validate(request: Request) {
+        val permit = request.tag(NetworkPermit::class.java)
+            ?: throw IOException("Сетевой запрос заблокирован: отсутствует разрешение координатора.")
+        val uri = try { URI(request.url.toString()) } catch (error: Exception) {
+            throw IOException("Сетевой запрос заблокирован: некорректный адрес.", error)
+        }
+        if (permit.issuer != issuer || permit.expiresAtMillis < System.currentTimeMillis()) {
+            throw IOException("Сетевой запрос заблокирован: разрешение недействительно или истекло.")
+        }
+        if (!uri.scheme.equals("https", true) || uri.host?.lowercase() !in permit.allowedHosts) {
+            throw IOException("Сетевой запрос заблокирован: протокол или адрес не разрешён.")
+        }
+        if (permit.dataClasses.any { it in PRIVATE_DATA_CLASSES }) {
+            throw IOException("Сетевой запрос заблокирован: обнаружена запрещённая категория личных данных.")
+        }
+        val purposeAllowed = when (permit.purpose) {
+            NetworkPurpose.CLOUD_INFERENCE -> permit.dataClasses.all {
+                it in setOf(OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL)
+            }
+            NetworkPurpose.API_DIAGNOSTIC -> permit.dataClasses.all {
+                it in setOf(OutboundDataClass.DIAGNOSTIC_TEXT, OutboundDataClass.API_CREDENTIAL)
+            }
+            NetworkPurpose.MODEL_DOWNLOAD -> permit.dataClasses == setOf(OutboundDataClass.MODEL_ARTIFACT)
+        }
+        if (!purposeAllowed) throw IOException("Сетевой запрос заблокирован: назначение не соответствует данным.")
+    }
+
+    private fun permit(
+        taskId: String,
+        purpose: NetworkPurpose,
+        hosts: Set<String>,
+        data: Set<OutboundDataClass>
+    ) = NetworkPermit(issuer, taskId, purpose, hosts, data, System.currentTimeMillis() + PERMIT_TTL_MS)
+
+    private fun normalizeHost(host: String): String = host.trim().lowercase().also {
+        require(it.isNotBlank() && it !in setOf("localhost", "127.0.0.1", "::1"))
+    }
+
+    private fun parseHttps(url: String): URI {
+        val uri = try { URI(url) } catch (error: Exception) {
+            throw IllegalArgumentException("Некорректный URL.", error)
+        }
+        require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()) {
+            "Разрешены только HTTPS-адреса."
+        }
+        return uri
+    }
+
+    companion object {
+        private const val PERMIT_TTL_MS = 120_000L
+        private val PROVIDER_HOSTS = setOf(
+            "api.openai.com", "api.groq.com", "generativelanguage.googleapis.com"
+        )
+        // Hugging Face may redirect large artifacts to its documented CDN hosts.
+        private val MODEL_HOSTS = setOf(
+            "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
+            "cas-bridge.xethub.hf.co", "hf.co"
+        )
+        private val PRIVATE_DATA_CLASSES = setOf(
+            OutboundDataClass.ROOM_DATA, OutboundDataClass.ARCHIVE_DATA,
+            OutboundDataClass.AUDIO_RECORDING, OutboundDataClass.DEVICE_FILE
+        )
+    }
+}

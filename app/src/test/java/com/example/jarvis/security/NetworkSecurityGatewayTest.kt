@@ -1,0 +1,52 @@
+package com.example.jarvis.security
+
+import okhttp3.Request
+import org.junit.Assert.*
+import org.junit.Test
+
+class NetworkSecurityGatewayTest {
+    private val gateway = NetworkSecurityGateway()
+
+    @Test fun missingPermitIsRejected() {
+        val request = Request.Builder().url("https://api.openai.com/v1/chat/completions").build()
+        assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
+    }
+
+    @Test fun validCoordinatorPermitAllowsApprovedProvider() {
+        val permit = gateway.coordinatorCloudPermit("api.openai.com", "task-1", true)
+        val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .tag(NetworkPermit::class.java, permit).build()
+        gateway.validate(request)
+    }
+
+    @Test fun deniedCoordinatorCapabilityCannotIssuePermit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            gateway.coordinatorCloudPermit("api.openai.com", "task-1", false)
+        }
+    }
+
+    @Test fun privateDataClassificationIsRejected() {
+        val permit = gateway.coordinatorCloudPermit("api.openai.com", "task-1", true)
+        val forged = NetworkPermit(permit.issuer, permit.taskId, permit.purpose, permit.allowedHosts,
+            setOf(OutboundDataClass.ARCHIVE_DATA), permit.expiresAtMillis)
+        val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .tag(NetworkPermit::class.java, forged).build()
+        assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
+    }
+
+    @Test fun nonHttpsAndUnapprovedHostAreRejected() {
+        val permit = gateway.coordinatorCloudPermit("api.openai.com", "task-1", true)
+        val http = Request.Builder().url("http://api.openai.com/v1/chat/completions")
+            .tag(NetworkPermit::class.java, permit).build()
+        val unknown = Request.Builder().url("https://example.com/data")
+            .tag(NetworkPermit::class.java, permit).build()
+        assertThrows(java.io.IOException::class.java) { gateway.validate(http) }
+        assertThrows(java.io.IOException::class.java) { gateway.validate(unknown) }
+    }
+
+    @Test fun modelDownloadRejectsUntrustedSource() {
+        assertThrows(IllegalArgumentException::class.java) {
+            gateway.userInitiatedModelDownloadPermit("https://example.com/model.bin")
+        }
+    }
+}

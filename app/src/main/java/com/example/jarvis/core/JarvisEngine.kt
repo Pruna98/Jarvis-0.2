@@ -5,6 +5,11 @@ import com.example.jarvis.ai.LlmClient
 import com.example.jarvis.ai.LlmMessage
 import com.example.jarvis.ai.CloudModel
 import com.example.jarvis.ai.LocalModelEngine
+import com.example.jarvis.development.JarvisDevelopmentQualityGate
+import com.example.jarvis.development.PatchCandidate
+import com.example.jarvis.development.JarvisAgentRegistry
+import com.example.jarvis.learning.InstinctLearningPolicy
+import com.example.jarvis.learning.RatedExperience
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisRepository
 import kotlinx.coroutines.Dispatchers
@@ -67,12 +72,21 @@ class JarvisEngine(
                     val answer = if (latest == null) {
                         "Пока нет сценария, ожидающего вашей оценки. Сначала поставьте мне задачу."
                     } else {
+                        val feedbackNote = input.substringAfter(' ', "").trim()
                         repository.rateScenarioExperience(
                             id = latest.id,
                             successful = rating >= 4,
                             rating = rating,
-                            note = input.substringAfter(' ', "").trim()
+                            note = feedbackNote
                         )
+                        if (rating >= 4) {
+                            val learningSamples = experiences.map { item ->
+                                RatedExperience(item.goalKey, item.goal, item.summary, item.userRating, item.successful, item.resultNote)
+                            } + RatedExperience(latest.goalKey, latest.goal, latest.summary, rating, true, feedbackNote)
+                            InstinctLearningPolicy.propose(learningSamples)?.let { draft ->
+                                repository.addSkill(draft.name, draft.description, draft.prompt, enabled = false)
+                            }
+                        }
                         when {
                             rating >= 4 -> "Благодарю. Сохранил этот сценарий как положительный опыт и учту его при следующих похожих задачах."
                             rating <= 2 -> "Понял. Отметил сценарий как неудачный. Не буду считать его проверенным решением."
@@ -194,7 +208,7 @@ class JarvisEngine(
                     taskId, "model_invoked", moduleId,
                     "Отправлена только текущая формулировка задачи; архив и память не передавались."
                 )
-                val answer = llmClient.ask(model, cloudPrompt)
+                val answer = llmClient.ask(model, cloudPrompt, taskId, authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
                 if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
                 repository.recordAuditEvent(
                     taskId, "model_response_received", moduleId,
@@ -344,7 +358,9 @@ class JarvisEngine(
         val maxAttempts = 3
         val execution = TaskOrchestrator.execute(specs, maxAttempts = maxAttempts) { subtask, attempt ->
             val prompt = listOf(
-                LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
+                LlmMessage("system", JarvisAgentRegistry.forTask(subtask.description).let { profile ->
+                    "Вы исполнитель одной подзадачи Джарвиса. Специализация: ${profile.role}. ${profile.instruction} Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."
+                }),
                 LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
             )
             // Coordinator selects a primary provider and one independent fallback.
@@ -380,7 +396,7 @@ class JarvisEngine(
                 "Подзадача ${subtask.id}, попытка $attempt из $maxAttempts.")
             try {
                 val answer = if (model != null) {
-                    llmClient.ask(model, prompt)
+                    llmClient.ask(model, prompt, taskId, authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
                 } else {
                     localInferenceGate.withPermit {
                         localModel.generate(prompt.joinToString("\n") { it.content })
@@ -579,6 +595,7 @@ class JarvisEngine(
             return "Патч не сохранён. Формат JSON некорректен."
         }
         if (files.length() > MAX_PATCH_FILES) return "В одном обновлении допускается не более $MAX_PATCH_FILES файлов."
+        val candidates = mutableListOf<PatchCandidate>()
         for (index in 0 until files.length()) {
             val item = files.optJSONObject(index) ?: return "Патч не сохранён. Запись №${index + 1} имеет неверный формат."
             val path = item.optString("path")
@@ -586,6 +603,11 @@ class JarvisEngine(
             if (!isSafeRelativePath(path)) return "Недопустимый путь файла: $path"
             if (content.length > MAX_PATCH_CONTENT_LENGTH) return "Содержимое файла слишком большое: $path"
             if (item.length() != 2) return "Патч может содержать только поля path и content."
+            candidates += PatchCandidate(path, content)
+        }
+        val integrity = JarvisDevelopmentQualityGate.evaluate(candidates).checks.first()
+        if (integrity.status != com.example.jarvis.development.GateStatus.PASSED) {
+            return "Патч отклонён проверкой целостности: " + integrity.details.joinToString("; ")
         }
         return null
     }

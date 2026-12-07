@@ -10,6 +10,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import com.example.jarvis.security.NetworkPermit
+import com.example.jarvis.security.NetworkSecurityGateway
 
 enum class GemmaVariant(
     val title: String,
@@ -53,10 +55,13 @@ data class GemmaFileInspection(
 class GemmaModelStore(context: Context) {
     private val appContext = context.applicationContext
     private val modelDir = File(appContext.filesDir, "models").apply { mkdirs() }
+    private val networkGateway = NetworkSecurityGateway()
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
+        .addInterceptor(networkGateway.interceptor())
+        .addNetworkInterceptor(networkGateway.interceptor())
         .build()
 
     fun modelFile(variant: GemmaVariant): File = File(modelDir, variant.fileName)
@@ -97,7 +102,9 @@ class GemmaModelStore(context: Context) {
 
         val partial = File(modelDir, variant.fileName + ".part")
         partial.delete()
-        val request = Request.Builder().url(variant.downloadUrl).get().build()
+        val permit = networkGateway.userInitiatedModelDownloadPermit(variant.downloadUrl)
+        val request = Request.Builder().url(variant.downloadUrl).get()
+            .tag(NetworkPermit::class.java, permit).build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IllegalStateException("Сервер модели ответил HTTP ${response.code}")
             val body = response.body ?: throw IllegalStateException("Сервер не передал файл модели")

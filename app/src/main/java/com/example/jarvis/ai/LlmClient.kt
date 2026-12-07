@@ -11,6 +11,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import com.example.jarvis.security.NetworkPermit
+import com.example.jarvis.security.NetworkSecurityGateway
 
 data class LlmMessage(
     val role: String,
@@ -21,6 +23,7 @@ enum class CloudModel { GEMINI, GROQ, GPT }
 
 class LlmClient(context: Context) {
     private val settings = ModelSettingsStore(context)
+    private val networkGateway = NetworkSecurityGateway()
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val client = OkHttpClient.Builder()
@@ -28,6 +31,8 @@ class LlmClient(context: Context) {
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(90, TimeUnit.SECONDS)
+        .addInterceptor(networkGateway.interceptor())
+        .addNetworkInterceptor(networkGateway.interceptor())
         .build()
 
     fun isPaidEnabled(): Boolean = settings.snapshot().paidEnabled
@@ -57,39 +62,37 @@ class LlmClient(context: Context) {
         }
     }
 
-    suspend fun askGemini(messages: List<LlmMessage>): String = withContext(Dispatchers.IO) {
-        val state = settings.snapshot()
-        if (!state.geminiEnabled || state.geminiApiKey.isBlank()) throw IOException("Gemini выключена или не настроена.")
-        requestGemini(state.geminiApiKey, messages)
-    }
-
-    suspend fun askGroq(messages: List<LlmMessage>): String = withContext(Dispatchers.IO) {
-        val state = settings.snapshot()
-        if (!state.groqEnabled || state.groqApiKey.isBlank()) throw IOException("Groq выключен или не настроен.")
-        requestChatCompletion(state.groqApiKey, messages, "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b")
-    }
-
-    suspend fun ask(model: CloudModel, messages: List<LlmMessage>): String = when (model) {
-        CloudModel.GEMINI -> askGemini(messages)
-        CloudModel.GROQ -> askGroq(messages)
-        CloudModel.GPT -> ask(messages)
-    }
-
-    suspend fun ask(messages: List<LlmMessage>): String = withContext(Dispatchers.IO) {
-        require(messages.isNotEmpty()) { "Список сообщений пуст" }
-        val selection = settings.snapshot()
-
-        if (!selection.paidEnabled) {
-            throw IOException("GPT выключен. Включите платный режим в настройках или используйте локальные функции.")
-        }
-        if (selection.apiKey.isBlank()) {
-            throw IOException("Не добавлен API-ключ OpenAI. Откройте настройки моделей и добавьте ключ.")
+    suspend fun ask(model: CloudModel, messages: List<LlmMessage>, taskId: String, coordinatorCapabilityGranted: Boolean): String =
+        withContext(Dispatchers.IO) {
+            require(messages.isNotEmpty()) { "Список сообщений пуст" }
+            val permit = networkGateway.coordinatorCloudPermit(hostFor(model), taskId, coordinatorCapabilityGranted)
+            askWithPermit(model, messages, permit)
         }
 
-        requestChatCompletion(selection.apiKey, messages)
+    private fun askWithPermit(model: CloudModel, messages: List<LlmMessage>, permit: NetworkPermit): String {
+        val state = settings.snapshot()
+        return when (model) {
+            CloudModel.GEMINI -> {
+                if (!state.geminiEnabled || state.geminiApiKey.isBlank()) throw IOException("Gemini выключена или не настроена.")
+                requestGemini(state.geminiApiKey, messages, permit)
+            }
+            CloudModel.GROQ -> {
+                if (!state.groqEnabled || state.groqApiKey.isBlank()) throw IOException("Groq выключен или не настроен.")
+                requestChatCompletion(state.groqApiKey, messages, "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b", permit)
+            }
+            CloudModel.GPT -> {
+                if (!state.paidEnabled || state.apiKey.isBlank()) throw IOException("OpenAI выключен или не настроен.")
+                requestChatCompletion(state.apiKey, messages, permit = permit)
+            }
+        }
     }
 
-    private fun requestChatCompletion(apiKey: String, messages: List<LlmMessage>, endpoint: String = "https://api.openai.com/v1/chat/completions", model: String = "gpt-4.1-mini"): String {
+    private fun hostFor(model: CloudModel): String = when (model) {
+        CloudModel.GEMINI -> "generativelanguage.googleapis.com"
+        CloudModel.GROQ -> "api.groq.com"
+        CloudModel.GPT -> "api.openai.com"
+    }
+    private fun requestChatCompletion(apiKey: String, messages: List<LlmMessage>, endpoint: String = "https://api.openai.com/v1/chat/completions", model: String = "gpt-4.1-mini", permit: NetworkPermit): String {
         val messageArray = JSONArray()
         messages.forEach { message ->
             messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
@@ -104,6 +107,7 @@ class LlmClient(context: Context) {
             .post(requestJson.toString().toRequestBody(jsonMediaType))
             .header("Authorization", "Bearer $apiKey")
             .header("Content-Type", "application/json")
+            .tag(NetworkPermit::class.java, permit)
             .build()
 
         return client.newCall(request).execute().use { response ->
@@ -137,7 +141,7 @@ class LlmClient(context: Context) {
         }
     }
 
-    private fun requestGemini(apiKey: String, messages: List<LlmMessage>): String {
+    private fun requestGemini(apiKey: String, messages: List<LlmMessage>, permit: NetworkPermit): String {
         val systemText = messages.filter { it.role == "system" }.joinToString("\n") { it.content }
         val contents = JSONArray()
         messages.filter { it.role != "system" }.forEach { message ->
@@ -153,7 +157,8 @@ class LlmClient(context: Context) {
             .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
             .post(payload.toString().toRequestBody(jsonMediaType))
             .header("x-goog-api-key", apiKey)
-            .header("Content-Type", "application/json").build()
+            .header("Content-Type", "application/json")
+            .tag(NetworkPermit::class.java, permit).build()
         return client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
@@ -195,18 +200,21 @@ class LlmClient(context: Context) {
     fun performanceSummary(): String =
         "Скорость Gemma E2B/E4B и облачных моделей будет указана после реальных замеров."
 
-    suspend fun testConnection(): String {
+    suspend fun testConnection(): String = withContext(Dispatchers.IO) {
         val enabled = enabledCloudModels()
-        if (enabled.isEmpty()) return "Нет включённых и настроенных облачных моделей. Сетевые запросы не выполнялись."
-        return enabled.map { model ->
+        if (enabled.isEmpty()) {
+            "Нет включённых и настроенных облачных моделей. Сетевые запросы не выполнялись."
+        } else enabled.map { model ->
             try {
-                val answer = ask(model, listOf(LlmMessage("user", "Ответьте только словом OK.")))
+                val permit = networkGateway.diagnosticPermit(hostFor(model))
+                val answer = askWithPermit(model, listOf(LlmMessage("user", "Ответьте только словом OK.")), permit)
                 model.name + ": доступна (ответ: " + answer.take(30) + ")"
             } catch (error: Exception) {
                 model.name + ": ошибка — " + (error.message?.take(160) ?: error.javaClass.simpleName)
             }
         }.joinToString("\n")
     }
+
     fun shutdown() {
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
