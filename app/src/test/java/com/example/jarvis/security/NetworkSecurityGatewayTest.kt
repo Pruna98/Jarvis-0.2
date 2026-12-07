@@ -15,6 +15,7 @@ class NetworkSecurityGatewayTest {
     @Test fun diagnosticPermitAllowsOnlyApprovedProvider() {
         val permit = gateway.diagnosticPermit("api.openai.com")
         val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .post(okhttp3.RequestBody.create(null, ByteArray(0)))
             .tag(NetworkPermit::class.java, permit).build()
         gateway.validate(request)
     }
@@ -24,6 +25,7 @@ class NetworkSecurityGatewayTest {
         val forged = NetworkPermit(permit.issuer, permit.taskId, permit.purpose, permit.allowedHosts,
             setOf(OutboundDataClass.ARCHIVE_DATA), permit.expiresAtMillis)
         val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .post(okhttp3.RequestBody.create(null, ByteArray(0)))
             .tag(NetworkPermit::class.java, forged).build()
         assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
     }
@@ -31,8 +33,10 @@ class NetworkSecurityGatewayTest {
     @Test fun nonHttpsAndUnapprovedHostAreRejected() {
         val permit = gateway.diagnosticPermit("api.openai.com")
         val http = Request.Builder().url("http://api.openai.com/v1/chat/completions")
+            .post(okhttp3.RequestBody.create(null, ByteArray(0)))
             .tag(NetworkPermit::class.java, permit).build()
         val unknown = Request.Builder().url("https://example.com/data")
+            .post(okhttp3.RequestBody.create(null, ByteArray(0)))
             .tag(NetworkPermit::class.java, permit).build()
         assertThrows(java.io.IOException::class.java) { gateway.validate(http) }
         assertThrows(java.io.IOException::class.java) { gateway.validate(unknown) }
