@@ -47,6 +47,7 @@ class NetworkSecurityGatewayTest {
         val second = NetworkSecurityGateway()
         val permit = first.diagnosticPermit("api.openai.com")
         val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .post(okhttp3.RequestBody.create(null, ByteArray(0)))
             .tag(NetworkPermit::class.java, permit).build()
         assertThrows(java.io.IOException::class.java) { second.validate(request) }
     }
@@ -65,6 +66,13 @@ class NetworkSecurityGatewayTest {
             .post(okhttp3.RequestBody.create(null, ByteArray(0)))
             .tag(NetworkPermit::class.java, permit).build()
         assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
+    }
+
+    @Test fun signedModelDownloadRedirectCanUseQueryParameters() {
+        val permit = gateway.userInitiatedModelDownloadPermit("https://huggingface.co/model/file?token=signed")
+        val request = Request.Builder().url("https://cdn-lfs.huggingface.co/model/file?token=signed")
+            .get().tag(NetworkPermit::class.java, permit).build()
+        gateway.validate(request)
     }
 
     @Test fun modelDownloadRejectsUntrustedSource() {
