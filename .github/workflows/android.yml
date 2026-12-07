@@ -89,9 +89,9 @@ jobs:
         run: |
           set -euo pipefail
           echo "Generated source assets:"
-          find app/src/main/assets -type f -maxdepth 3 -print -exec stat -c '%s bytes' {} \\; || true
+          find app/src/main/assets -maxdepth 3 -type f -print -exec stat -c '%s bytes' {} \\; || true
           echo "Merged Android assets:"
-          find app/build/intermediates/merged_assets/debug/mergeDebugAssets/out -type f -maxdepth 5 -print 2>/dev/null || true
+          find app/build/intermediates/merged_assets/debug/mergeDebugAssets/out -maxdepth 5 -type f -print 2>/dev/null || true
           echo "APK asset entries:"
           unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep -E 'assets/.*(glb|models)' || true
 
