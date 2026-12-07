@@ -1,6 +1,7 @@
 package com.example.jarvis.news.network
 
 import com.example.jarvis.news.data.NewsSourceEntity
+import com.example.jarvis.news.data.NewsFeedCheckpointEntity
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -23,7 +24,7 @@ data class SafeFeedResponse(
 class SafeFeedHttpClient(
     private val resolver: (String) -> List<InetAddress> = { host -> InetAddress.getAllByName(host).toList() }
 ) {
-    fun fetch(source: NewsSourceEntity): SafeFeedResponse {
+    fun fetch(source: NewsSourceEntity, checkpoint: NewsFeedCheckpointEntity? = null): SafeFeedResponse {
         val approved = FeedEndpointPolicy.validate(source)
         var current = approved.uri
         var redirects = 0
@@ -63,6 +64,10 @@ class SafeFeedHttpClient(
                 .header("Accept", "application/rss+xml, application/atom+xml, application/rdf+xml, application/xml, text/xml")
                 .header("Accept-Encoding", "identity")
                 .header("User-Agent", "Jarvis-NewsIntelligence/0.1")
+                .apply {
+                    checkpoint?.etag?.let { header("If-None-Match", it) }
+                    checkpoint?.lastModified?.let { header("If-Modified-Since", it) }
+                }
                 .get()
                 .build()
 
@@ -86,6 +91,16 @@ class SafeFeedHttpClient(
                     return@use
                 }
 
+                if (response.code == 304) {
+                    return SafeFeedResponse(
+                        finalUrl = current.toString(),
+                        statusCode = 304,
+                        contentType = "not-modified",
+                        body = ByteArray(0),
+                        etag = response.header("ETag") ?: checkpoint?.etag,
+                        lastModified = response.header("Last-Modified") ?: checkpoint?.lastModified
+                    )
+                }
                 if (!response.isSuccessful) {
                     throw IOException("Feed endpoint returned HTTP ${response.code}")
                 }
