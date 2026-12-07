@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -79,6 +80,51 @@ interface JarvisDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertArchiveEntry(entry: ArchiveEntryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNightAnalysisBatch(batch: NightAnalysisBatchEntity): Long
+
+    @Query("UPDATE night_analysis_batches SET status = 'PROCESSING', attemptCount = attemptCount + 1, leaseUntil = :leaseUntil, updatedAt = :now WHERE fingerprint = :fingerprint AND status != 'COMPLETED' AND (status != 'PROCESSING' OR leaseUntil < :now)")
+    suspend fun acquireNightAnalysisBatch(fingerprint: String, now: Long, leaseUntil: Long): Int
+
+    @Query("UPDATE night_analysis_batches SET status = 'COMPLETED', resultEntryId = :resultEntryId, leaseUntil = 0, updatedAt = :now WHERE fingerprint = :fingerprint AND status = 'PROCESSING'")
+    suspend fun markNightAnalysisBatchCompleted(fingerprint: String, resultEntryId: Long, now: Long): Int
+
+    @Query("UPDATE night_analysis_batches SET status = 'FAILED', leaseUntil = 0, updatedAt = :now WHERE fingerprint = :fingerprint AND status = 'PROCESSING'")
+    suspend fun markNightAnalysisBatchFailed(fingerprint: String, now: Long): Int
+
+    @Transaction
+    suspend fun claimNightAnalysisBatch(fingerprint: String, now: Long, leaseUntil: Long): Boolean {
+        insertNightAnalysisBatch(
+            NightAnalysisBatchEntity(
+                fingerprint = fingerprint,
+                status = "PENDING",
+                attemptCount = 0,
+                leaseUntil = 0L,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        return acquireNightAnalysisBatch(fingerprint, now, leaseUntil) == 1
+    }
+
+    @Transaction
+    suspend fun completeNightAnalysisBatch(
+        fingerprint: String,
+        entry: ArchiveEntryEntity,
+        now: Long
+    ): Long {
+        val entryId = insertArchiveEntry(entry)
+        check(markNightAnalysisBatchCompleted(fingerprint, entryId, now) == 1) {
+            "Night-analysis batch is not owned by this worker"
+        }
+        return entryId
+    }
+
+    suspend fun failNightAnalysisBatch(fingerprint: String, now: Long) {
+        markNightAnalysisBatchFailed(fingerprint, now)
+    }
+
 
     @Query("SELECT * FROM archive_entries ORDER BY createdAt DESC LIMIT :limit")
     fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>>
