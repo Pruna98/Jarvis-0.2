@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 private const val JARVIS_PACKAGE = "com.example.jarvis"
 private val DIAGNOSTICS_URI: Uri = Uri.parse("content://com.example.jarvis.diagnostics/status")
