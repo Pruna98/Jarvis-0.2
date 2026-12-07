@@ -31,6 +31,9 @@ interface NewsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceCheckpoint(checkpoint: NewsFeedCheckpointEntity)
 
+    @Query("SELECT * FROM news_feed_checkpoints WHERE sourceId = :sourceId LIMIT 1")
+    suspend fun getCheckpoint(sourceId: String): NewsFeedCheckpointEntity?
+
     @Query("SELECT * FROM news_articles WHERE canonicalUrl = :canonicalUrl LIMIT 1")
     suspend fun getArticleByCanonicalUrl(canonicalUrl: String): NewsArticleEntity?
 
