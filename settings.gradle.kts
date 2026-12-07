@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Jarvis-0.5"
-include(":app")
+include(":app", ":news-core")

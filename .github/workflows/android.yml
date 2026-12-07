@@ -1,3 +1,4 @@
+
 name: Jarvis 0.5 Android Build
 
 concurrency:
@@ -18,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    name: Unit tests and APK
+    name: News Core tests, Android unit tests and APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,6 +38,9 @@ jobs:
 
       - name: Check Gradle installation
         run: gradle --version
+
+      - name: Run isolated News Core tests
+        run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
 
       - name: Run coordinator unit tests
         run: gradle :app:testDebugUnitTest --no-build-cache --rerun-tasks --stacktrace
@@ -62,4 +66,3 @@ jobs:
           path: app/src/screenshotTestDebug/reference/
           if-no-files-found: error
           retention-days: 14
-
