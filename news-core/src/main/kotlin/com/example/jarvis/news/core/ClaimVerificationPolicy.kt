@@ -79,6 +79,7 @@ object ClaimVerificationPolicy {
         requiredDimensions: Set<ScopeDimension>,
         minimumIndependentOrigins: Int = DEFAULT_MIN_INDEPENDENT_ORIGINS
     ): ClaimVerificationResult {
+        require(requiredDimensions.isNotEmpty()) { "At least one claim-scope dimension must be evaluated" }
         require(minimumIndependentOrigins >= 2) {
             "At least two independent origin groups are required for VERIFIED"
         }
