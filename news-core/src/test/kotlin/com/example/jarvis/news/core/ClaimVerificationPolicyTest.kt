@@ -101,6 +101,11 @@ class ClaimVerificationPolicyTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun emptyRequiredScopeIsRejected() {
+        ClaimVerificationPolicy.evaluate(listOf(evidence("a", "origin-a")), emptySet())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun duplicateEvidenceIdsAreRejected() {
         val item = evidence("same", "origin-a")
         ClaimVerificationPolicy.evaluate(listOf(item, item), required)
