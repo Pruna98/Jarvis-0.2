@@ -69,6 +69,8 @@ class JarvisApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installDiagnosticExceptionHandler()
+        reportToTester("JARVIS_APPLICATION_CREATE", "Application.onCreate начат")
 
         database = JarvisDatabase.getDatabase(this)
         coordinatorAuthority = CoordinatorAuthority(this)
@@ -96,19 +98,63 @@ class JarvisApplication : Application() {
             appAccessRepository = appAccessRepository
         )
 
+        reportToTester("ROOM_INITIALIZED", "Room database и repository созданы")
+        reportToTester("LLM_CLIENT_INITIALIZED", "LLM client создан")
+        reportToTester("LOCAL_MODEL_ENGINE_CREATED", "Локальный модельный движок создан; готовность модели проверяется отдельно")
+        reportToTester("ENGINE_INITIALIZED", "JarvisEngine и CoordinatorAuthority созданы")
+
         tts = LocalTts(this)
+        reportToTester("TTS_INITIALIZED", "Служба синтеза речи создана")
         pairingManager = PairingManager(this)
+        reportToTester("PAIRING_MANAGER_INITIALIZED", "Менеджер сопряжения создан")
 
         selfUpgradeManager = SelfUpgradeManager(repository)
         updateVerifier = UpdateVerifier(this)
         apkInstaller = ApkInstaller(this)
+        reportToTester("UPDATER_INITIALIZED", "Компоненты обновления созданы")
 
         // If the device/app process was interrupted during night mode, resume
         // unfinished local batches on the next app process start.
+        reportToTester("APPLICATION_READY", "Инициализация Application завершена")
         if (JarvisDayNightStore(this).getMode() == "Ночь") {
             startNightArchiveAnalysis()
         }
     }
+
+    private fun installDiagnosticExceptionHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val trace = error.stackTraceToString().take(12000)
+            reportToTester(
+                "UNCAUGHT_EXCEPTION",
+                "thread=${thread.name}; type=${error.javaClass.name}; message=${error.message.orEmpty().take(1000)}\n$trace"
+            )
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun reportToTester(event: String, detail: String) {
+        runCatching {
+            sendBroadcast(android.content.Intent("com.example.jarvistester.DIAGNOSTIC_EVENT").apply {
+                setPackage("com.example.jarvistester")
+                putExtra("source_package", packageName)
+                putExtra("event", event)
+                putExtra("detail", detail)
+                putExtra("timestamp", System.currentTimeMillis())
+            })
+        }
+    }
+
+
+    /**
+     * Reports initialization checkpoints only. These flags do not claim that
+     * model files are loaded or that cloud services are reachable.
+     */
+    fun diagnosticInitializationState(): Map<String, Boolean> = mapOf(
+        "engine_ready" to this::engine.isInitialized,
+        "coordinator_ready" to this::coordinatorAuthority.isInitialized,
+        "database_ready" to this::database.isInitialized
+    )
 
     @Synchronized
     fun startNightArchiveAnalysis() {

@@ -151,6 +151,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         jarvis = application as JarvisApplication
+        sendBroadcast(Intent("com.example.jarvistester.DIAGNOSTIC_EVENT").apply {
+            setPackage("com.example.jarvistester")
+            putExtra("source_package", packageName)
+            putExtra("event", "MAIN_ACTIVITY_CREATE")
+            putExtra("detail", "MainActivity.onCreate начат")
+            putExtra("timestamp", System.currentTimeMillis())
+        })
         refreshReadiness()
         setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         setContent {
