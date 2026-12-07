@@ -44,6 +44,7 @@ class NewsCollectionService(
     suspend fun collect(window: ReportWindow, runId: String): NewsCollectionResult {
         require(runId.isNotBlank())
         val startedAt = clock.millis()
+        repository.applyRetention(startedAt)
         val sources = repository.getApprovedSources()
         repository.recordCollectionRun(
             NewsCollectionRunEntity(
