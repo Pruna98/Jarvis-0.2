@@ -139,6 +139,7 @@ abstract class JarvisDatabase : RoomDatabase() {
                         attemptCount INTEGER NOT NULL,
                         resultEntryId INTEGER,
                         leaseUntil INTEGER NOT NULL,
+                        leaseToken TEXT,
                         createdAt INTEGER NOT NULL,
                         updatedAt INTEGER NOT NULL
                     )
