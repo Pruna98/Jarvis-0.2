@@ -62,6 +62,16 @@ class NetworkSecurityGateway internal constructor(
         chain.proceed(request)
     }
 
+    internal fun areOutboundDataClassesAllowed(purpose: NetworkPurpose, classes: Set<OutboundDataClass>): Boolean {
+        if (classes.isEmpty()) return false
+        val allowed = when (purpose) {
+            NetworkPurpose.CLOUD_INFERENCE -> setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.TASK_TEXT)
+            NetworkPurpose.API_DIAGNOSTIC -> setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.DIAGNOSTIC_TEXT)
+            NetworkPurpose.MODEL_DOWNLOAD -> emptySet()
+        }
+        return classes.all { it in allowed }
+    }
+
     internal fun validate(request: Request, logDecision: Boolean = false) {
         val permit = request.tag(NetworkPermit::class.java)
         val bodyBytes = try { request.body?.contentLength() ?: 0L } catch (_: Exception) { -1L }

@@ -75,6 +75,25 @@ class NetworkSecurityGatewayTest {
         gateway.validate(request)
     }
 
+    @Test fun outboundMessageClassesArePurposeScoped() {
+        assertTrue(gateway.areOutboundDataClassesAllowed(
+            NetworkPurpose.CLOUD_INFERENCE,
+            setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.TASK_TEXT)
+        ))
+        assertFalse(gateway.areOutboundDataClassesAllowed(
+            NetworkPurpose.CLOUD_INFERENCE,
+            setOf(OutboundDataClass.LOCAL_ONLY)
+        ))
+        assertFalse(gateway.areOutboundDataClassesAllowed(
+            NetworkPurpose.CLOUD_INFERENCE,
+            setOf(OutboundDataClass.DIAGNOSTIC_TEXT)
+        ))
+        assertTrue(gateway.areOutboundDataClassesAllowed(
+            NetworkPurpose.API_DIAGNOSTIC,
+            setOf(OutboundDataClass.DIAGNOSTIC_TEXT)
+        ))
+    }
+
     @Test fun modelDownloadRejectsUntrustedSource() {
         assertThrows(IllegalArgumentException::class.java) {
             gateway.userInitiatedModelDownloadPermit("https://example.com/model.bin")
