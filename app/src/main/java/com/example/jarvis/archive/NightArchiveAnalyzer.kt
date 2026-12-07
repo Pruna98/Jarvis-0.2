@@ -173,13 +173,13 @@ class NightArchiveAnalyzer(
             }.take(24_000)
             val legacyActionSource = buildString {
                 recentScenarios.forEach { item ->
-                    appendLine("Сценарий #\\${item.id}: \\${item.goal}")
-                    appendLine("Успех: \\${item.successful}; оценка: \\${item.userRating}")
-                    appendLine("Результат: \\${item.summary}")
+                    appendLine("Сценарий #\${item.id}: \${item.goal}")
+                    appendLine("Успех: \${item.successful}; оценка: \${item.userRating}")
+                    appendLine("Результат: \${item.summary}")
                     if (item.resultNote.isNotBlank()) appendLine("Примечание: ${item.resultNote}")
                 }
                 recentEvents.forEach { event ->
-                    appendLine("Событие #\\${event.id}: \\${event.eventType}; успешно: \\${event.success}")
+                    appendLine("Событие #\${event.id}: \${event.eventType}; успешно: \${event.success}")
                     appendLine(event.detail)
                 }
             }.take(24_000)
