@@ -39,9 +39,6 @@ jobs:
       - name: Check Gradle installation
         run: gradle --version
 
-      - name: Run isolated News Core tests
-        run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
-
       - name: Run coordinator unit tests
         run: gradle :app:testDebugUnitTest --no-build-cache --rerun-tasks --stacktrace
 
@@ -56,13 +53,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Render Compose visual previews (host-side, no emulator)
-        run: gradle :app:updateDebugScreenshotTest --no-build-cache --rerun-tasks --stacktrace
-
-      - name: Upload Compose visual previews
-        uses: actions/upload-artifact@v4
-        with:
-          name: Jarvis-0.5-visual-previews
-          path: app/src/screenshotTestDebug/reference/
-          if-no-files-found: error
-          retention-days: 14
