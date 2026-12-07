@@ -127,7 +127,7 @@ class JarvisApplication : Application() {
             val trace = error.stackTraceToString().take(12000)
             reportToTester(
                 "UNCAUGHT_EXCEPTION",
-                "thread=${thread.name}; type=${error.javaClass.name}; message=${error.message.orEmpty().take(1000)}\\n$trace"
+                "thread=${thread.name}; type=${error.javaClass.name}; message=${error.message.orEmpty().take(1000)}\n$trace"
             )
             previous?.uncaughtException(thread, error)
         }
