@@ -39,6 +39,7 @@ class RssFeedParserTest {
                 <id>tag:example.org,2026:story-2</id>
                 <title>Atom headline</title>
                 <link rel="alternate" href="https://example.org/story/2"/>
+                <published>2026-12-06T10:00:00Z</published>
                 <updated>2026-12-06T11:00:00Z</updated>
                 <summary>Atom summary</summary>
               </entry>
@@ -48,7 +49,26 @@ class RssFeedParserTest {
         val item = RssFeedParser.parse(xml).single()
         assertEquals("Atom headline", item.title)
         assertEquals("https://example.org/story/2", item.link)
-        assertEquals(Instant.parse("2026-12-06T11:00:00Z"), item.publishedAt)
+        assertEquals(Instant.parse("2026-12-06T10:00:00Z"), item.publishedAt)
+        assertEquals(Instant.parse("2026-12-06T11:00:00Z"), item.updatedAt)
+    }
+
+    @Test
+    fun atomUpdatedWithoutPublishedDoesNotBecomePublicationTime() {
+        val xml = """
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:example.org,2020:old-story</id>
+                <title>Old story updated today</title>
+                <link rel="alternate" href="https://example.org/old-story"/>
+                <updated>2026-12-07T10:00:00Z</updated>
+              </entry>
+            </feed>
+        """.trimIndent()
+
+        val item = RssFeedParser.parse(xml).single()
+        assertNull(item.publishedAt)
+        assertEquals(Instant.parse("2026-12-07T10:00:00Z"), item.updatedAt)
     }
 
     @Test

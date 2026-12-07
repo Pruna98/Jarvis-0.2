@@ -17,7 +17,8 @@ data class ParsedFeedItem(
     val link: String,
     val title: String,
     val description: String?,
-    val publishedAt: Instant?
+    val publishedAt: Instant?,
+    val updatedAt: Instant? = null
 )
 
 class RssFeedParseException(message: String, cause: Throwable? = null) :
@@ -90,17 +91,20 @@ object RssFeedParser {
             val description = childText(item, "description")
                 ?: childText(item, "summary")
                 ?: childText(item, "content")
-            val published = childText(item, "pubDate")
-                ?: childText(item, "published")
-                ?: childText(item, "updated")
-                ?: childText(item, "date")
+            val published = if (isAtom) {
+                childText(item, "published")
+            } else {
+                childText(item, "pubDate") ?: childText(item, "date")
+            }
+            val updated = if (isAtom) childText(item, "updated") else null
 
             ParsedFeedItem(
                 guid = guid?.takeIf { it.isNotBlank() },
                 link = link,
                 title = title,
                 description = description?.takeIf { it.isNotBlank() },
-                publishedAt = parseInstant(published)
+                publishedAt = parseInstant(published),
+                updatedAt = parseInstant(updated)
             )
         }
     }
