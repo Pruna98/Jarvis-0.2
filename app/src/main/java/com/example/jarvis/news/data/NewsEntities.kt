@@ -79,7 +79,7 @@ data class NewsArticleRevisionEntity(
 @Entity(
     tableName = "news_source_sightings",
     indices = [
-        Index(value = ["articleId", "sourceId"], unique = true),
+        Index(value = ["articleId", "sourceId"]),
         Index(value = ["sourceId", "seenAt"]),
         Index(value = ["observationId"])
     ]
