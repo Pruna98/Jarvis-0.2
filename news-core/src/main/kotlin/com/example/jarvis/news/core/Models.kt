@@ -19,8 +19,7 @@ data class ArticleRecord(
     val publishedAt: Instant?,
     val fetchedAt: Instant,
     val language: String? = null,
-    val eventTime: Instant? = null,
-    val updatedAt: Instant? = null
+    val eventTime: Instant? = null
 )
 
 enum class VerificationStatus {

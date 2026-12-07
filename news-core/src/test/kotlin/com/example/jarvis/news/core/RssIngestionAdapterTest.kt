@@ -57,6 +57,36 @@ class RssIngestionAdapterTest {
         assertTrue(first.articles.single().id.isNotBlank())
     }
 
+
+    @Test
+    fun preservesAtomPublishedAndUpdatedTimestampsInArticleRecord() {
+        val atom = """
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:example.org,2020:old-story</id>
+                <title>Old story updated today</title>
+                <link rel="alternate" href="https://example.org/old-story"/>
+                <published>2020-01-02T10:00:00Z</published>
+                <updated>2026-12-07T10:00:00Z</updated>
+              </entry>
+            </feed>
+        """.trimIndent()
+
+        val result = RssIngestionAdapter(FeedFetcher { atom }).ingest(
+            source = NewsSource("wire-atom", "Atom Wire"),
+            feedUrl = "https://example.org/feed.atom",
+            window = ReportWindow(
+                Instant.parse("2019-01-01T00:00:00Z"),
+                Instant.parse("2027-01-01T00:00:00Z")
+            ),
+            fetchedAt = Instant.parse("2026-12-07T11:00:00Z")
+        )
+
+        val article = result.articles.single()
+        assertEquals(Instant.parse("2020-01-02T10:00:00Z"), article.publishedAt)
+        assertEquals(Instant.parse("2026-12-07T10:00:00Z"), article.updatedAt)
+    }
+
     @Test
     fun rejectsNonHttpFeedUrlsBeforeFetching() {
         var fetched = false
