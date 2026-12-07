@@ -1172,7 +1172,7 @@ private fun StatusPage(
                                     }
                                     StatsPanel("Память") {
                                         InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                                        InfoLine("Хранилище приложения свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                                        InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
                                     }
                                 }
                             }
