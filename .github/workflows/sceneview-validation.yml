@@ -1,0 +1,58 @@
+name: SceneView 4.31.0 Isolated Validation
+
+on:
+  push:
+    branches:
+      - sceneview-4.31-isolated-validation
+    paths:
+      - "sceneview-validation/**"
+      - ".github/workflows/sceneview-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sceneview-4.31-validation
+  cancel-in-progress: true
+
+jobs:
+  isolated-android-build:
+    name: Compile SceneView sample and package APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 8.14.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Verify toolchain
+        run: |
+          java -version
+          gradle --version
+
+      - name: Resolve dependencies and compile debug sources
+        run: gradle -p sceneview-validation :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
+
+      - name: Verify APK exists and inspect native library alignment
+        run: |
+          test -s sceneview-validation/app/build/outputs/apk/debug/app-debug.apk
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
+          "$ZIPALIGN" -c -P 16 -v 4 sceneview-validation/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload isolated validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-SceneView-4.31-validation
+          path: sceneview-validation/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
