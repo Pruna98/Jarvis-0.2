@@ -83,6 +83,18 @@ jobs:
       - name: Build Debug APK
         run: gradle clean :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
+      - name: Inspect packaged asset inputs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Generated source assets:"
+          find app/src/main/assets -type f -maxdepth 3 -print -exec stat -c '%s bytes' {} \\; || true
+          echo "Merged Android assets:"
+          find app/build/intermediates/merged_assets/debug/mergeDebugAssets/out -type f -maxdepth 5 -print 2>/dev/null || true
+          echo "APK asset entries:"
+          unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep -E 'assets/.*(glb|models)' || true
+
       - name: Validate APK and embedded 3D resources
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
 
