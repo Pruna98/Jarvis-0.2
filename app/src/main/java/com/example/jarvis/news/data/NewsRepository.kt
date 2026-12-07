@@ -1,12 +1,35 @@
 package com.example.jarvis.news.data
 
 import androidx.room.withTransaction
+import com.example.jarvis.news.network.FeedEndpointPolicy
 import java.time.Duration
 
 class NewsRepository(
     private val database: NewsIntelligenceDatabase
 ) {
     private val dao = database.newsDao()
+
+    suspend fun registerSource(source: NewsSourceEntity) {
+        require(source.sourceId.isNotBlank())
+        require(source.displayName.isNotBlank())
+        require(source.allowedHost.isNotBlank())
+        require(source.languageTag.isNotBlank())
+        // Registration alone never activates a source.
+        dao.putSource(source.copy(enabled = false, approvedAt = null))
+    }
+
+    suspend fun approveSource(sourceId: String, approvedAt: Long = System.currentTimeMillis()) {
+        val existing = dao.getSource(sourceId)
+            ?: throw IllegalArgumentException("Unknown news source: $sourceId")
+        val approved = existing.copy(enabled = true, approvedAt = approvedAt)
+        FeedEndpointPolicy.validate(approved)
+        dao.putSource(approved)
+    }
+
+    suspend fun disableSource(sourceId: String) {
+        val existing = dao.getSource(sourceId) ?: return
+        dao.putSource(existing.copy(enabled = false))
+    }
 
     suspend fun getApprovedSources(): List<NewsSourceEntity> =
         dao.getApprovedEnabledSources()
