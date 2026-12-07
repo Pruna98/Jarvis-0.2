@@ -45,7 +45,7 @@ internal fun JarvisSceneBackground(modifier: Modifier = Modifier) {
                 .align(Alignment.TopCenter)
                 .offset(y = maxHeight * 0.08f)
         ) {
-            addChildNode(SphereNode(radius = 0.25f))
+            SphereNode(radius = 0.25f)
         }
     }
 }
