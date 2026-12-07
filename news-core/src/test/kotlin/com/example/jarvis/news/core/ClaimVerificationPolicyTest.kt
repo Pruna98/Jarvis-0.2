@@ -63,12 +63,26 @@ class ClaimVerificationPolicyTest {
     }
 
     @Test
-    fun contradictionWithoutSupportIsNotReportedAsVerified() {
+    fun oneContradictoryOriginWithoutSupportDoesNotClaimRefutation() {
         val result = ClaimVerificationPolicy.evaluate(
             listOf(evidence("c", "publisher-c", VerificationEvidenceRole.CONTRADICTS)),
             required
         )
+        assertEquals(ClaimVerificationStatus.UNVERIFIED, result.status)
+        assertEquals(1, result.contradictingEvidenceIds.size)
+    }
+
+    @Test
+    fun twoIndependentContradictoryOriginsCanMarkClaimContradicted() {
+        val result = ClaimVerificationPolicy.evaluate(
+            listOf(
+                evidence("c", "publisher-c", VerificationEvidenceRole.CONTRADICTS),
+                evidence("d", "publisher-d", VerificationEvidenceRole.CONTRADICTS)
+            ),
+            required
+        )
         assertEquals(ClaimVerificationStatus.CONTRADICTED, result.status)
+        assertEquals(2, result.independentContradictingOriginGroups.size)
     }
 
     @Test
