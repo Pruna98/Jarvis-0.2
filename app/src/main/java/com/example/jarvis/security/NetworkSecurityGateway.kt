@@ -82,7 +82,7 @@ class NetworkSecurityGateway internal constructor(
         if (permit.issuer != issuer || permit.expiresAtMillis < System.currentTimeMillis()) {
             throw IOException("Сетевой запрос заблокирован: разрешение недействительно или истекло.")
         }
-        if (!uri.scheme.equals("https", true) || uri.host?.lowercase() !in permit.allowedHosts || uri.rawQuery != null) {
+        if (!uri.scheme.equals("https", true) || uri.host?.lowercase() !in permit.allowedHosts || (uri.rawQuery != null && permit.purpose != NetworkPurpose.MODEL_DOWNLOAD)) {
             throw IOException("Сетевой запрос заблокирован: протокол или адрес не разрешён.")
         }
         if (permit.purpose == NetworkPurpose.CLOUD_INFERENCE &&
