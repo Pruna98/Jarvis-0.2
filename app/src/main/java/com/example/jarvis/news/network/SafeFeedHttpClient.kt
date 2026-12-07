@@ -101,8 +101,8 @@ class SafeFeedHttpClient(
                         lastModified = response.header("Last-Modified") ?: checkpoint?.lastModified
                     )
                 }
-                if (!response.isSuccessful) {
-                    throw IOException("Feed endpoint returned HTTP ${response.code}")
+                if (response.code != 200) {
+                    throw IOException("Feed endpoint returned HTTP ${response.code}; only a complete HTTP 200 response is accepted")
                 }
                 val body = response.body ?: throw IOException("Feed response body is empty")
                 val contentType = body.contentType()?.let {
