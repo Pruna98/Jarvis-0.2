@@ -4,10 +4,11 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 
 @Dao
 interface NewsDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun putSource(source: NewsSourceEntity)
 
     @Query("SELECT * FROM news_sources WHERE enabled = 1 AND approvedAt IS NOT NULL ORDER BY sourceId")
@@ -16,16 +17,16 @@ interface NewsDao {
     @Query("SELECT * FROM news_sources WHERE sourceId = :sourceId LIMIT 1")
     suspend fun getSource(sourceId: String): NewsSourceEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertRawObservation(observation: RawFeedObservationEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertArticles(articles: List<NewsArticleEntity>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRevisions(revisions: List<NewsArticleRevisionEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertSightings(sightings: List<NewsSourceSightingEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
