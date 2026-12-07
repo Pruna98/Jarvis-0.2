@@ -91,10 +91,14 @@ object RssFeedParser {
             val description = childText(item, "description")
                 ?: childText(item, "summary")
                 ?: childText(item, "content")
-            val published = if (isAtom) {
-                childText(item, "published")
-            } else {
-                childText(item, "pubDate") ?: childText(item, "date")
+            val published = when {
+                isAtom -> childText(item, "published")
+                rootName == "rdf" -> childTextByNamespace(
+                    item,
+                    "date",
+                    "http://purl.org/dc/elements/1.1/"
+                )
+                else -> childText(item, "pubDate")
             }
             val updated = if (isAtom) childText(item, "updated") else null
 
@@ -130,6 +134,14 @@ object RssFeedParser {
     private fun childText(parent: Element, name: String): String? =
         directChildren(parent)
             .firstOrNull { localName(it).equals(name, true) }
+            ?.textContent
+            ?.trim()
+
+    private fun childTextByNamespace(parent: Element, name: String, namespace: String): String? =
+        directChildren(parent)
+            .firstOrNull {
+                localName(it).equals(name, true) && it.namespaceURI == namespace
+            }
             ?.textContent
             ?.trim()
 
