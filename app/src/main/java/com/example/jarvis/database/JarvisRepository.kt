@@ -108,7 +108,7 @@ class JarvisRepository(
     }
 
     suspend fun failNightAnalysisBatch(fingerprint: String) {
-        dao.failNightAnalysisBatch(fingerprint, System.currentTimeMillis())
+        dao.markNightAnalysisBatchFailed(fingerprint, System.currentTimeMillis())
     }
 
     suspend fun addArchiveEntry(
