@@ -208,7 +208,7 @@ class NewsCollectionService(
             successful == 0 -> "FAILED"
             else -> "PARTIAL"
         }
-        val manifest = buildManifest(sources.size, successful, failures)
+        val manifest = buildManifest(sources.size, successful, failures, rejected, publications, updates)
         repository.recordCollectionRun(
             NewsCollectionRunEntity(
                 runId = runId,
@@ -240,9 +240,9 @@ class NewsCollectionService(
     private fun itemLanguageFallback(source: NewsSourceEntity): String =
         source.languageTag.takeIf { it.isNotBlank() } ?: "und"
 
-    private fun buildManifest(expected: Int, successful: Int, failures: List<String>): String {
+    private fun buildManifest(expected: Int, successful: Int, failures: List<String>, rejected: Int, publications: Int, updates: Int): String {
         val safeFailures = failures.joinToString(",") { "\" ${jsonEscape(it)}\"" }
-        return """{"expectedSources":$expected,"successfulSources":$successful,"failedSources":${failures.size},"failures":[$safeFailures]}"""
+        return """{"expectedSources":$expected,"successfulSources":$successful,"failedSources":${failures.size},"rejectedRecords":$rejected,"newPublications":$publications,"materialUpdates":$updates,"failures":[$safeFailures]}"""
     }
 
     private fun jsonEscape(value: String): String = buildString {
