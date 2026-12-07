@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 
 class JarvisRepository(
     private val dao: JarvisDao,
@@ -80,19 +81,23 @@ class JarvisRepository(
     suspend fun clearInteractions() = dao.clearInteractions()
 
 
-    suspend fun claimNightAnalysisBatch(fingerprint: String): Boolean {
+    suspend fun claimNightAnalysisBatch(fingerprint: String): String? {
         val now = System.currentTimeMillis()
-        return dao.claimNightAnalysisBatch(
+        val leaseToken = UUID.randomUUID().toString()
+        val claimed = dao.claimNightAnalysisBatch(
             fingerprint = fingerprint,
             now = now,
-            leaseUntil = now + 60L * 60L * 1000L
+            leaseUntil = now + 60L * 60L * 1000L,
+            leaseToken = leaseToken
         )
+        return leaseToken.takeIf { claimed }
     }
 
     suspend fun completeNightAnalysisBatch(
         fingerprint: String,
         title: String,
         content: String,
+        leaseToken: String,
         createdAt: Long = System.currentTimeMillis()
     ): Long {
         ensureArchiveEncryption()
@@ -104,11 +109,11 @@ class JarvisRepository(
                 createdAt = createdAt
             )
         )
-        return dao.completeNightAnalysisBatch(fingerprint, entry, System.currentTimeMillis())
+        return dao.completeNightAnalysisBatch(fingerprint, entry, System.currentTimeMillis(), leaseToken)
     }
 
-    suspend fun failNightAnalysisBatch(fingerprint: String) {
-        dao.markNightAnalysisBatchFailed(fingerprint, System.currentTimeMillis())
+    suspend fun failNightAnalysisBatch(fingerprint: String, leaseToken: String) {
+        dao.markNightAnalysisBatchFailed(fingerprint, System.currentTimeMillis(), leaseToken)
     }
 
     suspend fun addArchiveEntry(
