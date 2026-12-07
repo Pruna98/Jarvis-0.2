@@ -32,6 +32,22 @@ class LlmClient(context: Context) {
 
     fun isPaidEnabled(): Boolean = settings.snapshot().paidEnabled
 
+    /** Store provider credentials encrypted by Android Keystore. Never expose key values to UI diagnostics. */
+    fun saveOpenAiKey(value: String) {
+        settings.setApiKey(value)
+        settings.setPaidEnabled(value.isNotBlank())
+    }
+
+    fun saveGeminiKey(value: String) {
+        settings.setGeminiApiKey(value)
+    }
+
+    fun saveGroqKey(value: String) {
+        settings.setGroqApiKey(value)
+    }
+
+    fun providerConfigurationStatus(): String = configurationStatus()
+
     fun enabledCloudModels(): List<CloudModel> {
         val state = settings.snapshot()
         return buildList {
