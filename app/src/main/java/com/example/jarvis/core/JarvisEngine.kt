@@ -181,50 +181,38 @@ class JarvisEngine(
         val attemptedModels = mutableListOf<CloudModel>()
         val cloudErrors = mutableListOf<String>()
         val cloudAnswers = mutableListOf<Pair<CloudModel, String>>()
-        val primaryModels = selected.take(2)
-
-        if (primaryModels.isNotEmpty()) {
-            val primaryResults = coroutineScope {
-                primaryModels.map { model -> async {
-                    val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
-                    try {
-                        authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
-                        check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
-                        repository.recordAuditEvent(
-                            taskId, "model_invoked", moduleId,
-                            "Отправлена только текущая формулировка задачи; архив и память не передавались."
-                        )
-                        val answer = llmClient.ask(model, cloudPrompt)
-                        if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
-                        repository.recordAuditEvent(
-                            taskId, "model_response_received", moduleId,
-                            "Получен ответ облачной модели: ${answer.length} символов.",
-                            true
-                        )
-                        model to answer
-                    } catch (error: Exception) {
-                        repository.recordAuditEvent(
-                            taskId, "model_failed", moduleId,
-                            error.message ?: error.javaClass.simpleName, false
-                        )
-                        model to ("ОШИБКА: " + (error.message ?: error.javaClass.simpleName))
-                    }
-                } }.awaitAll()
-            }
-            attemptedModels.addAll(primaryModels)
-            primaryResults.forEach { (model, answer) ->
-                if (answer.startsWith("ОШИБКА:")) {
-                    cloudErrors += model.name + ": " + answer.removePrefix("ОШИБКА:").trim()
-                } else {
-                    cloudAnswers.add(model to answer)
-                }
+        // One provider at a time: coordinator chooses the first suitable provider and only
+        // falls back when it fails. This avoids duplicate requests and unnecessary API costs.
+        val primaryModels = selected.take(1)
+        for (model in primaryModels) {
+            attemptedModels += model
+            val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
+            try {
+                authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
+                check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
+                repository.recordAuditEvent(
+                    taskId, "model_invoked", moduleId,
+                    "Отправлена только текущая формулировка задачи; архив и память не передавались."
+                )
+                val answer = llmClient.ask(model, cloudPrompt)
+                if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
+                repository.recordAuditEvent(
+                    taskId, "model_response_received", moduleId,
+                    "Получен ответ облачной модели: ${answer.length} символов.",
+                    true
+                )
+                cloudAnswers.add(model to answer)
+            } catch (error: Exception) {
+                val detail = error.message ?: error.javaClass.simpleName
+                cloudErrors += model.name + ": " + detail
+                repository.recordAuditEvent(taskId, "model_failed", moduleId, detail, false)
             }
         }
 
-        // If both initial providers fail, try the remaining enabled providers one by one.
+        // Remaining enabled providers are tried sequentially only after the selected provider fails.
         // Voice input never reaches this block with allowCloudModels=true.
         if (allowCloudModels && selected.isNotEmpty() && cloudAnswers.isEmpty()) {
-            val fallbackCandidates = (selected.drop(2) + available.filterNot { it in selected }).distinct()
+            val fallbackCandidates = (selected.drop(1) + available.filterNot { it in selected }).distinct()
             for (model in fallbackCandidates) {
                 attemptedModels += model
                 val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
