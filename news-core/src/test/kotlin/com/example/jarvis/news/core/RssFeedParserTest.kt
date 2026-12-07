@@ -81,7 +81,7 @@ class RssFeedParserTest {
         val item = RssFeedParser.parse(xml).single()
         assertEquals("RDF headline", item.title)
         assertEquals("https://example.org/rdf-story", item.link)
-        assertNull(item.publishedAt)
+        assertEquals(Instant.parse("2026-12-06T12:00:00Z"), item.publishedAt)
     }
 
     @Test

@@ -93,6 +93,7 @@ object RssFeedParser {
             val published = childText(item, "pubDate")
                 ?: childText(item, "published")
                 ?: childText(item, "updated")
+                ?: childText(item, "date")
 
             ParsedFeedItem(
                 guid = guid?.takeIf { it.isNotBlank() },
