@@ -69,6 +69,7 @@ class JarvisApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installDiagnosticExceptionHandler()
         reportToTester("JARVIS_APPLICATION_CREATE", "Application.onCreate начат")
 
         database = JarvisDatabase.getDatabase(this)
@@ -97,20 +98,38 @@ class JarvisApplication : Application() {
             appAccessRepository = appAccessRepository
         )
 
-        reportToTester("ENGINE_INITIALIZED", "JarvisEngine и CoordinatorAuthority созданы")
         reportToTester("ROOM_INITIALIZED", "Room database и repository созданы")
+        reportToTester("LLM_CLIENT_INITIALIZED", "LLM client создан")
+        reportToTester("LOCAL_MODEL_ENGINE_CREATED", "Локальный модельный движок создан; готовность модели проверяется отдельно")
+        reportToTester("ENGINE_INITIALIZED", "JarvisEngine и CoordinatorAuthority созданы")
 
         tts = LocalTts(this)
+        reportToTester("TTS_INITIALIZED", "Служба синтеза речи создана")
         pairingManager = PairingManager(this)
+        reportToTester("PAIRING_MANAGER_INITIALIZED", "Менеджер сопряжения создан")
 
         selfUpgradeManager = SelfUpgradeManager(repository)
         updateVerifier = UpdateVerifier(this)
         apkInstaller = ApkInstaller(this)
+        reportToTester("UPDATER_INITIALIZED", "Компоненты обновления созданы")
 
         // If the device/app process was interrupted during night mode, resume
         // unfinished local batches on the next app process start.
+        reportToTester("APPLICATION_READY", "Инициализация Application завершена")
         if (JarvisDayNightStore(this).getMode() == "Ночь") {
             startNightArchiveAnalysis()
+        }
+    }
+
+    private fun installDiagnosticExceptionHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val trace = error.stackTraceToString().take(12000)
+            reportToTester(
+                "UNCAUGHT_EXCEPTION",
+                "thread=${thread.name}; type=${error.javaClass.name}; message=${error.message.orEmpty().take(1000)}\\n$trace"
+            )
+            previous?.uncaughtException(thread, error)
         }
     }
 
