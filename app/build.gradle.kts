@@ -61,7 +61,7 @@ android {
     }
 
     // Keep generated GLB resources explicitly registered as Android assets.
-    sourceSets.getByName("main").assets.srcDir("src/main/assets")
+    sourceSets.getByName("main").assets.srcDir(layout.projectDirectory.dir("src/main/assets"))
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
