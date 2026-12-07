@@ -41,6 +41,9 @@ object JarvisAgentRegistry {
             listOf("архитект", "модул", "совместим").any(text::contains) -> JarvisAgentRole.ARCHITECT
             listOf("документац", "api", "библиотек").any(text::contains) -> JarvisAgentRole.DOCUMENTATION_RESEARCHER
             listOf("зависимост", "dependency", "лиценз").any(text::contains) -> JarvisAgentRole.DEPENDENCY_AUDITOR
+            listOf("влияние изменений", "регресс", "миграц", "обратную совместим").any(text::contains) -> JarvisAgentRole.CHANGE_IMPACT_REVIEWER
+            listOf("готовность", "верификац", "релиз", "итоговая провер").any(text::contains) -> JarvisAgentRole.VERIFICATION_REVIEWER
+            listOf("спланируй", "план работ", "разбей задачу").any(text::contains) -> JarvisAgentRole.PLANNER
             else -> JarvisAgentRole.KOTLIN_ANDROID_REVIEWER
         }
         return profiles.first { it.role == role }
