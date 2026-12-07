@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class NewsCollectionResult(
     val runId: String,
@@ -67,7 +69,7 @@ class NewsCollectionService(
         for (source in sources) {
             try {
                 val checkpoint = repository.getCheckpoint(source.sourceId)
-                val response = httpClient.fetch(source, checkpoint)
+                val response = withContext(Dispatchers.IO) { httpClient.fetch(source, checkpoint) }
                 val fetchedAt = clock.millis()
 
                 if (response.statusCode == 304) {
