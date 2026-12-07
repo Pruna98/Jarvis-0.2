@@ -4,6 +4,7 @@ package com.example.jarvis
 import android.app.Application
 import com.example.jarvis.ai.LlmClient
 import com.example.jarvis.ai.GemmaLocalModelEngine
+import com.example.jarvis.security.NetworkSecurityGateway
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisDatabase
 import com.example.jarvis.database.JarvisRepository
@@ -35,6 +36,9 @@ class JarvisApplication : Application() {
         private set
 
     lateinit var archiveSettings: ArchiveSettingsStore
+        private set
+
+    lateinit var networkSecurityGateway: NetworkSecurityGateway
         private set
 
     lateinit var llmClient: LlmClient
@@ -83,7 +87,8 @@ class JarvisApplication : Application() {
             if (cutoff != null) runCatching { repository.compactArchive(cutoff) }
         }
 
-        llmClient = LlmClient(this)
+        networkSecurityGateway = NetworkSecurityGateway()
+        llmClient = LlmClient(this, networkSecurityGateway)
         localModel = GemmaLocalModelEngine(this)
 
         appAccessRepository = AppAccessRepository(this)

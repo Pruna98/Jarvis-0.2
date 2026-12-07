@@ -1077,7 +1077,7 @@ private fun StatusPage(
 ) {
     val context = LocalContext.current
     val monitor = remember { DeviceStateMonitor(context) }
-    val modelStore = remember { GemmaModelStore(context) }
+    val modelStore = remember { GemmaModelStore(context, app.networkSecurityGateway) }
     val scope = rememberCoroutineScope()
     var e2bInstalled by remember { mutableStateOf(modelStore.isInstalled(GemmaVariant.E2B)) }
     var e4bInstalled by remember { mutableStateOf(modelStore.isInstalled(GemmaVariant.E4B)) }

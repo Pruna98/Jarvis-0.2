@@ -52,10 +52,9 @@ data class GemmaFileInspection(
  * Загружает модели отдельно от APK. Каждая загрузка проверяется по размеру и SHA-256.
  * Частичный файл никогда не считается установленной моделью.
  */
-class GemmaModelStore(context: Context) {
+class GemmaModelStore(context: Context, private val networkGateway: NetworkSecurityGateway) {
     private val appContext = context.applicationContext
     private val modelDir = File(appContext.filesDir, "models").apply { mkdirs() }
-    private val networkGateway = NetworkSecurityGateway()
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)

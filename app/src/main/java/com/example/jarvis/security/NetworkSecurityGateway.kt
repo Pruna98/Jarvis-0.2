@@ -28,7 +28,7 @@ class NetworkPermit internal constructor(
  * Requests without a coordinator/user-action permit, non-HTTPS URLs, unknown hosts,
  * expired permits, or private-data classifications are denied before transmission.
  */
-class NetworkSecurityGateway {
+class NetworkSecurityGateway internal constructor() {
     private val issuer = UUID.randomUUID().toString()
 
     fun coordinatorCloudPermit(host: String, taskId: String, moduleId: String, authority: CoordinatorAuthority): NetworkPermit {

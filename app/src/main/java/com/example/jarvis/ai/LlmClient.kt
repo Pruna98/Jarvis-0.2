@@ -22,9 +22,8 @@ data class LlmMessage(
 
 enum class CloudModel { GEMINI, GROQ, GPT }
 
-class LlmClient(context: Context) {
+class LlmClient(context: Context, private val networkGateway: NetworkSecurityGateway) {
     private val settings = ModelSettingsStore(context)
-    private val networkGateway = NetworkSecurityGateway()
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val client = OkHttpClient.Builder()

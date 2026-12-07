@@ -38,6 +38,15 @@ class NetworkSecurityGatewayTest {
         assertThrows(java.io.IOException::class.java) { gateway.validate(unknown) }
     }
 
+    @Test fun permitsCannotBeReusedAcrossGatewayInstances() {
+        val first = NetworkSecurityGateway()
+        val second = NetworkSecurityGateway()
+        val permit = first.diagnosticPermit("api.openai.com")
+        val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .tag(NetworkPermit::class.java, permit).build()
+        assertThrows(java.io.IOException::class.java) { second.validate(request) }
+    }
+
     @Test fun modelDownloadRejectsUntrustedSource() {
         assertThrows(IllegalArgumentException::class.java) {
             gateway.userInitiatedModelDownloadPermit("https://example.com/model.bin")
