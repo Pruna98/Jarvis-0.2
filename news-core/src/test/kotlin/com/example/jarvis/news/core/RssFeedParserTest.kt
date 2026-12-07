@@ -86,6 +86,21 @@ class RssFeedParserTest {
     }
 
     @Test
+    fun doesNotTreatGenericRssDateAsAuthoritativePublicationTime() {
+        val xml = """
+            <rss><channel>
+              <item>
+                <title>Unqualified date</title>
+                <link>https://example.org/unqualified-date</link>
+                <date>2026-12-06T12:00:00Z</date>
+              </item>
+            </channel></rss>
+        """.trimIndent()
+
+        assertNull(RssFeedParser.parse(xml).single().publishedAt)
+    }
+
+    @Test
     fun parsesRdfItemsThatAreSiblingsOfTheChannel() {
         val xml = """
             <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">

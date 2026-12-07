@@ -17,6 +17,10 @@ import com.example.jarvis.updater.UpdateVerifier
 import com.example.jarvis.voice.LocalTts
 import com.example.jarvis.archive.JarvisDayNightStore
 import com.example.jarvis.archive.NightArchiveAnalyzer
+import com.example.jarvis.news.NewsCollectionService
+import com.example.jarvis.news.data.NewsIntelligenceDatabase
+import com.example.jarvis.news.data.NewsRepository as NewsIntelligenceRepository
+import com.example.jarvis.news.network.SafeFeedHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +36,15 @@ class JarvisApplication : Application() {
         private set
 
     lateinit var repository: JarvisRepository
+        private set
+
+    lateinit var newsDatabase: NewsIntelligenceDatabase
+        private set
+
+    lateinit var newsRepository: NewsIntelligenceRepository
+        private set
+
+    lateinit var newsCollectionService: NewsCollectionService
         private set
 
     lateinit var archiveSettings: ArchiveSettingsStore
@@ -73,6 +86,10 @@ class JarvisApplication : Application() {
         database = JarvisDatabase.getDatabase(this)
         coordinatorAuthority = CoordinatorAuthority(this)
         repository = JarvisRepository(database.jarvisDao(), coordinatorAuthority)
+        // News Intelligence uses a separate database and receives no reference to the personal archive.
+        newsDatabase = NewsIntelligenceDatabase.getDatabase(this)
+        newsRepository = NewsIntelligenceRepository(newsDatabase)
+        newsCollectionService = NewsCollectionService(newsRepository, SafeFeedHttpClient())
         archiveSettings = ArchiveSettingsStore(this)
         // The global active period only controls when records are compressed.
         // No archive entry is automatically deleted.
