@@ -56,7 +56,8 @@ class NightArchiveAnalyzer(
                 skipped++
                 return true
             }
-            if (!repository.claimNightAnalysisBatch(fingerprint)) {
+            val leaseToken = repository.claimNightAnalysisBatch(fingerprint)
+            if (leaseToken == null) {
                 skipped++
                 return true
             }
