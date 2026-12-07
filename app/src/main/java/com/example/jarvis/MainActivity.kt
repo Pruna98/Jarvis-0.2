@@ -696,7 +696,7 @@ internal fun MainPage(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
-        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
+        JarvisSceneBackground(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize()
                 .padding(horizontal = 22.dp)
