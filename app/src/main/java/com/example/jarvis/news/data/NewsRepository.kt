@@ -2,6 +2,9 @@ package com.example.jarvis.news.data
 
 import androidx.room.withTransaction
 import com.example.jarvis.news.network.FeedEndpointPolicy
+import com.example.jarvis.news.core.ClaimVerificationPolicy
+import com.example.jarvis.news.core.ClaimVerificationResult
+import com.example.jarvis.news.core.ClaimVerificationStatus
 import java.time.Duration
 
 class NewsRepository(
@@ -84,11 +87,20 @@ class NewsRepository(
      */
     suspend fun persistVerifiedClaim(
         claim: NewsClaimEntity,
-        evidence: List<NewsEvidenceEntity>
+        evidence: List<NewsEvidenceEntity>,
+        verification: ClaimVerificationResult
     ) {
-        require(claim.verificationPolicyVersion.isNotBlank())
-        require(claim.verificationExplanation.isNotBlank())
+        require(verification.policyVersion == ClaimVerificationPolicy.VERSION)
+        require(verification.status == ClaimVerificationStatus.VERIFIED)
+        require(claim.verificationStatus == ClaimVerificationStatus.VERIFIED.name)
+        require(claim.verificationPolicyVersion == verification.policyVersion)
+        require(claim.verificationExplanation == verification.explanation)
+        require(verification.contradictingEvidenceIds.isEmpty())
+        val expectedEvidenceIds = verification.supportingEvidenceIds.toSet()
         require(evidence.isNotEmpty())
+        require(evidence.size == expectedEvidenceIds.size)
+        require(evidence.map { it.evidenceId }.toSet() == expectedEvidenceIds)
+        require(evidence.all { it.claimId == claim.claimId })
         database.withTransaction {
             dao.persistVerifiedClaim(claim, evidence)
         }
