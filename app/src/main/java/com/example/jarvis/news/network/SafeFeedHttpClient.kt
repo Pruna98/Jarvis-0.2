@@ -9,6 +9,7 @@ import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
@@ -50,6 +51,7 @@ class SafeFeedHttpClient(
             // A fresh client per hop prevents connection-pool reuse across DNS validations.
             val client = OkHttpClient.Builder()
                 .dns(pinnedDns)
+                .proxy(Proxy.NO_PROXY)
                 .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
                 .followRedirects(false)
                 .followSslRedirects(false)
