@@ -91,6 +91,7 @@ class NightArchiveAnalyzer(
                 localModel.generate(prompt)?.trim()?.takeIf { it.isNotBlank() }
             } catch (_: Exception) { null }
             if (result == null) {
+                repository.failNightAnalysisBatch(fingerprint)
                 repository.recordAuditEvent(
                     taskId = analysisTaskId,
                     eventType = "NIGHT_ANALYSIS_BATCH_FAILED",
@@ -100,14 +101,16 @@ class NightArchiveAnalyzer(
                 )
                 return false
             }
-            repository.addArchiveEntry(
-                category = "NIGHT",
-                title = "$ANALYSIS_PREFIX пакет $batchNumber",
-                content = "Источники: ${batch.joinToString { it.id.toString() }}\n\n$result",
-                createdAt = System.currentTimeMillis()
-            )
-            completed += fingerprint
-            preferences.edit().putStringSet(KEY_COMPLETED, completed).apply()
+            try {
+                repository.completeNightAnalysisBatch(
+                    fingerprint = fingerprint,
+                    title = "$ANALYSIS_PREFIX пакет $batchNumber",
+                    content = "Источники: ${batch.joinToString { it.id.toString() }}\\n\\n$result"
+                )
+            } catch (error: Exception) {
+                repository.failNightAnalysisBatch(fingerprint)
+                throw error
+            }
             analyzed++
             return true
         }
@@ -168,8 +171,20 @@ class NightArchiveAnalyzer(
                     appendLine(event.detail)
                 }
             }.take(24_000)
+            val legacyActionSource = buildString {
+                recentScenarios.forEach { item ->
+                    appendLine("Сценарий #\\${item.id}: \\${item.goal}")
+                    appendLine("Успех: \\${item.successful}; оценка: \\${item.userRating}")
+                    appendLine("Результат: \\${item.summary}")
+                    if (item.resultNote.isNotBlank()) appendLine("Примечание: ${item.resultNote}")
+                }
+                recentEvents.forEach { event ->
+                    appendLine("Событие #\\${event.id}: \\${event.eventType}; успешно: \\${event.success}")
+                    appendLine(event.detail)
+                }
+            }.take(24_000)
             val legacyActionFingerprint = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(actionSource.toByteArray(Charsets.UTF_8))
+                .digest(legacyActionSource.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
             val actionKey = "actions-v2:" + NightAnalysisFingerprint.forText("jarvis-night-actions-v2", actionSource)
             val actionCompleted = preferences.getStringSet(KEY_ACTION_COMPLETED, emptySet()).orEmpty()
