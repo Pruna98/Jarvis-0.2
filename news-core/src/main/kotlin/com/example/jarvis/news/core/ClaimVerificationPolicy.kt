@@ -61,6 +61,7 @@ data class ClaimVerificationResult(
     val supportingEvidenceIds: List<String>,
     val contradictingEvidenceIds: List<String>,
     val independentSupportingOriginGroups: Set<String>,
+    val independentContradictingOriginGroups: Set<String>,
     val explanation: String,
     val policyVersion: String
 )
@@ -96,10 +97,12 @@ object ClaimVerificationPolicy {
         val supporting = admissible.filter { it.role == VerificationEvidenceRole.SUPPORTS }
         val contradicting = admissible.filter { it.role == VerificationEvidenceRole.CONTRADICTS }
         val originGroups = supporting.mapNotNull { it.originGroupId?.trim()?.takeIf { group -> group.isNotEmpty() } }.toSet()
+        val contradictingOriginGroups = contradicting.mapNotNull { it.originGroupId?.trim()?.takeIf { group -> group.isNotEmpty() } }.toSet()
 
         val status = when {
-            contradicting.isNotEmpty() && supporting.isEmpty() -> ClaimVerificationStatus.CONTRADICTED
-            contradicting.isNotEmpty() -> ClaimVerificationStatus.PARTIALLY_VERIFIED
+            contradicting.isNotEmpty() && supporting.isNotEmpty() -> ClaimVerificationStatus.PARTIALLY_VERIFIED
+            contradictingOriginGroups.size >= minimumIndependentOrigins -> ClaimVerificationStatus.CONTRADICTED
+            contradicting.isNotEmpty() -> ClaimVerificationStatus.UNVERIFIED
             originGroups.size >= minimumIndependentOrigins -> ClaimVerificationStatus.VERIFIED
             supporting.isNotEmpty() -> ClaimVerificationStatus.PARTIALLY_VERIFIED
             else -> ClaimVerificationStatus.UNVERIFIED
@@ -115,9 +118,10 @@ object ClaimVerificationPolicy {
                     "Supporting evidence exists, but the independent-origin threshold is not met."
                 }
             ClaimVerificationStatus.CONTRADICTED ->
-                "Admissible scope-matching contradictory evidence exists without admissible support."
+                "Admissible contradictory evidence comes from at least two independent origin groups and no admissible support exists."
             ClaimVerificationStatus.UNVERIFIED ->
-                "No admissible scope-matching supporting evidence is available."
+                if (contradicting.isNotEmpty()) "Contradictory evidence exists, but it does not meet the independent-origin threshold for a definitive contradiction."
+                else "No admissible scope-matching supporting evidence is available."
         }
 
         return ClaimVerificationResult(
@@ -125,6 +129,7 @@ object ClaimVerificationPolicy {
             supportingEvidenceIds = supporting.map { it.evidenceId },
             contradictingEvidenceIds = contradicting.map { it.evidenceId },
             independentSupportingOriginGroups = originGroups,
+            independentContradictingOriginGroups = contradictingOriginGroups,
             explanation = explanation,
             policyVersion = VERSION
         )
