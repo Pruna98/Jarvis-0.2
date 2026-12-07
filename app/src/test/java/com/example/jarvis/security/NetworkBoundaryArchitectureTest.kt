@@ -36,6 +36,6 @@ class NetworkBoundaryArchitectureTest {
                 }
             }
         }
-        assertTrue("Network boundary bypass candidates: \${violations.joinToString()}", violations.isEmpty())
+        assertTrue("Network boundary bypass candidates: ${violations.joinToString()}", violations.isEmpty())
     }
 }
