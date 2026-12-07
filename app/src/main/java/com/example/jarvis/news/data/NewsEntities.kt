@@ -1,6 +1,7 @@
 package com.example.jarvis.news.data
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -29,6 +30,12 @@ data class NewsSourceEntity(
 
 @Entity(
     tableName = "raw_feed_observations",
+    foreignKeys = [ForeignKey(
+        entity = NewsSourceEntity::class,
+        parentColumns = ["sourceId"],
+        childColumns = ["sourceId"],
+        onDelete = ForeignKey.RESTRICT
+    )],
     indices = [Index(value = ["sourceId", "fetchedAt"]), Index(value = ["fetchedAt"])]
 )
 data class RawFeedObservationEntity(
@@ -61,7 +68,16 @@ data class NewsArticleEntity(
 
 @Entity(
     tableName = "news_article_revisions",
-    indices = [Index(value = ["articleId", "observedAt"]), Index(value = ["sourceId", "observedAt"])]
+    foreignKeys = [
+        ForeignKey(entity = NewsArticleEntity::class, parentColumns = ["articleId"], childColumns = ["articleId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = NewsSourceEntity::class, parentColumns = ["sourceId"], childColumns = ["sourceId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = RawFeedObservationEntity::class, parentColumns = ["observationId"], childColumns = ["observationId"], onDelete = ForeignKey.RESTRICT)
+    ],
+    indices = [
+        Index(value = ["articleId", "observedAt"]),
+        Index(value = ["sourceId", "observedAt"]),
+        Index(value = ["observationId"])
+    ]
 )
 data class NewsArticleRevisionEntity(
     @PrimaryKey val revisionId: String,
@@ -78,6 +94,11 @@ data class NewsArticleRevisionEntity(
 
 @Entity(
     tableName = "news_source_sightings",
+    foreignKeys = [
+        ForeignKey(entity = NewsArticleEntity::class, parentColumns = ["articleId"], childColumns = ["articleId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = NewsSourceEntity::class, parentColumns = ["sourceId"], childColumns = ["sourceId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = RawFeedObservationEntity::class, parentColumns = ["observationId"], childColumns = ["observationId"], onDelete = ForeignKey.RESTRICT)
+    ],
     indices = [
         Index(value = ["articleId", "sourceId"]),
         Index(value = ["sourceId", "seenAt"]),
@@ -94,7 +115,10 @@ data class NewsSourceSightingEntity(
     val seenAt: Long
 )
 
-@Entity(tableName = "news_feed_checkpoints")
+@Entity(
+    tableName = "news_feed_checkpoints",
+    foreignKeys = [ForeignKey(entity = NewsSourceEntity::class, parentColumns = ["sourceId"], childColumns = ["sourceId"], onDelete = ForeignKey.RESTRICT)]
+)
 data class NewsFeedCheckpointEntity(
     @PrimaryKey val sourceId: String,
     val etag: String? = null,
@@ -139,6 +163,10 @@ data class NewsClaimEntity(
 
 @Entity(
     tableName = "news_evidence",
+    foreignKeys = [
+        ForeignKey(entity = NewsClaimEntity::class, parentColumns = ["claimId"], childColumns = ["claimId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = NewsSourceSightingEntity::class, parentColumns = ["sightingId"], childColumns = ["sourceSightingId"], onDelete = ForeignKey.RESTRICT)
+    ],
     indices = [Index(value = ["claimId"]), Index(value = ["sourceSightingId"])]
 )
 data class NewsEvidenceEntity(
