@@ -14,6 +14,15 @@ class NewsRepository(
     suspend fun getCheckpoint(sourceId: String): NewsFeedCheckpointEntity? =
         dao.getCheckpoint(sourceId)
 
+    suspend fun getArticleByCanonicalUrl(canonicalUrl: String): NewsArticleEntity? =
+        dao.getArticleByCanonicalUrl(canonicalUrl)
+
+    suspend fun getLatestRevision(articleId: String, sourceId: String): NewsArticleRevisionEntity? =
+        dao.getLatestRevision(articleId, sourceId)
+
+    suspend fun recordNotModified(checkpoint: NewsFeedCheckpointEntity) =
+        dao.recordNotModified(checkpoint)
+
     suspend fun recordCollectionRun(run: NewsCollectionRunEntity) =
         dao.putCollectionRun(run)
 
