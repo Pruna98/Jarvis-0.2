@@ -47,7 +47,7 @@ class NewsRepository(
         dao.getLatestRevision(articleId, sourceId)
 
     suspend fun recordNotModified(checkpoint: NewsFeedCheckpointEntity) =
-        dao.recordNotModified(checkpoint)
+        dao.replaceCheckpoint(checkpoint)
 
     suspend fun recordCollectionRun(run: NewsCollectionRunEntity) =
         dao.putCollectionRun(run)
@@ -71,14 +71,25 @@ class NewsRepository(
         require(observation.rawPayload?.size == observation.responseBytes)
         require(observation.responseSha256.matches(Regex("[0-9a-f]{64}")))
         require(checkpoint.lastSuccessfulFetchAt == observation.fetchedAt)
+        require(observation.sourceId == checkpoint.sourceId)
+        require(observation.observationId == checkpoint.lastObservationId)
+        require(revisions.all { revision ->
+            revision.observationId == observation.observationId &&
+                revision.sourceId == observation.sourceId &&
+                articles.any { it.articleId == revision.articleId }
+        })
+        require(sightings.all { sighting ->
+            sighting.observationId == observation.observationId &&
+                sighting.sourceId == observation.sourceId &&
+                articles.any { it.articleId == sighting.articleId }
+        })
+        require(articles.map { it.articleId }.distinct().size == articles.size)
         database.withTransaction {
-            dao.commitSuccessfulFetch(
-                observation = observation,
-                articles = articles,
-                revisions = revisions,
-                sightings = sightings,
-                checkpoint = checkpoint
-            )
+            dao.insertRawObservation(observation)
+            dao.upsertArticles(articles)
+            dao.insertRevisions(revisions)
+            dao.upsertSightings(sightings)
+            dao.replaceCheckpoint(checkpoint)
         }
     }
 
@@ -103,7 +114,8 @@ class NewsRepository(
         require(evidence.map { it.evidenceId }.toSet() == expectedEvidenceIds)
         require(evidence.all { it.claimId == claim.claimId && it.role == "SUPPORTS" && it.scopeAssessmentJson.isNotBlank() })
         database.withTransaction {
-            dao.persistVerifiedClaim(claim, evidence)
+            dao.putClaim(claim)
+            dao.putEvidence(evidence)
         }
     }
 
