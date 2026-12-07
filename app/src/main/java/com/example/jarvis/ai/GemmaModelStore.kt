@@ -59,7 +59,7 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
-        .addInterceptor(networkGateway.interceptor())
+        .addInterceptor(networkGateway.interceptor(logDecision = false))
         .addNetworkInterceptor(networkGateway.interceptor())
         .build()
 

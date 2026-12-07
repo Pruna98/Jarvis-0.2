@@ -31,7 +31,7 @@ class LlmClient(context: Context, private val networkGateway: NetworkSecurityGat
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(90, TimeUnit.SECONDS)
-        .addInterceptor(networkGateway.interceptor())
+        .addInterceptor(networkGateway.interceptor(logDecision = false))
         .addNetworkInterceptor(networkGateway.interceptor())
         .build()
 

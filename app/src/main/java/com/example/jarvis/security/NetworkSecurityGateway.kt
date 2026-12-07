@@ -28,7 +28,9 @@ class NetworkPermit internal constructor(
  * Requests without a coordinator/user-action permit, non-HTTPS URLs, unknown hosts,
  * expired permits, or private-data classifications are denied before transmission.
  */
-class NetworkSecurityGateway internal constructor() {
+class NetworkSecurityGateway internal constructor(
+    private val audit: (detail: String, allowed: Boolean) -> Unit = { _, _ -> }
+) {
     private val issuer = UUID.randomUUID().toString()
 
     fun coordinatorCloudPermit(host: String, taskId: String, moduleId: String, authority: CoordinatorAuthority): NetworkPermit {
@@ -54,28 +56,50 @@ class NetworkSecurityGateway internal constructor() {
             setOf(OutboundDataClass.MODEL_ARTIFACT))
     }
 
-    fun interceptor(): Interceptor = Interceptor { chain ->
+    fun interceptor(logDecision: Boolean = true): Interceptor = Interceptor { chain ->
         val request = chain.request()
-        validate(request)
+        validate(request, logDecision)
         chain.proceed(request)
     }
 
-    internal fun validate(request: Request) {
+    internal fun validate(request: Request, logDecision: Boolean = false) {
         val permit = request.tag(NetworkPermit::class.java)
-            ?: throw IOException("Сетевой запрос заблокирован: отсутствует разрешение координатора.")
+        val bodyBytes = try { request.body?.contentLength() ?: 0L } catch (_: Exception) { -1L }
+        try {
+            validateRequest(request, permit, bodyBytes)
+            if (logDecision) recordDecision(request, permit, bodyBytes, true, "ok")
+        } catch (error: IOException) {
+            if (logDecision) recordDecision(request, permit, bodyBytes, false, error.message ?: "blocked")
+            throw error
+        }
+    }
+
+    private fun validateRequest(request: Request, permit: NetworkPermit?, bodyBytes: Long) {
+        permit ?: throw IOException("Сетевой запрос заблокирован: отсутствует разрешение координатора.")
         val uri = try { URI(request.url.toString()) } catch (error: Exception) {
             throw IOException("Сетевой запрос заблокирован: некорректный адрес.", error)
         }
         if (permit.issuer != issuer || permit.expiresAtMillis < System.currentTimeMillis()) {
             throw IOException("Сетевой запрос заблокирован: разрешение недействительно или истекло.")
         }
-        if (!uri.scheme.equals("https", true) || uri.host?.lowercase() !in permit.allowedHosts) {
+        if (!uri.scheme.equals("https", true) || uri.host?.lowercase() !in permit.allowedHosts || uri.rawQuery != null) {
             throw IOException("Сетевой запрос заблокирован: протокол или адрес не разрешён.")
         }
         if (permit.purpose == NetworkPurpose.CLOUD_INFERENCE &&
             (permit.authority?.isAllowed(permit.moduleId.orEmpty(), permit.taskId, CoordinatorCapability.CLOUD_REASONING) != true)) {
             throw IOException("Сетевой запрос заблокирован: полномочия координатора отозваны.")
         }
+        if (bodyBytes < 0L) throw IOException("Сетевой запрос заблокирован: размер тела запроса неизвестен.")
+        when (permit.purpose) {
+            NetworkPurpose.CLOUD_INFERENCE -> if (request.method != "POST" || bodyBytes > MAX_CLOUD_BODY_BYTES)
+                throw IOException("Сетевой запрос заблокирован: неверный метод или превышен лимит облачного запроса.")
+            NetworkPurpose.API_DIAGNOSTIC -> if (request.method != "POST" || bodyBytes > MAX_DIAGNOSTIC_BODY_BYTES)
+                throw IOException("Сетевой запрос заблокирован: неверный метод или превышен лимит диагностики.")
+            NetworkPurpose.MODEL_DOWNLOAD -> if (request.method != "GET" || request.body != null)
+                throw IOException("Сетевой запрос заблокирован: загрузка модели допускает только GET без тела.")
+        }
+        if (request.header("Cookie") != null || request.header("Proxy-Authorization") != null)
+            throw IOException("Сетевой запрос заблокирован: запрещённый заголовок.")
         if (permit.dataClasses.any { it in PRIVATE_DATA_CLASSES }) {
             throw IOException("Сетевой запрос заблокирован: обнаружена запрещённая категория личных данных.")
         }
@@ -89,6 +113,12 @@ class NetworkSecurityGateway internal constructor() {
             NetworkPurpose.MODEL_DOWNLOAD -> permit.dataClasses == setOf(OutboundDataClass.MODEL_ARTIFACT)
         }
         if (!purposeAllowed) throw IOException("Сетевой запрос заблокирован: назначение не соответствует данным.")
+    }
+
+    private fun recordDecision(request: Request, permit: NetworkPermit?, bytes: Long, allowed: Boolean, reason: String) {
+        val safeReason = reason.replace(Regex("[\\r\\n]"), " ").take(160)
+        val detail = "purpose=${permit?.purpose ?: "UNKNOWN"} host=${request.url.host} method=${request.method} bytes=$bytes decision=${if (allowed) "ALLOW" else "DENY"} reason=$safeReason"
+        runCatching { audit(detail, allowed) }
     }
 
     private fun permit(
@@ -116,6 +146,8 @@ class NetworkSecurityGateway internal constructor() {
 
     companion object {
         private const val PERMIT_TTL_MS = 120_000L
+        private const val MAX_CLOUD_BODY_BYTES = 256L * 1024L
+        private const val MAX_DIAGNOSTIC_BODY_BYTES = 8L * 1024L
         private val PROVIDER_HOSTS = setOf(
             "api.openai.com", "api.groq.com", "generativelanguage.googleapis.com"
         )

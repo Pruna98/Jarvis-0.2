@@ -87,7 +87,17 @@ class JarvisApplication : Application() {
             if (cutoff != null) runCatching { repository.compactArchive(cutoff) }
         }
 
-        networkSecurityGateway = NetworkSecurityGateway()
+        networkSecurityGateway = NetworkSecurityGateway { detail, allowed ->
+            backgroundScope.launch {
+                repository.recordAuditEvent(
+                    taskId = "network-gateway",
+                    eventType = "network_request",
+                    actor = "network-security-gateway",
+                    detail = detail,
+                    success = allowed
+                )
+            }
+        }
         llmClient = LlmClient(this, networkSecurityGateway)
         localModel = GemmaLocalModelEngine(this)
 

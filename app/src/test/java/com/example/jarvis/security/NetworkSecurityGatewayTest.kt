@@ -47,6 +47,22 @@ class NetworkSecurityGatewayTest {
         assertThrows(java.io.IOException::class.java) { second.validate(request) }
     }
 
+    @Test fun oversizedDiagnosticPayloadIsRejected() {
+        val permit = gateway.diagnosticPermit("api.openai.com")
+        val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
+            .post(okhttp3.RequestBody.create(null, ByteArray(9 * 1024)))
+            .tag(NetworkPermit::class.java, permit).build()
+        assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
+    }
+
+    @Test fun queryParametersAreRejected() {
+        val permit = gateway.diagnosticPermit("api.openai.com")
+        val request = Request.Builder().url("https://api.openai.com/v1/chat/completions?key=leak")
+            .post(okhttp3.RequestBody.create(null, ByteArray(0)))
+            .tag(NetworkPermit::class.java, permit).build()
+        assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
+    }
+
     @Test fun modelDownloadRejectsUntrustedSource() {
         assertThrows(IllegalArgumentException::class.java) {
             gateway.userInitiatedModelDownloadPermit("https://example.com/model.bin")
