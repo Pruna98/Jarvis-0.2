@@ -60,6 +60,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Keep generated GLB resources explicitly registered as Android assets.
+    sourceSets.getByName("main").assets.srcDir("src/main/assets")
+
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
     buildFeatures {
