@@ -66,8 +66,9 @@ class NewsRepository(
         sightings: List<NewsSourceSightingEntity>,
         checkpoint: NewsFeedCheckpointEntity
     ) {
-        require(observation.httpStatus in 200..299)
-        require(observation.responseBytes >= 0)
+        require(observation.httpStatus == 200)
+        require(observation.responseBytes in 0..(2 * 1024 * 1024))
+        require(observation.rawPayload?.size == observation.responseBytes)
         require(observation.responseSha256.matches(Regex("[0-9a-f]{64}")))
         require(checkpoint.lastSuccessfulFetchAt == observation.fetchedAt)
         database.withTransaction {
