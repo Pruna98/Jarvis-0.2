@@ -17,7 +17,8 @@ import com.example.jarvis.core.CoordinatorAuthority
 
 data class LlmMessage(
     val role: String,
-    val content: String
+    val content: String,
+    val outboundClass: com.example.jarvis.security.OutboundDataClass = com.example.jarvis.security.OutboundDataClass.LOCAL_ONLY
 )
 
 enum class CloudModel { GEMINI, GROQ, GPT }
@@ -70,6 +71,20 @@ class LlmClient(context: Context, private val networkGateway: NetworkSecurityGat
         }
 
     private fun askWithPermit(model: CloudModel, messages: List<LlmMessage>, permit: NetworkPermit): String {
+        val allowedClasses = when (permit.purpose) {
+            com.example.jarvis.security.NetworkPurpose.CLOUD_INFERENCE -> setOf(
+                com.example.jarvis.security.OutboundDataClass.SYSTEM_INSTRUCTION,
+                com.example.jarvis.security.OutboundDataClass.TASK_TEXT
+            )
+            com.example.jarvis.security.NetworkPurpose.API_DIAGNOSTIC -> setOf(
+                com.example.jarvis.security.OutboundDataClass.SYSTEM_INSTRUCTION,
+                com.example.jarvis.security.OutboundDataClass.DIAGNOSTIC_TEXT
+            )
+            com.example.jarvis.security.NetworkPurpose.MODEL_DOWNLOAD -> emptySet()
+        }
+        if (messages.isEmpty() || messages.any { it.outboundClass !in allowedClasses }) {
+            throw SecurityException("Облачный запрос содержит данные, не разрешённые для этого сетевого назначения.")
+        }
         val state = settings.snapshot()
         return when (model) {
             CloudModel.GEMINI -> {
@@ -205,7 +220,7 @@ class LlmClient(context: Context, private val networkGateway: NetworkSecurityGat
         } else enabled.map { model ->
             try {
                 val permit = networkGateway.diagnosticPermit(hostFor(model))
-                val answer = askWithPermit(model, listOf(LlmMessage("user", "Ответьте только словом OK.")), permit)
+                val answer = askWithPermit(model, listOf(LlmMessage("user", "Ответьте только словом OK.", com.example.jarvis.security.OutboundDataClass.DIAGNOSTIC_TEXT)), permit)
                 model.name + ": доступна (ответ: " + answer.take(30) + ")"
             } catch (error: Exception) {
                 model.name + ": ошибка — " + (error.message?.take(160) ?: error.javaClass.simpleName)

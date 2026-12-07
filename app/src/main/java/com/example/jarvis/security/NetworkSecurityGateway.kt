@@ -10,7 +10,7 @@ import com.example.jarvis.core.CoordinatorAuthority
 import com.example.jarvis.core.CoordinatorCapability
 
 enum class NetworkPurpose { CLOUD_INFERENCE, API_DIAGNOSTIC, MODEL_DOWNLOAD }
-enum class OutboundDataClass { TASK_TEXT, DIAGNOSTIC_TEXT, MODEL_ARTIFACT, API_CREDENTIAL, ROOM_DATA, ARCHIVE_DATA, AUDIO_RECORDING, DEVICE_FILE }
+enum class OutboundDataClass { LOCAL_ONLY, SYSTEM_INSTRUCTION, TASK_TEXT, DIAGNOSTIC_TEXT, MODEL_ARTIFACT, API_CREDENTIAL, ROOM_DATA, ARCHIVE_DATA, AUDIO_RECORDING, DEVICE_FILE }
 
 class NetworkPermit internal constructor(
     internal val issuer: String,
@@ -39,14 +39,14 @@ class NetworkSecurityGateway internal constructor(
         val normalized = normalizeHost(host)
         require(normalized in PROVIDER_HOSTS) { "Облачный адрес отсутствует в списке разрешённых." }
         return permit(taskId, NetworkPurpose.CLOUD_INFERENCE, setOf(normalized),
-            setOf(OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL), authority, moduleId)
+            setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL), authority, moduleId)
     }
 
     fun diagnosticPermit(host: String): NetworkPermit {
         val normalized = normalizeHost(host)
         require(normalized in PROVIDER_HOSTS) { "Адрес диагностики не разрешён." }
         return permit("diagnostic", NetworkPurpose.API_DIAGNOSTIC, setOf(normalized),
-            setOf(OutboundDataClass.DIAGNOSTIC_TEXT, OutboundDataClass.API_CREDENTIAL))
+            setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.DIAGNOSTIC_TEXT, OutboundDataClass.API_CREDENTIAL))
     }
 
     fun userInitiatedModelDownloadPermit(url: String): NetworkPermit {
@@ -105,10 +105,10 @@ class NetworkSecurityGateway internal constructor(
         }
         val purposeAllowed = when (permit.purpose) {
             NetworkPurpose.CLOUD_INFERENCE -> permit.dataClasses.all {
-                it in setOf(OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL)
+                it in setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL)
             }
             NetworkPurpose.API_DIAGNOSTIC -> permit.dataClasses.all {
-                it in setOf(OutboundDataClass.DIAGNOSTIC_TEXT, OutboundDataClass.API_CREDENTIAL)
+                it in setOf(OutboundDataClass.SYSTEM_INSTRUCTION, OutboundDataClass.DIAGNOSTIC_TEXT, OutboundDataClass.API_CREDENTIAL)
             }
             NetworkPurpose.MODEL_DOWNLOAD -> permit.dataClasses == setOf(OutboundDataClass.MODEL_ARTIFACT)
         }
@@ -158,7 +158,7 @@ class NetworkSecurityGateway internal constructor(
         )
         private val PRIVATE_DATA_CLASSES = setOf(
             OutboundDataClass.ROOM_DATA, OutboundDataClass.ARCHIVE_DATA,
-            OutboundDataClass.AUDIO_RECORDING, OutboundDataClass.DEVICE_FILE
+            OutboundDataClass.AUDIO_RECORDING, OutboundDataClass.DEVICE_FILE, OutboundDataClass.LOCAL_ONLY
         )
     }
 }

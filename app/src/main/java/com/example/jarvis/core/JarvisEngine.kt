@@ -189,8 +189,8 @@ class JarvisEngine(
         val available = llmClient.enabledCloudModels()
         val selected = if (allowCloudModels) chooseCloudModels(currentGoal, available, localAnswer == null) else emptyList()
         val cloudPrompt = listOf(
-            LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения."),
-            LlmMessage("user", currentGoal)
+            LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения.", com.example.jarvis.security.OutboundDataClass.SYSTEM_INSTRUCTION),
+            LlmMessage("user", currentGoal, com.example.jarvis.security.OutboundDataClass.TASK_TEXT)
         )
         val attemptedModels = mutableListOf<CloudModel>()
         val cloudErrors = mutableListOf<String>()
@@ -360,8 +360,8 @@ class JarvisEngine(
             val prompt = listOf(
                 LlmMessage("system", JarvisAgentRegistry.forTask(subtask.description).let { profile ->
                     "Вы исполнитель одной подзадачи Джарвиса. Специализация: ${profile.role}. ${profile.instruction} Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."
-                }),
-                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
+                }, com.example.jarvis.security.OutboundDataClass.SYSTEM_INSTRUCTION),
+                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}", com.example.jarvis.security.OutboundDataClass.TASK_TEXT)
             )
             // Coordinator selects a primary provider and one independent fallback.
             // A retry never reuses a failed cloud provider when another is enabled.
