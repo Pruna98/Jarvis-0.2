@@ -121,10 +121,6 @@ interface JarvisDao {
         return entryId
     }
 
-    suspend fun failNightAnalysisBatch(fingerprint: String, now: Long) {
-        markNightAnalysisBatchFailed(fingerprint, now)
-    }
-
 
     @Query("SELECT * FROM archive_entries ORDER BY createdAt DESC LIMIT :limit")
     fun observeArchive(limit: Int = 500): Flow<List<ArchiveEntryEntity>>
