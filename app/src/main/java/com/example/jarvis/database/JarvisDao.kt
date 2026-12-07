@@ -84,38 +84,40 @@ interface JarvisDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertNightAnalysisBatch(batch: NightAnalysisBatchEntity): Long
 
-    @Query("UPDATE night_analysis_batches SET status = 'PROCESSING', attemptCount = attemptCount + 1, leaseUntil = :leaseUntil, updatedAt = :now WHERE fingerprint = :fingerprint AND status != 'COMPLETED' AND (status != 'PROCESSING' OR leaseUntil < :now)")
-    suspend fun acquireNightAnalysisBatch(fingerprint: String, now: Long, leaseUntil: Long): Int
+    @Query("UPDATE night_analysis_batches SET status = 'PROCESSING', attemptCount = attemptCount + 1, leaseUntil = :leaseUntil, leaseToken = :leaseToken, updatedAt = :now WHERE fingerprint = :fingerprint AND status != 'COMPLETED' AND (status != 'PROCESSING' OR leaseUntil < :now)")
+    suspend fun acquireNightAnalysisBatch(fingerprint: String, now: Long, leaseUntil: Long, leaseToken: String): Int
 
-    @Query("UPDATE night_analysis_batches SET status = 'COMPLETED', resultEntryId = :resultEntryId, leaseUntil = 0, updatedAt = :now WHERE fingerprint = :fingerprint AND status = 'PROCESSING'")
-    suspend fun markNightAnalysisBatchCompleted(fingerprint: String, resultEntryId: Long, now: Long): Int
+    @Query("UPDATE night_analysis_batches SET status = 'COMPLETED', resultEntryId = :resultEntryId, leaseUntil = 0, leaseToken = NULL, updatedAt = :now WHERE fingerprint = :fingerprint AND status = 'PROCESSING' AND leaseToken = :leaseToken")
+    suspend fun markNightAnalysisBatchCompleted(fingerprint: String, resultEntryId: Long, now: Long, leaseToken: String): Int
 
-    @Query("UPDATE night_analysis_batches SET status = 'FAILED', leaseUntil = 0, updatedAt = :now WHERE fingerprint = :fingerprint AND status = 'PROCESSING'")
-    suspend fun markNightAnalysisBatchFailed(fingerprint: String, now: Long): Int
+    @Query("UPDATE night_analysis_batches SET status = 'FAILED', leaseUntil = 0, leaseToken = NULL, updatedAt = :now WHERE fingerprint = :fingerprint AND status = 'PROCESSING' AND leaseToken = :leaseToken")
+    suspend fun markNightAnalysisBatchFailed(fingerprint: String, now: Long, leaseToken: String): Int
 
     @Transaction
-    suspend fun claimNightAnalysisBatch(fingerprint: String, now: Long, leaseUntil: Long): Boolean {
+    suspend fun claimNightAnalysisBatch(fingerprint: String, now: Long, leaseUntil: Long, leaseToken: String): Boolean {
         insertNightAnalysisBatch(
             NightAnalysisBatchEntity(
                 fingerprint = fingerprint,
                 status = "PENDING",
                 attemptCount = 0,
                 leaseUntil = 0L,
+                leaseToken = null,
                 createdAt = now,
                 updatedAt = now
             )
         )
-        return acquireNightAnalysisBatch(fingerprint, now, leaseUntil) == 1
+        return acquireNightAnalysisBatch(fingerprint, now, leaseUntil, leaseToken) == 1
     }
 
     @Transaction
     suspend fun completeNightAnalysisBatch(
         fingerprint: String,
         entry: ArchiveEntryEntity,
-        now: Long
+        now: Long,
+        leaseToken: String
     ): Long {
         val entryId = insertArchiveEntry(entry)
-        check(markNightAnalysisBatchCompleted(fingerprint, entryId, now) == 1) {
+        check(markNightAnalysisBatchCompleted(fingerprint, entryId, now, leaseToken) == 1) {
             "Night-analysis batch is not owned by this worker"
         }
         return entryId
