@@ -50,7 +50,9 @@ internal fun ArchiveBrowserDialog(
     app: JarvisApplication,
     initialSection: String = "DAY",
     initialCallTab: Int = 0,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    sceneEngine: com.google.android.filament.Engine,
+    sceneModelLoader: io.github.sceneview.loaders.ModelLoader
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var selectedMode by remember(initialSection) { mutableStateOf(if (initialSection == "NIGHT") "NIGHT" else if (initialSection == "CALL") "ALL" else "DAY") }
@@ -142,8 +144,9 @@ internal fun ArchiveBrowserDialog(
         "Важное" -> modeEntries.filter { it.important }
         else -> modeEntries
     }.sortedByDescending { it.createdAt }
-    val audioEntry = visibleEntries.firstOrNull { !it.audioFilePath.isNullOrBlank() }
     val selectedEntry = visibleEntries.firstOrNull { it.id == selectedEntryId } ?: visibleEntries.firstOrNull()
+    // Playback is bound to the selected Room row; never play a different transcript audio.
+    val audioEntry = selectedEntry?.takeIf { !it.audioFilePath.isNullOrBlank() }
 
     fun toggleImportant(entry: ArchiveEntryEntity) {
         scope.launch {
@@ -229,6 +232,7 @@ internal fun ArchiveBrowserDialog(
             drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-platformWidth*.38f,size.height*.9f),Size(platformWidth*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
             drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-platformWidth*.34f,size.height*.905f),Size(platformWidth*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
         }
+        Jarvis3DScene(kind = JarvisSceneKind.ARCHIVE, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         val archiveContentModifier = if (landscape) {
             Modifier.fillMaxWidth().height(820.dp).verticalScroll(rememberScrollState())
         } else {

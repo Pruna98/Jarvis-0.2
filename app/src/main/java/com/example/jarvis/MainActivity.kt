@@ -68,6 +68,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlin.math.cos
 import kotlin.math.sin
+import com.google.android.filament.Engine
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelLoader
 
 private val Night = Color(0xFF03090D)
 private val Panel = Color(0xCC071820)
@@ -615,6 +619,8 @@ private fun JarvisDashboard(
     diagnosticsRunning: Boolean,
     onRunDiagnostics: () -> Unit
 ) {
+    val sceneEngine = rememberEngine()
+    val sceneModelLoader = rememberModelLoader(sceneEngine)
     val pager = rememberPagerState(initialPage = 1, pageCount = { 3 })
     var pulse by remember { mutableFloatStateOf(0f) }
     var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
@@ -630,8 +636,8 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
+                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, sceneEngine, sceneModelLoader)
                 else -> AnalyticsPage(messages, onRate)
             }
         }
@@ -649,7 +655,9 @@ private fun JarvisDashboard(
                     app = context.applicationContext as JarvisApplication,
                     initialSection = section,
                     initialCallTab = archiveCallTab,
-                    onDismiss = { archiveSection = null }
+                    onDismiss = { archiveSection = null },
+                    sceneEngine = sceneEngine,
+                    sceneModelLoader = sceneModelLoader
                 )
             }
         }
@@ -692,11 +700,12 @@ private fun JarvisDashboard(
 @Composable
 internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
-    busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit
+    busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit,
+    sceneEngine: Engine, sceneModelLoader: ModelLoader
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
-        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
+        Jarvis3DScene(kind = JarvisSceneKind.CORE, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize(), fallback = { MainBackgroundVisual(pulse, Modifier.fillMaxSize()) })
         Column(
             Modifier.fillMaxSize()
                 .padding(horizontal = 22.dp)
@@ -1073,7 +1082,8 @@ private fun StatusPage(
     mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean, modelPerformance: String,
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
     requestExtendedPermissions: () -> Unit, requestAllFiles: () -> Unit,
-    diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
+    diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit,
+    sceneEngine: Engine, sceneModelLoader: ModelLoader
 ) {
     val context = LocalContext.current
     val monitor = remember { DeviceStateMonitor(context) }
@@ -1139,7 +1149,7 @@ private fun StatusPage(
                                     MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: " + device.thermalStatus, Modifier.fillMaxWidth())
                                     MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
                                 }
-                                JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
+                                Jarvis3DScene(kind = JarvisSceneKind.ANDROID, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.weight(1.08f).fillMaxHeight(), fallback = { JarvisFigure(Modifier.fillMaxSize()) })
                                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     StatsPanel("Система") {
                                         ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")

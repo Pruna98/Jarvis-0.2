@@ -34,7 +34,7 @@ fun buildConfigString(value: String): String {
 
 android {
     namespace = "com.example.jarvis"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.jarvis"
@@ -97,6 +97,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
+    implementation("io.github.sceneview:sceneview:4.18.0")
 
     testImplementation("junit:junit:4.13.2")
     screenshotTestImplementation("androidx.compose.ui:ui-tooling")
