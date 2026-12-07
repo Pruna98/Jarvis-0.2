@@ -1,6 +1,7 @@
 package com.example.jarvistester
 
 import android.content.ContentResolver
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -49,10 +50,12 @@ private data class TestResult(val title: String, val state: TestState, val detai
 class TesterActivity : ComponentActivity() {
     private val results = mutableStateListOf<TestResult>()
     private var running by mutableStateOf(false)
-    private var summary by mutableStateOf("Проверка ещё не запускалась")
+    private var summary by mutableStateOf("Ожидание установки и запуска Джарвиса")
+    private var eventLog by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        eventLog = DiagnosticEventReceiver.readLog(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xFF55E6F2),
@@ -75,6 +78,9 @@ class TesterActivity : ComponentActivity() {
                         Button(onClick = { runChecks() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
                             Text(if (running) "ПРОВЕРКА…" else "ЗАПУСТИТЬ ПОЛНУЮ ПРОВЕРКУ")
                         }
+                        Button(onClick = { shareReport() }, modifier = Modifier.fillMaxWidth()) { Text("ПОДЕЛИТЬСЯ ОТЧЁТОМ") }
+                        Text("Хронология запуска и событий", color = Color(0xFF55E6F2), fontSize = 14.sp)
+                        Text(eventLog.ifBlank { "События появятся после установки и запуска Джарвиса. Тестер должен быть запущен до установки APK." }, color = Color(0xFF9AB4BD), fontSize = 11.sp)
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(results) { item ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1921))) {
@@ -95,6 +101,19 @@ class TesterActivity : ComponentActivity() {
         }
     }
 
+    private fun shareReport() {
+        val report = buildString {
+            appendLine("ДЖАРВИС ТЕСТЕР")
+            appendLine(summary)
+            appendLine("События:")
+            appendLine(eventLog)
+            appendLine("Результаты тестов:")
+            results.forEach { appendLine("${it.state} | ${it.title} | ${it.detail}") }
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Отчёт диагностики Джарвиса").putExtra(Intent.EXTRA_TEXT, report)
+        startActivity(Intent.createChooser(send, "Передать диагностический отчёт"))
+    }
+
     private fun runChecks() {
         if (running) return
         running = true
@@ -103,6 +122,7 @@ class TesterActivity : ComponentActivity() {
         lifecycleScope.launch {
             val collected = withContext(Dispatchers.IO) { executeChecks(contentResolver) }
             results.addAll(collected)
+            eventLog = DiagnosticEventReceiver.readLog(this@TesterActivity)
             val passed = collected.count { it.state == TestState.PASS }
             val failed = collected.count { it.state == TestState.FAIL }
             val blocked = collected.count { it.state == TestState.BLOCKED }

@@ -69,6 +69,7 @@ class JarvisApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        reportToTester("JARVIS_APPLICATION_CREATE", "Application.onCreate начат")
 
         database = JarvisDatabase.getDatabase(this)
         coordinatorAuthority = CoordinatorAuthority(this)
@@ -96,6 +97,9 @@ class JarvisApplication : Application() {
             appAccessRepository = appAccessRepository
         )
 
+        reportToTester("ENGINE_INITIALIZED", "JarvisEngine и CoordinatorAuthority созданы")
+        reportToTester("ROOM_INITIALIZED", "Room database и repository созданы")
+
         tts = LocalTts(this)
         pairingManager = PairingManager(this)
 
@@ -107,6 +111,18 @@ class JarvisApplication : Application() {
         // unfinished local batches on the next app process start.
         if (JarvisDayNightStore(this).getMode() == "Ночь") {
             startNightArchiveAnalysis()
+        }
+    }
+
+    private fun reportToTester(event: String, detail: String) {
+        runCatching {
+            sendBroadcast(android.content.Intent("com.example.jarvistester.DIAGNOSTIC_EVENT").apply {
+                setPackage("com.example.jarvistester")
+                putExtra("source_package", packageName)
+                putExtra("event", event)
+                putExtra("detail", detail)
+                putExtra("timestamp", System.currentTimeMillis())
+            })
         }
     }
 
