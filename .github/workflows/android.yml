@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - main
+      - feature/jarvis-05-ecc-adaptation
   pull_request:
     branches:
       - main
