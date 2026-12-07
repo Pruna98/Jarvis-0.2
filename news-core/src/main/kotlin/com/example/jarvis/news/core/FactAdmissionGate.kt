@@ -20,18 +20,24 @@ object FactAdmissionGate {
             return blocked("Claim contains duplicate evidence identifiers")
         }
 
+        if (availableEvidence.map { it.id }.distinct().size != availableEvidence.size) {
+            return blocked("Evidence input contains duplicate identifiers")
+        }
+
         val evidenceById = availableEvidence.associateBy { it.id }
         val missingIds = claim.evidenceIds.filterNot { evidenceById.containsKey(it) }
         if (missingIds.isNotEmpty()) {
             return blocked("One or more linked evidence records are missing")
         }
 
+        val claimEvidence = availableEvidence.filter { it.claimId == claim.id }
         val linkedEvidence = claim.evidenceIds.map { evidenceById.getValue(it) }
+
         if (linkedEvidence.any { it.claimId != claim.id }) {
             return blocked("Evidence is linked to a different claim")
         }
 
-        if (linkedEvidence.any {
+        if (claimEvidence.any {
                 it.role == EvidenceRole.CONTRADICTS && it.scopeMatches
             }) {
             return blocked("Relevant contradicting evidence is present")
@@ -50,7 +56,7 @@ object FactAdmissionGate {
 
         return AdmissionDecision(
             status = AdmissionStatus.ADMITTED,
-            reason = "Verified claim has linked, scope-matching supporting evidence",
+            reason = "Verified claim has linked, scope-matching supporting evidence and no known relevant contradiction",
             admittedClaim = AdmittedClaim(claim, supportingEvidence)
         )
     }

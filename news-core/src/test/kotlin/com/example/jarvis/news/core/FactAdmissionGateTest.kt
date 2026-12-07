@@ -19,11 +19,12 @@ class FactAdmissionGateTest {
     )
 
     private fun evidence(
+        id: String = "evidence-1",
         role: EvidenceRole = EvidenceRole.SUPPORTS,
         scopeMatches: Boolean = true,
         claimId: String = "claim-1"
     ) = EvidenceRecord(
-        id = "evidence-1",
+        id = id,
         claimId = claimId,
         sourceId = "source-1",
         sourceUrl = "https://source.example/document",
@@ -52,16 +53,33 @@ class FactAdmissionGateTest {
     }
 
     @Test
-    fun blocksRelevantContradictingEvidence() {
+    fun blocksRelevantContradictingEvidenceEvenWhenItWasNotLinkedInClaimIds() {
         val result = FactAdmissionGate.evaluate(
             claim(),
             listOf(
                 evidence(),
-                evidence(role = EvidenceRole.CONTRADICTS)
+                evidence(id = "evidence-2", role = EvidenceRole.CONTRADICTS)
             )
         )
 
         assertEquals(AdmissionStatus.BLOCKED, result.status)
+    }
+
+    @Test
+    fun ignoresContradictingEvidenceThatDoesNotMatchClaimScope() {
+        val result = FactAdmissionGate.evaluate(
+            claim(),
+            listOf(
+                evidence(),
+                evidence(
+                    id = "evidence-2",
+                    role = EvidenceRole.CONTRADICTS,
+                    scopeMatches = false
+                )
+            )
+        )
+
+        assertEquals(AdmissionStatus.ADMITTED, result.status)
     }
 
     @Test
@@ -89,6 +107,26 @@ class FactAdmissionGateTest {
         val result = FactAdmissionGate.evaluate(
             claim(),
             listOf(evidence(claimId = "different-claim"))
+        )
+
+        assertEquals(AdmissionStatus.BLOCKED, result.status)
+    }
+
+    @Test
+    fun blocksDuplicateEvidenceIdentifiersInClaim() {
+        val result = FactAdmissionGate.evaluate(
+            claim(evidenceIds = listOf("evidence-1", "evidence-1")),
+            listOf(evidence())
+        )
+
+        assertEquals(AdmissionStatus.BLOCKED, result.status)
+    }
+
+    @Test
+    fun blocksDuplicateEvidenceRecords() {
+        val result = FactAdmissionGate.evaluate(
+            claim(),
+            listOf(evidence(), evidence())
         )
 
         assertEquals(AdmissionStatus.BLOCKED, result.status)
