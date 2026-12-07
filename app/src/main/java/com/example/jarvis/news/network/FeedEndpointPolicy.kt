@@ -30,8 +30,8 @@ object FeedEndpointPolicy {
         if (scheme != "https") {
             throw FeedPolicyException("Only HTTPS feed endpoints are enabled")
         }
-        if (uri.rawUserInfo != null || uri.rawFragment != null) {
-            throw FeedPolicyException("Feed URL must not contain credentials or fragments")
+        if (uri.rawUserInfo != null || uri.rawFragment != null || uri.rawQuery != null) {
+            throw FeedPolicyException("Feed URL must not contain credentials, query parameters or fragments")
         }
         val host = uri.host?.lowercase(Locale.ROOT)
             ?: throw FeedPolicyException("Feed URL has no valid host")
