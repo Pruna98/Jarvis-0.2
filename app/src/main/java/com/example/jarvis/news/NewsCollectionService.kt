@@ -16,7 +16,7 @@ import com.example.jarvis.news.network.SafeFeedHttpClient
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.Clock
-import java.time.Instant
+import kotlinx.coroutines.CancellationException
 
 data class NewsCollectionResult(
     val runId: String,
@@ -194,6 +194,8 @@ class NewsCollectionService(
                     checkpoint = checkpointAfterFetch
                 )
                 successful++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 failed++
                 failures += "${source.sourceId}: ${error.message ?: error.javaClass.simpleName}"
@@ -201,6 +203,7 @@ class NewsCollectionService(
         }
 
         val status = when {
+            sources.isEmpty() -> "NO_APPROVED_SOURCES"
             failed == 0 -> "COMPLETED"
             successful == 0 -> "FAILED"
             else -> "PARTIAL"
