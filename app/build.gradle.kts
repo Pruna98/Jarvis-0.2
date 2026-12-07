@@ -34,7 +34,7 @@ fun buildConfigString(value: String): String {
 
 android {
     namespace = "com.example.jarvis"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.jarvis"
@@ -56,8 +56,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
@@ -75,14 +75,14 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
     }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.2")
-    implementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -97,6 +97,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
+    implementation("io.github.sceneview:sceneview:4.31.0")
 
     testImplementation("junit:junit:4.13.2")
     screenshotTestImplementation("androidx.compose.ui:ui-tooling")
