@@ -89,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "Generated source assets:"
-          find app/src/main/assets -maxdepth 3 -type f -print -exec stat -c '%s bytes' {} \\; || true
+          find app/src/main/assets -maxdepth 3 -type f -print || true
           echo "Merged Android assets:"
           find app/build/intermediates/merged_assets/debug/mergeDebugAssets/out -maxdepth 5 -type f -print 2>/dev/null || true
           echo "APK asset entries:"
