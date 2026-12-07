@@ -105,7 +105,7 @@ class NightArchiveAnalyzer(
                 repository.completeNightAnalysisBatch(
                     fingerprint = fingerprint,
                     title = "$ANALYSIS_PREFIX пакет $batchNumber",
-                    content = "Источники: ${batch.joinToString { it.id.toString() }}\\n\\n$result"
+                    content = "Источники: ${batch.joinToString { it.id.toString() }}\n\n$result"
                 )
             } catch (error: Exception) {
                 repository.failNightAnalysisBatch(fingerprint)
@@ -212,8 +212,8 @@ class NightArchiveAnalyzer(
                         repository.completeNightAnalysisBatch(
                             fingerprint = actionKey,
                             title = "Ночной анализ действий",
-                            content = "Источники сценариев: ${recentScenarios.joinToString { it.id.toString() }}\\n" +
-                                "Источники событий: ${recentEvents.joinToString { it.id.toString() }}\\n\\n$actionResult"
+                            content = "Источники сценариев: ${recentScenarios.joinToString { it.id.toString() }}\n" +
+                                "Источники событий: ${recentEvents.joinToString { it.id.toString() }}\n\n$actionResult"
                         )
                     } catch (error: Exception) {
                         repository.failNightAnalysisBatch(actionKey)
