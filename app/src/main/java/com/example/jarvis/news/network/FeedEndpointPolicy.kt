@@ -119,6 +119,7 @@ object PublicAddressPolicy {
             if (third == 0x0d && (bytes[3].toInt() and 0xff) == 0xb8) return false // 2001:db8::/32
         }
         if (first == 0x20 && second == 0x02) return false // 6to4 transition
+        if (first == 0x3f && second == 0xff) return false // 3fff::/20 documentation prefix
         return true
     }
 }
