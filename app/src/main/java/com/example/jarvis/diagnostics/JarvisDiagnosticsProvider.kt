@@ -32,7 +32,7 @@ class JarvisDiagnosticsProvider : ContentProvider() {
         )
         val cursor = MatrixCursor(columns)
         val app = context?.applicationContext as? JarvisApplication
-        val state = app?.diagnosticInitializationState().orEmpty()
+        val state: Map<String, Boolean> = app?.diagnosticInitializationState() ?: emptyMap<String, Boolean>()
         cursor.addRow(arrayOf(
             1,
             BuildConfig.VERSION_NAME,
