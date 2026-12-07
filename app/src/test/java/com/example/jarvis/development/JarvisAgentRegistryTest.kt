@@ -13,7 +13,7 @@ class JarvisAgentRegistryTest {
         assertEquals(JarvisAgentRole.SECURITY_REVIEWER, JarvisAgentRegistry.forTask("Проверить безопасность и утечку архива").role)
         assertEquals(JarvisAgentRole.BUILD_ERROR_RESOLVER, JarvisAgentRegistry.forTask("Исправить ошибку Gradle сборки").role)
         assertEquals(JarvisAgentRole.PLANNER, JarvisAgentRegistry.forTask("Спланируй и разбей задачу на этапы").role)
-        assertEquals(JarvisAgentRole.CHANGE_IMPACT_REVIEWER, JarvisAgentRegistry.forTask("Проверь влияние изменений и регрессии").role)
+        assertEquals(JarvisAgentRole.CHANGE_IMPACT_REVIEWER, JarvisAgentRegistry.forTask("Оцени влияние изменений и регрессии").role)
         assertEquals(JarvisAgentRole.VERIFICATION_REVIEWER, JarvisAgentRegistry.forTask("Проверь готовность к релизу").role)
         assertEquals(JarvisAgentRole.DOCUMENTATION_RESEARCHER, JarvisAgentRegistry.forTask("Найди официальную документацию API").role)
     }

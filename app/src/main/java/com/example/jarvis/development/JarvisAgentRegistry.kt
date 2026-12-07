@@ -37,7 +37,7 @@ object JarvisAgentRegistry {
         val role = when {
             listOf("security", "безопас", "секрет", "сеть", "архив", "утеч").any(text::contains) -> JarvisAgentRole.SECURITY_REVIEWER
             listOf("gradle", "сборк", "компиляц", "build").any(text::contains) -> JarvisAgentRole.BUILD_ERROR_RESOLVER
-            listOf("тест", "test", "провер").any(text::contains) -> JarvisAgentRole.TDD_GUIDE
+            listOf("тест", "test", "tdd", "red/green").any(text::contains) -> JarvisAgentRole.TDD_GUIDE
             listOf("архитект", "модул", "совместим").any(text::contains) -> JarvisAgentRole.ARCHITECT
             listOf("документац", "api", "библиотек").any(text::contains) -> JarvisAgentRole.DOCUMENTATION_RESEARCHER
             listOf("зависимост", "dependency", "лиценз").any(text::contains) -> JarvisAgentRole.DEPENDENCY_AUDITOR
