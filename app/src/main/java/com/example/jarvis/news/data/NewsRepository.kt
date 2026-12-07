@@ -1,0 +1,79 @@
+package com.example.jarvis.news.data
+
+import androidx.room.withTransaction
+import java.time.Duration
+
+class NewsRepository(
+    private val database: NewsIntelligenceDatabase
+) {
+    private val dao = database.newsDao()
+
+    suspend fun getApprovedSources(): List<NewsSourceEntity> =
+        dao.getApprovedEnabledSources()
+
+    suspend fun getCheckpoint(sourceId: String): NewsFeedCheckpointEntity? =
+        dao.getCheckpoint(sourceId)
+
+    suspend fun recordCollectionRun(run: NewsCollectionRunEntity) =
+        dao.putCollectionRun(run)
+
+    suspend fun getRecentRuns(limit: Int = 30): List<NewsCollectionRunEntity> =
+        dao.getRecentCollectionRuns(limit.coerceIn(1, 200))
+
+    /**
+     * A caller may advance a feed checkpoint only through this method.
+     * The DB transaction makes article persistence and checkpoint movement atomic.
+     */
+    suspend fun commitSuccessfulFetch(
+        observation: RawFeedObservationEntity,
+        articles: List<NewsArticleEntity>,
+        revisions: List<NewsArticleRevisionEntity>,
+        sightings: List<NewsSourceSightingEntity>,
+        checkpoint: NewsFeedCheckpointEntity
+    ) {
+        require(observation.httpStatus in 200..299)
+        require(observation.responseBytes >= 0)
+        require(observation.responseSha256.matches(Regex("[0-9a-f]{64}")))
+        require(checkpoint.lastSuccessfulFetchAt == observation.fetchedAt)
+        database.withTransaction {
+            dao.commitSuccessfulFetch(
+                observation = observation,
+                articles = articles,
+                revisions = revisions,
+                sightings = sightings,
+                checkpoint = checkpoint
+            )
+        }
+    }
+
+    /**
+     * Only a claim already VERIFIED by the dedicated evidence policy may be
+     * persisted through this API. Evidence rows are retained indefinitely.
+     */
+    suspend fun persistVerifiedClaim(
+        claim: NewsClaimEntity,
+        evidence: List<NewsEvidenceEntity>
+    ) {
+        require(claim.verificationPolicyVersion.isNotBlank())
+        require(claim.verificationExplanation.isNotBlank())
+        require(evidence.isNotEmpty())
+        database.withTransaction {
+            dao.persistVerifiedClaim(claim, evidence)
+        }
+    }
+
+    suspend fun applyRetention(nowMillis: Long = System.currentTimeMillis()): Int {
+        val cutoff = nowMillis - NewsRetentionPolicy.rawOriginalRetention.toMillis()
+        return dao.clearExpiredRawPayloads(cutoff)
+    }
+
+    suspend fun countRetainedOriginals(): Int = dao.countRetainedRawPayloads()
+}
+
+object NewsRetentionPolicy {
+    /** Original fetched source snapshots are retained for 90 days. */
+    val rawOriginalRetention: Duration = Duration.ofDays(90)
+
+    /** Claims, verification records, evidence and analytical outputs have no automatic expiry. */
+    const val EVIDENCE_RETENTION_IS_PERMANENT = true
+}
