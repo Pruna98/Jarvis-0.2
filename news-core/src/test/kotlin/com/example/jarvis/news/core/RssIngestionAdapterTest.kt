@@ -32,6 +32,8 @@ class RssIngestionAdapterTest {
         assertEquals(1, result.articles.size)
         assertEquals("Inside window", result.articles.single().title)
         assertEquals("https://example.org/a", result.articles.single().canonicalUrl)
+        assertEquals(Instant.parse("2026-12-06T10:00:00Z"), result.articles.single().publishedAt)
+        assertEquals(null, result.articles.single().updatedAt)
         assertEquals(1, result.excludedOutsideWindow)
         assertEquals(1, result.excludedWithoutPublicationDate)
         assertEquals(1, result.excludedInvalidLinks)

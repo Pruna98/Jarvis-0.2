@@ -77,7 +77,8 @@ class RssIngestionAdapter(
                 title = item.title,
                 contentSha256 = ContentFingerprint.sha256(content),
                 publishedAt = publishedAt,
-                fetchedAt = fetchedAt
+                fetchedAt = fetchedAt,
+                updatedAt = item.updatedAt
             )
         }
 
