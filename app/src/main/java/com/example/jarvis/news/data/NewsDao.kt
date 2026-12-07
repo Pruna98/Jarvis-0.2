@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 
 @Dao
 interface NewsDao {
@@ -32,14 +31,6 @@ interface NewsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun replaceCheckpoint(checkpoint: NewsFeedCheckpointEntity)
 
-    @Transaction
-    suspend fun recordNotModified(checkpoint: NewsFeedCheckpointEntity) {
-        replaceCheckpoint(checkpoint)
-    }
-
-    @Query("SELECT * FROM news_feed_checkpoints WHERE sourceId = :sourceId LIMIT 1")
-    suspend fun getCheckpoint(sourceId: String): NewsFeedCheckpointEntity?
-
     @Query("SELECT * FROM news_articles WHERE canonicalUrl = :canonicalUrl LIMIT 1")
     suspend fun getArticleByCanonicalUrl(canonicalUrl: String): NewsArticleEntity?
 
@@ -58,39 +49,6 @@ interface NewsDao {
     @Query("SELECT COUNT(*) FROM news_source_sightings")
     suspend fun countSightings(): Int
 
-    /**
-     * The checkpoint is advanced in the same SQLite transaction as every
-     * observation, article, revision and source sighting from that fetch.
-     * If any insert fails, Room rolls back the complete transaction.
-     */
-    @Transaction
-    suspend fun commitSuccessfulFetch(
-        observation: RawFeedObservationEntity,
-        articles: List<NewsArticleEntity>,
-        revisions: List<NewsArticleRevisionEntity>,
-        sightings: List<NewsSourceSightingEntity>,
-        checkpoint: NewsFeedCheckpointEntity
-    ) {
-        require(observation.sourceId == checkpoint.sourceId)
-        require(observation.observationId == checkpoint.lastObservationId)
-        require(revisions.all { revision ->
-            revision.observationId == observation.observationId &&
-                revision.sourceId == observation.sourceId &&
-                articles.any { it.articleId == revision.articleId }
-        })
-        require(sightings.all { sighting ->
-            sighting.observationId == observation.observationId &&
-                sighting.sourceId == observation.sourceId &&
-                articles.any { it.articleId == sighting.articleId }
-        })
-        require(articles.map { it.articleId }.distinct().size == articles.size)
-        insertRawObservation(observation)
-        upsertArticles(articles)
-        insertRevisions(revisions)
-        upsertSightings(sightings)
-        replaceCheckpoint(checkpoint)
-    }
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putCollectionRun(run: NewsCollectionRunEntity)
 
@@ -105,15 +63,6 @@ interface NewsDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun putEvidence(evidence: List<NewsEvidenceEntity>)
-
-    @Transaction
-    suspend fun persistVerifiedClaim(claim: NewsClaimEntity, evidence: List<NewsEvidenceEntity>) {
-        require(claim.verificationStatus == "VERIFIED")
-        require(evidence.isNotEmpty())
-        require(evidence.all { it.claimId == claim.claimId })
-        putClaim(claim)
-        putEvidence(evidence)
-    }
 
     @Query("SELECT * FROM news_claims WHERE claimId = :claimId LIMIT 1")
     suspend fun getClaim(claimId: String): NewsClaimEntity?
