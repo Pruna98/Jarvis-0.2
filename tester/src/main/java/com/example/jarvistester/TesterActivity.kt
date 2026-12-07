@@ -1,12 +1,17 @@
 package com.example.jarvistester
 
+import android.content.BroadcastReceiver
 import android.content.ContentResolver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -40,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 private const val JARVIS_PACKAGE = "com.example.jarvis"
 private val DIAGNOSTICS_URI: Uri = Uri.parse("content://com.example.jarvis.diagnostics/status")
@@ -52,6 +58,14 @@ class TesterActivity : ComponentActivity() {
     private var running by mutableStateOf(false)
     private var summary by mutableStateOf("Ожидание установки и запуска Джарвиса")
     private var eventLog by mutableStateOf("")
+    private val eventRefreshHandler = Handler(Looper.getMainLooper())
+    private val eventRefreshReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            eventRefreshHandler.postDelayed({
+                eventLog = DiagnosticEventReceiver.readLog(this@TesterActivity)
+            }, 150)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +113,23 @@ class TesterActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter("com.example.jarvistester.DIAGNOSTIC_EVENT")
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(eventRefreshReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(eventRefreshReceiver, filter)
+        }
+        eventLog = DiagnosticEventReceiver.readLog(this)
+    }
+
+    override fun onStop() {
+        runCatching { unregisterReceiver(eventRefreshReceiver) }
+        super.onStop()
     }
 
     private fun shareReport() {

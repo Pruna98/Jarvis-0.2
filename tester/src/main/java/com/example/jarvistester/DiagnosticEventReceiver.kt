@@ -12,7 +12,7 @@ class DiagnosticEventReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("diagnostic_session", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val event = when (intent.action) {
-            Intent.ACTION_PACKAGE_ADDED -> {
+            Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REPLACED -> {
                 val pkg = intent.data?.schemeSpecificPart.orEmpty()
                 if (pkg != "com.example.jarvis") return
                 "PACKAGE_INSTALLED | package=$pkg | replacing=${intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)}"
