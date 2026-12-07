@@ -2,7 +2,7 @@
 name: Jarvis 0.5 Android Build
 
 concurrency:
-  group: jarvis-android-main
+  group: jarvis-android-${{ github.ref }}
   cancel-in-progress: true
 
 on:
