@@ -48,7 +48,8 @@ class FeedEndpointPolicyTest {
             "http://feeds.example.org/world.xml",
             "https://user:pass@feeds.example.org/world.xml",
             "https://feeds.example.org:8443/world.xml",
-            "https://feeds.example.org/world.xml#fragment"
+            "https://feeds.example.org/world.xml#fragment",
+            "https://feeds.example.org/world.xml?token=secret"
         ).forEach { url ->
             assertThrows(FeedPolicyException::class.java) {
                 FeedEndpointPolicy.validate(source(url = url))
@@ -95,6 +96,8 @@ class FeedEndpointPolicyTest {
     fun rejectsIpv6LoopbackAndDocumentationRanges() {
         assertFalse(PublicAddressPolicy.isPublic(InetAddress.getByName("::1")))
         assertFalse(PublicAddressPolicy.isPublic(InetAddress.getByName("2001:db8::1")))
+        assertFalse(PublicAddressPolicy.isPublic(InetAddress.getByName("3fff::1")))
+        assertFalse(PublicAddressPolicy.isPublic(InetAddress.getByName("2002::1")))
     }
 
     @Test
