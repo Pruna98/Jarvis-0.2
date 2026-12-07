@@ -28,7 +28,7 @@ class DiagnosticEventReceiver : BroadcastReceiver() {
         val line = "$time | $event"
         synchronized(DiagnosticEventReceiver::class.java) {
             val previous = prefs.getString("events", "").orEmpty()
-            prefs.edit().putString("events", (previous + line + "\\n").takeLast(24000)).apply()
+            prefs.edit().putString("events", (previous + line + "\n").takeLast(24000)).apply()
         }
     }
 
