@@ -158,13 +158,13 @@ class NightArchiveAnalyzer(
         if (recentScenarios.isNotEmpty() || recentEvents.isNotEmpty()) {
             val actionSource = buildString {
                 recentScenarios.forEach { item ->
-                    appendLine("Сценарий #\${item.id}: \${item.goal}")
-                    appendLine("Успех: \${item.successful}; оценка: \${item.userRating}")
-                    appendLine("Результат: \${item.summary}")
-                    if (item.resultNote.isNotBlank()) appendLine("Примечание: \${item.resultNote}")
+                    appendLine("Сценарий #${item.id}: ${item.goal}")
+                    appendLine("Успех: ${item.successful}; оценка: ${item.userRating}")
+                    appendLine("Результат: ${item.summary}")
+                    if (item.resultNote.isNotBlank()) appendLine("Примечание: ${item.resultNote}")
                 }
                 recentEvents.forEach { event ->
-                    appendLine("Событие #\${event.id}: \${event.eventType}; успешно: \${event.success}")
+                    appendLine("Событие #${event.id}: ${event.eventType}; успешно: ${event.success}")
                     appendLine(event.detail)
                 }
             }.take(24_000)
@@ -193,14 +193,17 @@ class NightArchiveAnalyzer(
                     localModel.generate(actionPrompt)?.trim()?.takeIf { it.isNotBlank() }
                 } catch (_: Exception) { null }
                 if (actionResult != null) {
-                    repository.addArchiveEntry(
-                        category = "NIGHT",
-                        title = "Ночной анализ действий",
-                        content = "Источники сценариев: \${recentScenarios.joinToString { it.id.toString() }}\n" +
-                            "Источники событий: \${recentEvents.joinToString { it.id.toString() }}\n\n$actionResult"
-                    )
-                    actionCompleted += actionKey
-                    preferences.edit().putStringSet(KEY_ACTION_COMPLETED, actionCompleted).apply()
+                    try {
+                        repository.completeNightAnalysisBatch(
+                            fingerprint = actionKey,
+                            title = "Ночной анализ действий",
+                            content = "Источники сценариев: ${recentScenarios.joinToString { it.id.toString() }}\\n" +
+                                "Источники событий: ${recentEvents.joinToString { it.id.toString() }}\\n\\n$actionResult"
+                        )
+                    } catch (error: Exception) {
+                        repository.failNightAnalysisBatch(actionKey)
+                        throw error
+                    }
                 } else {
                     repository.failNightAnalysisBatch(actionKey)
                     repository.recordAuditEvent(
