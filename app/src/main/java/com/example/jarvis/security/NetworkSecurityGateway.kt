@@ -6,6 +6,8 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.URI
 import java.util.UUID
+import com.example.jarvis.core.CoordinatorAuthority
+import com.example.jarvis.core.CoordinatorCapability
 
 enum class NetworkPurpose { CLOUD_INFERENCE, API_DIAGNOSTIC, MODEL_DOWNLOAD }
 enum class OutboundDataClass { TASK_TEXT, DIAGNOSTIC_TEXT, MODEL_ARTIFACT, API_CREDENTIAL, ROOM_DATA, ARCHIVE_DATA, AUDIO_RECORDING, DEVICE_FILE }
@@ -27,8 +29,8 @@ class NetworkPermit internal constructor(
 class NetworkSecurityGateway {
     private val issuer = UUID.randomUUID().toString()
 
-    fun coordinatorCloudPermit(host: String, taskId: String, coordinatorCapabilityGranted: Boolean): NetworkPermit {
-        require(coordinatorCapabilityGranted) { "Координатор не выдал разрешение на облачный запрос." }
+    fun coordinatorCloudPermit(host: String, taskId: String, moduleId: String, authority: CoordinatorAuthority): NetworkPermit {
+        require(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING)) { "Координатор не выдал разрешение на облачный запрос." }
         require(taskId.isNotBlank())
         val normalized = normalizeHost(host)
         require(normalized in PROVIDER_HOSTS) { "Облачный адрес отсутствует в списке разрешённых." }

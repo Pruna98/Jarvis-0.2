@@ -13,6 +13,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import com.example.jarvis.security.NetworkPermit
 import com.example.jarvis.security.NetworkSecurityGateway
+import com.example.jarvis.core.CoordinatorAuthority
 
 data class LlmMessage(
     val role: String,
@@ -62,10 +63,10 @@ class LlmClient(context: Context) {
         }
     }
 
-    suspend fun ask(model: CloudModel, messages: List<LlmMessage>, taskId: String, coordinatorCapabilityGranted: Boolean): String =
+    suspend fun ask(model: CloudModel, messages: List<LlmMessage>, taskId: String, moduleId: String, authority: CoordinatorAuthority): String =
         withContext(Dispatchers.IO) {
             require(messages.isNotEmpty()) { "Список сообщений пуст" }
-            val permit = networkGateway.coordinatorCloudPermit(hostFor(model), taskId, coordinatorCapabilityGranted)
+            val permit = networkGateway.coordinatorCloudPermit(hostFor(model), taskId, moduleId, authority)
             askWithPermit(model, messages, permit)
         }
 

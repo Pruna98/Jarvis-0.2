@@ -208,7 +208,7 @@ class JarvisEngine(
                     taskId, "model_invoked", moduleId,
                     "Отправлена только текущая формулировка задачи; архив и память не передавались."
                 )
-                val answer = llmClient.ask(model, cloudPrompt, taskId, authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
+                val answer = llmClient.ask(model, cloudPrompt, taskId, moduleId, authority)
                 if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
                 repository.recordAuditEvent(
                     taskId, "model_response_received", moduleId,
@@ -396,7 +396,7 @@ class JarvisEngine(
                 "Подзадача ${subtask.id}, попытка $attempt из $maxAttempts.")
             try {
                 val answer = if (model != null) {
-                    llmClient.ask(model, prompt, taskId, authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
+                    llmClient.ask(model, prompt, taskId, moduleId, authority)
                 } else {
                     localInferenceGate.withPermit {
                         localModel.generate(prompt.joinToString("\n") { it.content })

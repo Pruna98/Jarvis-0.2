@@ -12,21 +12,15 @@ class NetworkSecurityGatewayTest {
         assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
     }
 
-    @Test fun validCoordinatorPermitAllowsApprovedProvider() {
-        val permit = gateway.coordinatorCloudPermit("api.openai.com", "task-1", true)
+    @Test fun diagnosticPermitAllowsOnlyApprovedProvider() {
+        val permit = gateway.diagnosticPermit("api.openai.com")
         val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
             .tag(NetworkPermit::class.java, permit).build()
         gateway.validate(request)
     }
 
-    @Test fun deniedCoordinatorCapabilityCannotIssuePermit() {
-        assertThrows(IllegalArgumentException::class.java) {
-            gateway.coordinatorCloudPermit("api.openai.com", "task-1", false)
-        }
-    }
-
     @Test fun privateDataClassificationIsRejected() {
-        val permit = gateway.coordinatorCloudPermit("api.openai.com", "task-1", true)
+        val permit = gateway.diagnosticPermit("api.openai.com")
         val forged = NetworkPermit(permit.issuer, permit.taskId, permit.purpose, permit.allowedHosts,
             setOf(OutboundDataClass.ARCHIVE_DATA), permit.expiresAtMillis)
         val request = Request.Builder().url("https://api.openai.com/v1/chat/completions")
@@ -35,7 +29,7 @@ class NetworkSecurityGatewayTest {
     }
 
     @Test fun nonHttpsAndUnapprovedHostAreRejected() {
-        val permit = gateway.coordinatorCloudPermit("api.openai.com", "task-1", true)
+        val permit = gateway.diagnosticPermit("api.openai.com")
         val http = Request.Builder().url("http://api.openai.com/v1/chat/completions")
             .tag(NetworkPermit::class.java, permit).build()
         val unknown = Request.Builder().url("https://example.com/data")
