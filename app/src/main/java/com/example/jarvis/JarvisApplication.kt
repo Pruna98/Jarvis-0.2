@@ -87,10 +87,10 @@ class JarvisApplication : Application() {
             if (cutoff != null) runCatching { repository.compactArchive(cutoff) }
         }
 
-        networkSecurityGateway = NetworkSecurityGateway { detail, allowed ->
+        networkSecurityGateway = NetworkSecurityGateway { taskId, detail, allowed ->
             backgroundScope.launch {
                 repository.recordAuditEvent(
-                    taskId = "network-gateway",
+                    taskId = taskId,
                     eventType = "network_request",
                     actor = "network-security-gateway",
                     detail = detail,

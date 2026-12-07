@@ -29,7 +29,7 @@ class NetworkPermit internal constructor(
  * expired permits, or private-data classifications are denied before transmission.
  */
 class NetworkSecurityGateway internal constructor(
-    private val audit: (detail: String, allowed: Boolean) -> Unit = { _, _ -> }
+    private val audit: (taskId: String, detail: String, allowed: Boolean) -> Unit = { _, _, _ -> }
 ) {
     private val issuer = UUID.randomUUID().toString()
 
@@ -118,7 +118,7 @@ class NetworkSecurityGateway internal constructor(
     private fun recordDecision(request: Request, permit: NetworkPermit?, bytes: Long, allowed: Boolean, reason: String) {
         val safeReason = reason.replace(Regex("[\\r\\n]"), " ").take(160)
         val detail = "purpose=${permit?.purpose ?: "UNKNOWN"} host=${request.url.host} method=${request.method} bytes=$bytes decision=${if (allowed) "ALLOW" else "DENY"} reason=$safeReason"
-        runCatching { audit(detail, allowed) }
+        runCatching { audit(permit?.taskId ?: "network-unscoped", detail, allowed) }
     }
 
     private fun permit(
