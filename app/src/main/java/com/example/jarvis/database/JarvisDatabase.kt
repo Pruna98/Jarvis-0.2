@@ -15,9 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScenarioExperienceEntity::class,
         ArchiveEntryEntity::class,
         ArchiveSegmentEntity::class,
-        AuditEventEntity::class
+        AuditEventEntity::class,
+        NightAnalysisBatchEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class JarvisDatabase : RoomDatabase() {
@@ -128,6 +129,27 @@ abstract class JarvisDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS night_analysis_batches (
+                        fingerprint TEXT NOT NULL PRIMARY KEY,
+                        status TEXT NOT NULL,
+                        attemptCount INTEGER NOT NULL,
+                        resultEntryId INTEGER,
+                        leaseUntil INTEGER NOT NULL,
+                        leaseToken TEXT,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_night_analysis_batches_status ON night_analysis_batches(status)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_night_analysis_batches_updatedAt ON night_analysis_batches(updatedAt)")
+            }
+        }
+
         fun getDatabase(context: Context): JarvisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -135,7 +157,7 @@ abstract class JarvisDatabase : RoomDatabase() {
                     JarvisDatabase::class.java,
                     "jarvis_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }
