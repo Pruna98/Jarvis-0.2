@@ -7,8 +7,9 @@ import org.junit.Test
 
 class NetworkBoundaryArchitectureTest {
     @Test fun directNetworkClientsAreLimitedToGatewayAdapters() {
-        val root = Paths.get("src/main/java")
-        assertTrue("Android source tree was not found from the app module test task", Files.isDirectory(root))
+        val sourceRoots = listOf(Paths.get("src/main/java"), Paths.get("../news-core/src/main/kotlin"))
+        assertTrue("Android source tree was not found from the app module test task", Files.isDirectory(sourceRoots[0]))
+        assertTrue("News core source tree was not found from the app module test task", Files.isDirectory(sourceRoots[1]))
         val violations = mutableListOf<String>()
         val allowedOkHttpFiles = setOf(
             "com/example/jarvis/ai/LlmClient.kt",
@@ -24,15 +25,18 @@ class NetworkBoundaryArchitectureTest {
             Regex("""Retrofit\s*\.\s*Builder"""),
             Regex("""HttpClient\s*\(""")
         )
-        Files.walk(root).use { paths ->
-            paths.filter { Files.isRegularFile(it) && it.toString().endsWith(".kt") }.forEach { path ->
-                val relative = root.relativize(path).toString()
-                val source = Files.readString(path)
-                if (directClientPatterns.first().containsMatchIn(source) && relative !in allowedOkHttpFiles) {
-                    violations += "$relative: direct OkHttp client construction"
-                }
-                if (directClientPatterns.drop(1).any { it.containsMatchIn(source) }) {
-                    violations += "$relative: non-gateway network primitive"
+        sourceRoots.forEach { root ->
+            Files.walk(root).use { paths ->
+                paths.filter { Files.isRegularFile(it) && (it.toString().endsWith(".kt") || it.toString().endsWith(".java")) }.forEach { path ->
+                    val relative = root.relativize(path).toString()
+                    val source = Files.readString(path)
+                    val allowed = root == sourceRoots[0] && relative in allowedOkHttpFiles
+                    if (directClientPatterns.first().containsMatchIn(source) && !allowed) {
+                        violations += "$relative: direct OkHttp client construction"
+                    }
+                    if (directClientPatterns.drop(1).any { it.containsMatchIn(source) }) {
+                        violations += "$relative: non-gateway network primitive"
+                    }
                 }
             }
         }
