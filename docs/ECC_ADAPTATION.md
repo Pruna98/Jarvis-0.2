@@ -29,4 +29,6 @@ Explicit exclusions:
 The gateway is a single application-scoped policy object for the Jarvis-owned OkHttp clients currently used by cloud inference and model downloads. It does not sandbox arbitrary native code, third-party SDK internals, Android OS traffic, or other processes. Nearby Connections is a separate peer-to-peer transport and is not an Internet/cloud route; it must remain restricted to explicit pairing and user-approved payloads. Archive/Room/audio/device content remains prohibited from cloud inference.
 
 ## Validation
+
+The complete patch gate is enforced in both JarvisEngine and SelfUpgradeManager. Prepared updates persist as REVIEW_REQUIRED or WAITING_FOR_CI; neither state is release-approved. Unscoped legacy cloud inference APIs fail closed. The application shares one gateway instance across its cloud and model-download clients.
 Unit tests cover gateway denial/allow paths, patch integrity, TDD-related review gates, CI evidence requirements, and learning thresholds. GitHub Actions must provide the final build/test evidence. A successful CI build does not prove on-device inference or every Android lifecycle behavior; those require device tests.
