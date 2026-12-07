@@ -73,7 +73,17 @@ interface NewsDao {
     ) {
         require(observation.sourceId == checkpoint.sourceId)
         require(observation.observationId == checkpoint.lastObservationId)
-        require(articles.all { article -> revisions.all { it.articleId != article.articleId || it.observationId == observation.observationId } })
+        require(revisions.all { revision ->
+            revision.observationId == observation.observationId &&
+                revision.sourceId == observation.sourceId &&
+                articles.any { it.articleId == revision.articleId }
+        })
+        require(sightings.all { sighting ->
+            sighting.observationId == observation.observationId &&
+                sighting.sourceId == observation.sourceId &&
+                articles.any { it.articleId == sighting.articleId }
+        })
+        require(articles.map { it.articleId }.distinct().size == articles.size)
         insertRawObservation(observation)
         upsertArticles(articles)
         insertRevisions(revisions)
@@ -90,10 +100,10 @@ interface NewsDao {
     @Query("SELECT * FROM news_collection_runs ORDER BY startedAt DESC LIMIT :limit")
     suspend fun getRecentCollectionRuns(limit: Int = 30): List<NewsCollectionRunEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun putClaim(claim: NewsClaimEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun putEvidence(evidence: List<NewsEvidenceEntity>)
 
     @Transaction
