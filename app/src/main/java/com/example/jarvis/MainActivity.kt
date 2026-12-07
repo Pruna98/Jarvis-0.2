@@ -1094,6 +1094,13 @@ private fun StatusPage(
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
+    val modelSettings = remember { ModelSettingsStore(context) }
+    var openAiKeyInput by remember { mutableStateOf("") }
+    var geminiKeyInput by remember { mutableStateOf("") }
+    var groqKeyInput by remember { mutableStateOf("") }
+    var cloudConfigMessage by remember { mutableStateOf("") }
+    var cloudTestRunning by remember { mutableStateOf(false) }
+    var cloudTestResult by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -1218,6 +1225,97 @@ private fun StatusPage(
                 Surface(color = Color(0xFF321B12), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Text("Телефон сообщает: " + device.thermalStatus.lowercase() + ". Джарвис предупреждает о нагреве; охлаждение остаётся под вашим контролем.", color = Color(0xFFFFC08A), modifier = Modifier.padding(12.dp), fontSize = 12.sp)
                 }
+            }
+            StatsPanel("Локальные языковые модели") {
+                GemmaModelCard(
+                    GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress,
+                    onDownload = {
+                        if (downloading == null) scope.launch {
+                            downloading = GemmaVariant.E2B
+                            downloadMessage = "Загрузка Gemma E2B началась."
+                            try {
+                                modelStore.download(GemmaVariant.E2B) { done, total ->
+                                    scope.launch { downloadProgress = (done.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) }
+                                }
+                                e2bInstalled = true
+                                downloadMessage = "Gemma E2B загружена и проверена по SHA-256."
+                            } catch (error: Exception) {
+                                downloadMessage = "Ошибка Gemma E2B: ${error.message ?: error.javaClass.simpleName}"
+                            } finally { downloading = null; downloadProgress = 0f }
+                        }
+                    }
+                )
+                Divider(color = Cyan.copy(alpha = .2f))
+                GemmaModelCard(
+                    GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress,
+                    onDownload = {
+                        if (downloading == null) scope.launch {
+                            downloading = GemmaVariant.E4B
+                            downloadMessage = "Загрузка Gemma E4B началась."
+                            try {
+                                modelStore.download(GemmaVariant.E4B) { done, total ->
+                                    scope.launch { downloadProgress = (done.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) }
+                                }
+                                e4bInstalled = true
+                                downloadMessage = "Gemma E4B загружена и проверена по SHA-256."
+                            } catch (error: Exception) {
+                                downloadMessage = "Ошибка Gemma E4B: ${error.message ?: error.javaClass.simpleName}"
+                            } finally { downloading = null; downloadProgress = 0f }
+                        }
+                    }
+                )
+                Text("Модель загружается отдельно от APK. E2B и E4B не занимают место в установочном пакете.", color = Muted, fontSize = 9.sp)
+            }
+            StatsPanel("Облачные языковые модели") {
+                val settingsSnapshot = modelSettings.snapshot()
+                Text("API-ключи хранятся в Android Keystore. Значения ключей не отображаются и не попадают в журнал.", color = Muted, fontSize = 10.sp)
+                OutlinedTextField(
+                    value = openAiKeyInput, onValueChange = { openAiKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("OpenAI API key") }, placeholder = { Text(settingsSnapshot.openAiKeyStatus) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = geminiKeyInput, onValueChange = { geminiKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Gemini API key") }, placeholder = { Text(settingsSnapshot.geminiKeyStatus) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = groqKeyInput, onValueChange = { groqKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Groq API key") }, placeholder = { Text(settingsSnapshot.groqKeyStatus) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            if (openAiKeyInput.isNotBlank()) app.llmClient.saveOpenAiKey(openAiKeyInput)
+                            if (geminiKeyInput.isNotBlank()) app.llmClient.saveGeminiKey(geminiKeyInput)
+                            if (groqKeyInput.isNotBlank()) app.llmClient.saveGroqKey(groqKeyInput)
+                            openAiKeyInput = ""; geminiKeyInput = ""; groqKeyInput = ""
+                            paidEnabled = app.llmClient.isPaidEnabled()
+                            enabledCloud = app.llmClient.enabledCloudModels()
+                            cloudConfigMessage = "Настройки сохранены. Ключи зашифрованы Android Keystore."
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Сохранить ключи") }
+                    OutlinedButton(
+                        onClick = {
+                            if (cloudTestRunning) return@OutlinedButton
+                            scope.launch {
+                                cloudTestRunning = true
+                                cloudTestResult = "Проверка настроенных облачных моделей…"
+                                try { cloudTestResult = app.llmClient.testConnection() }
+                                finally { cloudTestRunning = false; enabledCloud = app.llmClient.enabledCloudModels() }
+                            }
+                        },
+                        modifier = Modifier.weight(1f), enabled = !cloudTestRunning
+                    ) { Text(if (cloudTestRunning) "Проверка…" else "Проверить API") }
+                }
+                if (cloudConfigMessage.isNotBlank()) Text(cloudConfigMessage, color = Muted, fontSize = 10.sp)
+                if (cloudTestResult.isNotBlank()) Text(cloudTestResult, color = Color.White, fontSize = 10.sp)
+                Text("OpenAI: ${settingsSnapshot.openAiKeyStatus} · Gemini: ${settingsSnapshot.geminiKeyStatus} · Groq: ${settingsSnapshot.groqKeyStatus}", color = Muted, fontSize = 9.sp)
             }
             if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
