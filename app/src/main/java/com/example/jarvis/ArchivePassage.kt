@@ -1,0 +1,211 @@
+package com.example.jarvis
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
+
+private val PassageCyan=Color(0xFF55E6F2)
+private val PassageGold=Color(0xFFFFB33D)
+private val PassageSteel=Color(0xFF294653)
+
+@Composable
+internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Unit,onCalls:(Int)->Unit,onDismiss:()->Unit) {
+    val progress=remember{Animatable(0f)}
+    var arrived by remember{mutableStateOf(false)}
+    var callMenuVisible by remember{mutableStateOf(false)}
+    var dayDates by remember{mutableStateOf<List<String>>(emptyList())}
+    var nightDates by remember{mutableStateOf<List<String>>(emptyList())}
+    LaunchedEffect(app) {
+        val fmt=DateTimeFormatter.ofPattern("dd.MM.yyyy")
+        val data=runCatching { withContext(Dispatchers.IO) {
+            val d=app.repository.getArchiveByCategory("DAY",30).map{fmt.format(Date(it.createdAt).toInstant().atZone(ZoneId.systemDefault()))}.distinct().take(6)
+            val n=app.repository.getArchiveByCategory("NIGHT",30).map{fmt.format(Date(it.createdAt).toInstant().atZone(ZoneId.systemDefault()))}.distinct().take(6)
+            d to n
+        }}.getOrNull()
+        dayDates=data?.first.orEmpty(); nightDates=data?.second.orEmpty()
+    }
+    val menuProgress=remember{Animatable(0f)}
+    LaunchedEffect(callMenuVisible){if(callMenuVisible){menuProgress.snapTo(0f);menuProgress.animateTo(1f,tween(280))}}
+    LaunchedEffect(Unit){progress.animateTo(1f,tween(900));delay(70);arrived=true}
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF02070B))) {
+        val portrait=maxHeight>maxWidth
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w * .5f
+            val horizon = h * .79f
+            val outer = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .12f, h * .075f); lineTo(w * .88f, h * .075f)
+                lineTo(w * .96f, h * .77f); lineTo(w * .04f, h * .77f); close()
+            }
+            val inner = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .17f, h * .105f); lineTo(w * .83f, h * .105f)
+                lineTo(w * .89f, h * .745f); lineTo(w * .11f, h * .745f); close()
+            }
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF020509), Color(0xFF10232D), Color(0xFF02070B))))
+            drawCircle(Brush.radialGradient(listOf(Color(0x3300DFFF), Color.Transparent), Offset(cx, h * .43f), w * .72f), w * .72f, Offset(cx, h * .43f))
+            drawPath(outer, Brush.verticalGradient(listOf(Color(0xFF53636B), Color(0xFF162831), Color(0xFF050C12))))
+            drawPath(outer, Color(0xFF37DDF2).copy(alpha = .8f), style = Stroke(1.3.dp.toPx()))
+            drawPath(inner, Brush.verticalGradient(listOf(Color(0xFF06131B), Color(0xFF02080D), Color(0xFF101D24))))
+            drawPath(inner, Color(0xFF8AF6FF).copy(alpha = .22f), style = Stroke(1.dp.toPx()))
+            // Structural ribs and recessed ceiling light strips.
+            for (i in 0..5) {
+                val x = w * (.19f + i * .124f)
+                drawLine(Color(0xFF8DA0A8).copy(alpha = .18f), Offset(x, h * .1f), Offset(cx + (x - cx) * 1.12f, h * .75f), 1.2.dp.toPx())
+            }
+            drawLine(PassageCyan.copy(alpha = .95f), Offset(w * .25f, h * .09f), Offset(w * .75f, h * .09f), 3.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .8f), Offset(w * .16f, h * .13f), Offset(w * .16f, h * .72f), 2.4.dp.toPx())
+            drawLine(PassageCyan.copy(alpha = .8f), Offset(w * .84f, h * .13f), Offset(w * .84f, h * .72f), 2.4.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .23f), Offset(w * .78f, h * .23f), 4.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .43f), Offset(w * .78f, h * .43f), 4.dp.toPx())
+            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .63f), Offset(w * .78f, h * .63f), 4.dp.toPx())
+            // Side cabinets and metallic bevels.
+            drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF53636B), Color(0xFF0A1921))), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(PassageCyan.copy(alpha = .75f), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+            drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF46565D), Color(0xFF07131B))), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
+            drawRoundRect(PassageCyan.copy(alpha = .65f), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+            // Recessed floor with vanishing-point grid.
+            val floor = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, horizon); lineTo(w, horizon); lineTo(w, h); lineTo(0f, h); close()
+            }
+            drawPath(floor, Brush.verticalGradient(listOf(Color(0xFF07131A), Color(0xFF020609))))
+            for (i in 0..16) {
+                val x = w * i / 16f
+                drawLine(PassageSteel.copy(alpha = .42f), Offset(cx + (x - cx) * .08f, horizon), Offset(x, h), if (i % 4 == 0) 1.1.dp.toPx() else .65.dp.toPx())
+            }
+            for (i in 1..8) {
+                val t = i / 8f
+                val y = horizon + (h - horizon) * t * t
+                drawLine(PassageSteel.copy(alpha = .34f), Offset(0f, y), Offset(w, y), .8.dp.toPx())
+            }
+            drawOval(PassageCyan.copy(alpha = .12f), Offset(cx - w * .39f, h * .89f), Size(w * .78f, h * .075f))
+            drawOval(PassageCyan.copy(alpha = .9f), Offset(cx - w * .36f, h * .895f), Size(w * .72f, h * .07f), style = Stroke(2.5.dp.toPx()))
+            drawOval(Color(0xFF0C3443), Offset(cx - w * .27f, h * .908f), Size(w * .54f, h * .042f), style = Stroke(1.4.dp.toPx()))
+            drawOval(PassageCyan.copy(alpha = .45f), Offset(cx - w * .17f, h * .918f), Size(w * .34f, h * .02f), style = Stroke(1.dp.toPx()))
+            drawCircle(PassageCyan.copy(alpha = .28f), w * .08f, Offset(cx, h * .93f))
+        }
+        if(arrived) {
+            Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text("АРХИВ",color=Color(0xFFE9FCFF),fontSize=25.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp)
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment=Alignment.End) {
+                        Text("ПАМЯТЬ",color=PassageCyan,fontSize=8.sp,letterSpacing=1.5.sp)
+                        val total=app.applicationContext.filesDir.totalSpace
+                        val free=app.applicationContext.filesDir.usableSpace
+                        val used=(total-free).coerceAtLeast(0L)
+                        Text("${used/1_000_000_000} / ${total/1_000_000_000} ГБ",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+                        Box(Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF183B45))) {
+                            Box(Modifier.fillMaxWidth(if(total>0)used.toFloat()/total else 0f).fillMaxHeight().background(PassageCyan))
+                        }
+                    }
+                    Text("×",color=PassageCyan,fontSize=27.sp,modifier=Modifier.clickable(onClick=onDismiss).padding(start=10.dp))
+                }
+                Row(Modifier.fillMaxWidth().height(46.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    PassageModeTab("☼","ДЕНЬ",PassageGold,Modifier.weight(1f),onDay)
+                    PassageModeTab("☾","НОЧЬ",PassageCyan,Modifier.weight(1f),onNight)
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Column(Modifier.width(if(portrait)54.dp else 72.dp).fillMaxHeight(.78f).shadow(18.dp,RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
+                        .clickable{callMenuVisible=true}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        listOf("▦","♙","☆").forEachIndexed{index,symbol->
+                            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical=3.dp).shadow(5.dp,RoundedCornerShape(5.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
+                                Text(symbol,color=if(index==2)PassageGold else PassageCyan,fontSize=18.sp)
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF68757A),Color(0xFF1A2B33),Color(0xFF03090E)))).padding(7.dp),
+                        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        repeat(3){shelf->
+                            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                PassageCrate(dayDates.getOrNull(shelf),true,Modifier.weight(1f).fillMaxHeight()){onDay()}
+                                PassageCrate(nightDates.getOrNull(shelf),false,Modifier.weight(1f).fillMaxHeight()){onNight()}
+                            }
+                            Box(Modifier.fillMaxWidth().height(8.dp).shadow(9.dp)
+                                .background(Brush.verticalGradient(listOf(Color(0xFFFFE9B1),if(shelf%2==0)PassageGold else PassageCyan,Color(0xFF202C31)))))
+                        }
+                    }
+                }
+                Text("Выберите ячейку дня или ночи · архив звонков расположен слева",color=Color(0xFF8BAAB3),fontSize=9.sp,modifier=Modifier.padding(top=6.dp,bottom=3.dp))
+            }
+        } else Text("ПЕРЕХОД В АРХИВ",color=PassageCyan.copy(alpha=1f-progress.value),fontSize=10.sp,letterSpacing=3.sp,
+            modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=48.dp))
+        if(callMenuVisible) Box(Modifier.fillMaxSize().background(Color(0xCC01070B)).clickable{callMenuVisible=false},contentAlignment=Alignment.Center){
+            Column(Modifier.fillMaxWidth(.88f).alpha(menuProgress.value).scale(.94f+.06f*menuProgress.value).shadow(26.dp,RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xFF304B56),Color(0xFF081820),Color(0xFF03090D)))).padding(18.dp),
+                verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text("АРХИВ ЗВОНКОВ",color=PassageCyan,fontSize=13.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    listOf("По датам","По контактам","Важное").forEachIndexed{index,label->
+                        Box(Modifier.weight(1f).shadow(9.dp,RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF35535F),Color(0xFF0B1C25))))
+                            .clickable{callMenuVisible=false;onCalls(index)}.padding(horizontal=4.dp,vertical=14.dp),contentAlignment=Alignment.Center){
+                            Text(label,color=if(index==2)PassageGold else PassageCyan,fontSize=9.sp)
+                        }
+                    }
+                }
+                Text("Закрыть",color=PassageCyan,modifier=Modifier.align(Alignment.End).clickable{callMenuVisible=false}.padding(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PassageModeTab(icon:String,label:String,accent:Color,modifier:Modifier,onClick:()->Unit){
+    Row(modifier.shadow(14.dp,RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp))
+        .background(Brush.verticalGradient(listOf(Color(0xFF536B75),Color(0xFF091820),Color(0xFF172A33))))
+        .border(1.5.dp,accent,RoundedCornerShape(9.dp)).clickable(onClick=onClick),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+        Text(icon,color=accent,fontSize=22.sp);Spacer(Modifier.width(8.dp))
+        Text(label,color=accent,fontSize=14.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+    }
+}
+
+@Composable
+private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->Unit){
+    val accent=if(day)PassageGold else PassageCyan
+    Column(modifier.shadow(18.dp,RoundedCornerShape(7.dp)).clip(RoundedCornerShape(7.dp))
+        .background(Brush.verticalGradient(listOf(Color(0xFF9AA2A3),Color(0xFF45545B),Color(0xFF0A151B))))
+        .border(1.5.dp,accent,RoundedCornerShape(7.dp)).clickable(onClick=onClick).padding(5.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+        Box(Modifier.fillMaxWidth(.56f).height(7.dp).shadow(6.dp,RoundedCornerShape(2.dp))
+            .background(Brush.verticalGradient(listOf(Color.White,accent,Color(0xFF26333A))),RoundedCornerShape(2.dp))
+            .border(.7.dp,Color.White.copy(alpha=.5f),RoundedCornerShape(2.dp)))
+        Spacer(Modifier.height(5.dp))
+        Text(if(day)"☼" else "☾",color=accent,fontSize=if(date==null)22.sp else 28.sp)
+        if(date!=null)Text(date,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).shadow(4.dp).background(accent.copy(alpha=.8f)))
+    }
+}
