@@ -91,7 +91,7 @@ class NightArchiveAnalyzer(
                 localModel.generate(prompt)?.trim()?.takeIf { it.isNotBlank() }
             } catch (_: Exception) { null }
             if (result == null) {
-                repository.failNightAnalysisBatch(fingerprint)
+                repository.failNightAnalysisBatch(fingerprint, leaseToken)
                 repository.recordAuditEvent(
                     taskId = analysisTaskId,
                     eventType = "NIGHT_ANALYSIS_BATCH_FAILED",
@@ -108,7 +108,7 @@ class NightArchiveAnalyzer(
                     content = "Источники: ${batch.joinToString { it.id.toString() }}\n\n$result"
                 )
             } catch (error: Exception) {
-                repository.failNightAnalysisBatch(fingerprint)
+                repository.failNightAnalysisBatch(fingerprint, leaseToken)
                 throw error
             }
             analyzed++
@@ -216,11 +216,11 @@ class NightArchiveAnalyzer(
                                 "Источники событий: ${recentEvents.joinToString { it.id.toString() }}\n\n$actionResult"
                         )
                     } catch (error: Exception) {
-                        repository.failNightAnalysisBatch(actionKey)
+                        repository.failNightAnalysisBatch(actionKey, actionLeaseToken)
                         throw error
                     }
                 } else {
-                    repository.failNightAnalysisBatch(actionKey)
+                    repository.failNightAnalysisBatch(actionKey, actionLeaseToken)
                     repository.recordAuditEvent(
                         taskId = analysisTaskId,
                         eventType = "NIGHT_ACTION_ANALYSIS_FAILED",
