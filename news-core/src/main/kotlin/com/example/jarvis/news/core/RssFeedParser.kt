@@ -53,11 +53,12 @@ object RssFeedParser {
         val root = document.documentElement ?: throw RssFeedParseException("Feed has no root element")
         val rootName = localName(root).lowercase(Locale.ROOT)
         val rawItems = when (rootName) {
-            "rss", "rdf" -> {
+            "rss" -> {
                 val channel = directChildren(root).firstOrNull { localName(it).equals("channel", true) }
                     ?: root
                 directChildren(channel).filter { localName(it).equals("item", true) }
             }
+            "rdf" -> directChildren(root).filter { localName(it).equals("item", true) }
             "feed" -> directChildren(root).filter { localName(it).equals("entry", true) }
             else -> throw RssFeedParseException("Unsupported feed root: $rootName")
         }

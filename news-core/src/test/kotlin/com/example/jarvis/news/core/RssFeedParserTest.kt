@@ -66,6 +66,25 @@ class RssFeedParserTest {
     }
 
     @Test
+    fun parsesRdfItemsThatAreSiblingsOfTheChannel() {
+        val xml = """
+            <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+              <channel><title>Feed metadata</title></channel>
+              <item>
+                <title>RDF headline</title>
+                <link>https://example.org/rdf-story</link>
+                <dc:date xmlns:dc="http://purl.org/dc/elements/1.1/">2026-12-06T12:00:00Z</dc:date>
+              </item>
+            </rdf:RDF>
+        """.trimIndent()
+
+        val item = RssFeedParser.parse(xml).single()
+        assertEquals("RDF headline", item.title)
+        assertEquals("https://example.org/rdf-story", item.link)
+        assertNull(item.publishedAt)
+    }
+
+    @Test
     fun rejectsDoctypeAndExternalEntityPayloads() {
         val xml = """
             <?xml version="1.0"?>
