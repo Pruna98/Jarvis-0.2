@@ -96,6 +96,8 @@ class NewsCollectionService(
                 val revisions = linkedMapOf<String, NewsArticleRevisionEntity>()
                 val sightings = linkedMapOf<String, NewsSourceSightingEntity>()
                 val seenUrls = mutableSetOf<String>()
+                var sourcePublications = 0
+                var sourceUpdates = 0
 
                 for (item in parsed) {
                     val canonicalUrl = try {
@@ -125,8 +127,8 @@ class NewsCollectionService(
                         item.updatedAt != null &&
                         window.contains(item.updatedAt)
 
-                    if (isNewPublication) publications++
-                    if (isMaterialUpdate) updates++
+                    if (isNewPublication) sourcePublications++
+                    if (isMaterialUpdate) sourceUpdates++
 
                     articles[articleId] = NewsArticleEntity(
                         articleId = articleId,
@@ -196,6 +198,8 @@ class NewsCollectionService(
                     sightings = sightings.values.toList(),
                     checkpoint = checkpointAfterFetch
                 )
+                publications += sourcePublications
+                updates += sourceUpdates
                 successful++
             } catch (cancelled: CancellationException) {
                 throw cancelled
