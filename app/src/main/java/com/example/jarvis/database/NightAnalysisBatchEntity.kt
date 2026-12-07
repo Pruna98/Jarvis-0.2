@@ -14,6 +14,7 @@ data class NightAnalysisBatchEntity(
     val attemptCount: Int,
     val resultEntryId: Long? = null,
     val leaseUntil: Long = 0L,
+    val leaseToken: String? = null,
     val createdAt: Long,
     val updatedAt: Long
 )
