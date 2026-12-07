@@ -190,7 +190,8 @@ class MainActivity : ComponentActivity() {
                     onRate = { score -> sendMessage("Оценка $score") },
                     modelPerformance = jarvis.llmClient.performanceSummary(),
                     archiveVisible = archiveVisible,
-                    onArchiveDismiss = { archiveVisible = false }
+                    onArchiveDismiss = { archiveVisible = false },
+                    onOpenArchive = { archiveVisible = true }
                 )
                 if (pendingPlan.isNotEmpty()) {
                     AlertDialog(
@@ -615,6 +616,7 @@ private fun JarvisDashboard(
     modelPerformance: String,
     archiveVisible: Boolean,
     onArchiveDismiss: () -> Unit,
+    onOpenArchive: () -> Unit,
     diagnosticsText: String,
     diagnosticsRunning: Boolean,
     onRunDiagnostics: () -> Unit
@@ -637,7 +639,7 @@ private fun JarvisDashboard(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, sceneEngine, sceneModelLoader)
+                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
                 else -> AnalyticsPage(messages, onRate)
             }
         }
@@ -701,6 +703,7 @@ private fun JarvisDashboard(
 internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
     busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit,
+    onOpenArchive: () -> Unit,
     sceneEngine: Engine, sceneModelLoader: ModelLoader
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
@@ -712,6 +715,21 @@ internal fun MainPage(
                 .padding(top = if (landscape) 8.dp else 12.dp, bottom = if (landscape) 10.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text(
+                    "АРХИВ  ›",
+                    color = Cyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xB8071820))
+                        .border(1.dp, Cyan.copy(alpha = .7f), RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenArchive)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
             Spacer(Modifier.weight(if (landscape) .28f else 1f))
             VoiceWaveform(pulse, voiceRunning, Modifier.width(if (landscape) 170.dp else 190.dp).height(if (landscape) 28.dp else 34.dp))
             VoiceStatusHud(voiceRunning)
