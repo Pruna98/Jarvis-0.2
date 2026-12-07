@@ -2,6 +2,9 @@
 package com.example.jarvis.updater
 
 import com.example.jarvis.database.JarvisRepository
+import com.example.jarvis.development.JarvisDevelopmentQualityGate
+import com.example.jarvis.development.PatchCandidate
+import com.example.jarvis.development.GateStatus
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -75,68 +78,34 @@ class SelfUpgradeManager(
             )
         }
 
-        val validationError = validatePatchFiles(patchFilesJson)
-
-        if (validationError != null) {
-            return UpgradePreparationResult(
-                success = false,
-                message = validationError
-            )
-        }
-
-        val id = repository.addUpgrade(
-            title = title.trim(),
-            description = description.trim(),
-            patchFilesJson = patchFilesJson
-        )
-
-        return UpgradePreparationResult(
-            success = true,
-            upgradeId = id,
-            message = "Обновление сохранено для проверки. Изменения ещё не применены."
-        )
+        val candidates = parsePatchCandidates(patchFilesJson)
+            ?: return UpgradePreparationResult(false, message = "Патч отклонён: неверный JSON или структура файлов.")
+        val report = JarvisDevelopmentQualityGate.evaluate(candidates)
+        val integrity = report.checks[0]
+        if (integrity.status != GateStatus.PASSED)
+            return UpgradePreparationResult(false, message = "Патч отклонён этапом 1: " + integrity.details.joinToString("; "))
+        val compatibility = report.checks[1]
+        if (compatibility.status == GateStatus.REJECTED)
+            return UpgradePreparationResult(false, message = "Патч отклонён этапом 2: " + compatibility.details.joinToString("; "))
+        val status = if (compatibility.status == GateStatus.REVIEW_REQUIRED) "REVIEW_REQUIRED" else "WAITING_FOR_CI"
+        val summary = report.checks.joinToString("\n") { "Этап ${it.stage} — ${it.name}: ${it.status}. " + it.details.joinToString("; ") }
+        val id = repository.addUpgrade(title.trim(), (description.trim() + "\n\nПроверка качества:\n" + summary).take(4000), patchFilesJson, status)
+        return UpgradePreparationResult(true, id, "Черновик сохранён со статусом $status. Этап 3 требует подтверждённых результатов GitHub Actions.")
     }
 
-    private fun validatePatchFiles(
-        patchFilesJson: String
-    ): String? {
-
-        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) {
-            return "Размер набора патчей превышает допустимый предел"
-        }
-
-        val files = try {
-            JSONArray(patchFilesJson)
-        } catch (_: Exception) {
-            return "Некорректный JSON патчей"
-        }
-
-        if (files.length() > MAX_PATCH_FILES) {
-            return "Слишком много файлов в одном обновлении"
-        }
-
+    private fun parsePatchCandidates(patchFilesJson: String): List<PatchCandidate>? {
+        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) return null
+        val files = try { JSONArray(patchFilesJson) } catch (_: Exception) { return null }
+        if (files.length() !in 1..MAX_PATCH_FILES) return null
+        val candidates = mutableListOf<PatchCandidate>()
         for (index in 0 until files.length()) {
-
-            val item = files.optJSONObject(index)
-                ?: return "Некорректная запись патча №${index + 1}"
-
+            val item = files.optJSONObject(index) ?: return null
             val path = item.optString("path")
             val content = item.optString("content")
-
-            if (!isSafeRelativePath(path)) {
-                return "Недопустимый путь файла: $path"
-            }
-
-            if (content.length > MAX_PATCH_CONTENT_LENGTH) {
-                return "Содержимое файла слишком большое: $path"
-            }
-
-            if (item.length() != 2) {
-                return "Патч может содержать только path и content"
-            }
+            if (item.length() != 2 || !isSafeRelativePath(path) || content.length > MAX_PATCH_CONTENT_LENGTH) return null
+            candidates += PatchCandidate(path, content)
         }
-
-        return null
+        return candidates
     }
 
     private fun isSafeRelativePath(

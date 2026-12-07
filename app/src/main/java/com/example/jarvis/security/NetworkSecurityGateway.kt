@@ -18,7 +18,9 @@ class NetworkPermit internal constructor(
     internal val purpose: NetworkPurpose,
     internal val allowedHosts: Set<String>,
     internal val dataClasses: Set<OutboundDataClass>,
-    internal val expiresAtMillis: Long
+    internal val expiresAtMillis: Long,
+    internal val authority: CoordinatorAuthority? = null,
+    internal val moduleId: String? = null
 )
 
 /**
@@ -35,7 +37,7 @@ class NetworkSecurityGateway {
         val normalized = normalizeHost(host)
         require(normalized in PROVIDER_HOSTS) { "Облачный адрес отсутствует в списке разрешённых." }
         return permit(taskId, NetworkPurpose.CLOUD_INFERENCE, setOf(normalized),
-            setOf(OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL))
+            setOf(OutboundDataClass.TASK_TEXT, OutboundDataClass.API_CREDENTIAL), authority, moduleId)
     }
 
     fun diagnosticPermit(host: String): NetworkPermit {
@@ -70,6 +72,10 @@ class NetworkSecurityGateway {
         if (!uri.scheme.equals("https", true) || uri.host?.lowercase() !in permit.allowedHosts) {
             throw IOException("Сетевой запрос заблокирован: протокол или адрес не разрешён.")
         }
+        if (permit.purpose == NetworkPurpose.CLOUD_INFERENCE &&
+            (permit.authority?.isAllowed(permit.moduleId.orEmpty(), permit.taskId, CoordinatorCapability.CLOUD_REASONING) != true)) {
+            throw IOException("Сетевой запрос заблокирован: полномочия координатора отозваны.")
+        }
         if (permit.dataClasses.any { it in PRIVATE_DATA_CLASSES }) {
             throw IOException("Сетевой запрос заблокирован: обнаружена запрещённая категория личных данных.")
         }
@@ -89,8 +95,10 @@ class NetworkSecurityGateway {
         taskId: String,
         purpose: NetworkPurpose,
         hosts: Set<String>,
-        data: Set<OutboundDataClass>
-    ) = NetworkPermit(issuer, taskId, purpose, hosts, data, System.currentTimeMillis() + PERMIT_TTL_MS)
+        data: Set<OutboundDataClass>,
+        authority: CoordinatorAuthority? = null,
+        moduleId: String? = null
+    ) = NetworkPermit(issuer, taskId, purpose, hosts, data, System.currentTimeMillis() + PERMIT_TTL_MS, authority, moduleId)
 
     private fun normalizeHost(host: String): String = host.trim().lowercase().also {
         require(it.isNotBlank() && it !in setOf("localhost", "127.0.0.1", "::1"))

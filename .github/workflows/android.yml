@@ -40,6 +40,9 @@ jobs:
       - name: Check Gradle installation
         run: gradle --version
 
+      - name: Run News Intelligence core tests
+        run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
+
       - name: Run coordinator unit tests
         run: gradle :app:testDebugUnitTest --no-build-cache --rerun-tasks --stacktrace
 

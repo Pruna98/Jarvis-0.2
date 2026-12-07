@@ -26,6 +26,21 @@ class JarvisDevelopmentQualityGateTest {
         assertEquals(GateStatus.REVIEW_REQUIRED, report.checks[1].status)
     }
 
+    @Test fun rejectsDuplicatePatchPaths() {
+        val report = JarvisDevelopmentQualityGate.evaluate(listOf(
+            PatchCandidate("docs/one.md", "first"), PatchCandidate("docs/one.md", "second")
+        ))
+        assertEquals(GateStatus.REJECTED, report.checks[0].status)
+    }
+
+    @Test fun rejectsEvidenceForAnotherCommit() {
+        val evidence = BuildEvidence("b".repeat(40), "https://github.com/example/repo/actions/runs/1", true, true)
+        val report = JarvisDevelopmentQualityGate.evaluate(
+            listOf(PatchCandidate("docs/notes.md", "safe")), evidence, expectedCommitSha = "a".repeat(40)
+        )
+        assertEquals(GateStatus.REJECTED, report.checks[2].status)
+    }
+
     @Test fun requiresCiEvidenceBeforeReleaseVerification() {
         val report = JarvisDevelopmentQualityGate.evaluate(listOf(
             PatchCandidate("docs/notes.md", "safe")

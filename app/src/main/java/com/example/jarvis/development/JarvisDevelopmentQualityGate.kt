@@ -30,7 +30,7 @@ object JarvisDevelopmentQualityGate {
         "settings.gradle.kts", "gradle/libs.versions.toml"
     )
 
-    fun evaluate(files: List<PatchCandidate>, evidence: BuildEvidence? = null): QualityGateReport {
+    fun evaluate(files: List<PatchCandidate>, evidence: BuildEvidence? = null, expectedCommitSha: String? = null): QualityGateReport {
         val stage1 = validatePatchIntegrity(files)
         val stage2 = if (stage1.status == GateStatus.PASSED) validateCompatibility(files)
             else GateCheck(2, "Совместимость и влияние изменений", GateStatus.REJECTED, listOf("Этап 1 не пройден."))
@@ -40,7 +40,9 @@ object JarvisDevelopmentQualityGate {
                 listOf("Нужны результаты GitHub Actions для конкретного commit SHA: unit tests и APK build."))
             !evidence.commitSha.matches(Regex("[0-9a-fA-F]{40}")) ->
                 GateCheck(3, "Сборка и тесты", GateStatus.REJECTED, listOf("Некорректный commit SHA."))
-            !evidence.workflowRunUrl.startsWith("https://github.com/") ->
+            expectedCommitSha != null && !evidence.commitSha.equals(expectedCommitSha, ignoreCase = true) ->
+                GateCheck(3, "Сборка и тесты", GateStatus.REJECTED, listOf("CI evidence относится к другому commit SHA."))
+            !Regex("https://github\\.com/[^/]+/[^/]+/actions/runs/[0-9]+(?:/.*)?").matches(evidence.workflowRunUrl) ->
                 GateCheck(3, "Сборка и тесты", GateStatus.REJECTED, listOf("Неизвестный источник CI evidence."))
             !evidence.unitTestsPassed || !evidence.apkBuildPassed ->
                 GateCheck(3, "Сборка и тесты", GateStatus.REJECTED, listOf("CI не подтвердил успешное прохождение тестов и сборки."))
@@ -54,6 +56,8 @@ object JarvisDevelopmentQualityGate {
         val errors = mutableListOf<String>()
         if (files.isEmpty()) errors += "Пустой набор изменений."
         if (files.size > 30) errors += "Превышен лимит 30 файлов."
+        val duplicatePaths = files.groupBy { it.path.lowercase() }.filterValues { it.size > 1 }.keys
+        if (duplicatePaths.isNotEmpty()) errors += "Повторяющиеся пути: ${duplicatePaths.joinToString()}"
         files.forEach { file ->
             val path = file.path
             val segments = path.split("/")

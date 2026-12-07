@@ -173,16 +173,14 @@ class LlmClient(context: Context) {
             answer
         }
     }
+    /** Legacy unscoped API retained for source compatibility; fail closed. */
+    @Deprecated("Use the coordinator-authorized ask overload.")
     suspend fun ask(systemPrompt: String, userPrompt: String): String =
-        ask(listOf(LlmMessage("system", systemPrompt), LlmMessage("user", userPrompt)))
+        throw SecurityException("Облачный запрос без разрешения координатора запрещён.")
 
-    suspend fun askJson(systemPrompt: String, userPrompt: String): JSONObject {
-        val response = ask(systemPrompt, userPrompt)
-        val cleaned = response.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        return try { JSONObject(cleaned) } catch (error: Exception) {
-            throw IOException("GPT вернул некорректный JSON", error)
-        }
-    }
+    @Deprecated("Use the coordinator-authorized ask overload.")
+    suspend fun askJson(systemPrompt: String, userPrompt: String): JSONObject =
+        throw SecurityException("Облачный запрос без разрешения координатора запрещён.")
 
     fun configurationStatus(): String {
         val state = settings.snapshot()
