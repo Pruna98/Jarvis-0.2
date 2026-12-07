@@ -74,8 +74,9 @@ def export(name, meshes):
     raw_path = OUT / f"{name}.glb"
     scene.export(raw_path)
     compressed_path = OUT / f"{name}.glb.gz"
-    with raw_path.open("rb") as source, gzip.open(compressed_path, "wb", compresslevel=9, mtime=0) as target:
-        target.write(source.read())
+    with raw_path.open("rb") as source, compressed_path.open("wb") as output:
+        with gzip.GzipFile(fileobj=output, mode="wb", compresslevel=9, mtime=0) as target:
+            target.write(source.read())
     raw_path.unlink()
     print(f"{compressed_path}: {compressed_path.stat().st_size} bytes")
 
