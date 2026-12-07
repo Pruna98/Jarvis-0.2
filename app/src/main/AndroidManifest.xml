@@ -88,6 +88,12 @@
         </service>
 
         <provider
+            android:name=".diagnostics.JarvisDiagnosticsProvider"
+            android:authorities="com.example.jarvis.diagnostics"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"

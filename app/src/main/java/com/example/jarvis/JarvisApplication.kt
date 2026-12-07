@@ -145,6 +145,17 @@ class JarvisApplication : Application() {
         }
     }
 
+
+    /**
+     * Reports initialization checkpoints only. These flags do not claim that
+     * model files are loaded or that cloud services are reachable.
+     */
+    fun diagnosticInitializationState(): Map<String, Boolean> = mapOf(
+        "engine_ready" to this::engine.isInitialized,
+        "coordinator_ready" to this::coordinatorAuthority.isInitialized,
+        "database_ready" to this::database.isInitialized
+    )
+
     @Synchronized
     fun startNightArchiveAnalysis() {
         if (nightAnalysisJob?.isActive == true) return
