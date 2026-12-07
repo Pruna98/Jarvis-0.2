@@ -105,6 +105,7 @@ class NightArchiveAnalyzer(
             try {
                 repository.completeNightAnalysisBatch(
                     fingerprint = fingerprint,
+                    leaseToken = leaseToken,
                     title = "$ANALYSIS_PREFIX пакет $batchNumber",
                     content = "Источники: ${batch.joinToString { it.id.toString() }}\n\n$result"
                 )
@@ -189,9 +190,10 @@ class NightArchiveAnalyzer(
                 .joinToString("") { "%02x".format(it) }
             val actionKey = "actions-v2:" + NightAnalysisFingerprint.forText("jarvis-night-actions-v2", actionSource)
             val actionCompleted = preferences.getStringSet(KEY_ACTION_COMPLETED, emptySet()).orEmpty()
-            if ("action-analysis:$legacyActionFingerprint" !in actionCompleted &&
+            val actionLeaseToken = if ("action-analysis:$legacyActionFingerprint" !in actionCompleted) {
                 repository.claimNightAnalysisBatch(actionKey)
-            ) {
+            } else null
+            if (actionLeaseToken != null) {
                 val actionPrompt = """
                     Выполни ночной анализ собственных действий Джарвиса по локальному журналу.
                     Найди повторяющиеся ошибки, успешные решения, незавершённые задачи,
@@ -212,6 +214,7 @@ class NightArchiveAnalyzer(
                     try {
                         repository.completeNightAnalysisBatch(
                             fingerprint = actionKey,
+                            leaseToken = actionLeaseToken,
                             title = "Ночной анализ действий",
                             content = "Источники сценариев: ${recentScenarios.joinToString { it.id.toString() }}\n" +
                                 "Источники событий: ${recentEvents.joinToString { it.id.toString() }}\n\n$actionResult"
