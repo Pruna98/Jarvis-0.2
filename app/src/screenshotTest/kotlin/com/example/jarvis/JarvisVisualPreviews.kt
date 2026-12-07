@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.tools.screenshot.PreviewTest
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelLoader
 
 private val PreviewCyan = Color(0xFF55E6F2)
 private val PreviewMuted = Color(0xFF8BAAB3)
@@ -20,6 +22,8 @@ private val PreviewMuted = Color(0xFF8BAAB3)
 @Preview(name = "01 Главный экран", widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 fun JarvisMainScreenScreenshot() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
     MaterialTheme {
         MainPage(
             messages = listOf(
@@ -27,7 +31,8 @@ fun JarvisMainScreenScreenshot() {
                 ChatMessage("Вы", "Какая сегодня погода?"),
                 ChatMessage("Джарвис", "Сегодня облачно, без осадков. Ветер 3 м/с.")
             ),
-            input = "", onInputChange = {}, busy = false, pulse = 0f, voiceRunning = true, onSend = {}
+            input = "", onInputChange = {}, busy = false, pulse = 0f, voiceRunning = true, onSend = {},
+            sceneEngine = engine, sceneModelLoader = modelLoader
         )
     }
 }
@@ -36,6 +41,8 @@ fun JarvisMainScreenScreenshot() {
 @Preview(name = "01b Главный экран · альбомная", widthDp = 852, heightDp = 393, showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 fun JarvisMainScreenLandscapeScreenshot() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
     MaterialTheme {
         MainPage(
             messages = listOf(
@@ -44,7 +51,8 @@ fun JarvisMainScreenLandscapeScreenshot() {
                 ChatMessage("Джарвис", "Все основные компоненты доступны.")
             ),
             input = "", onInputChange = {}, busy = false, pulse = 1.2f,
-            voiceRunning = true, onSend = {}
+            voiceRunning = true, onSend = {},
+            sceneEngine = engine, sceneModelLoader = modelLoader
         )
     }
 }
