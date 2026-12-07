@@ -247,7 +247,7 @@ internal fun ArchiveBrowserDialog(
                 Text("АРХИВ", color = Color.White, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("ПАМЯТЬ", color = ArchiveMuted, fontSize = 8.sp, letterSpacing = 1.sp)
+                    Text("ХРАНИЛИЩЕ ПРИЛОЖЕНИЯ", color = ArchiveMuted, fontSize = 8.sp, letterSpacing = 1.sp)
                     Text(
                         String.format(Locale("ru"), "%.1f / %.1f ГБ", storage.totalStorageGb - storage.freeStorageGb, storage.totalStorageGb),
                         color = Color.White, fontSize = 10.sp
