@@ -63,6 +63,17 @@ jobs:
       - name: Check Gradle installation
         run: gradle --version
 
+      - name: Set up Python for reproducible 3D assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate compact GLB models
+        run: |
+          python -m pip install --disable-pip-version-check numpy trimesh
+          python tools/generate_jarvis_3d_assets.py
+          test "$(find app/src/main/assets/models -name '*.glb.gz' | wc -l)" -eq 3
+
       - name: Run isolated News Core tests
         run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
 
@@ -72,6 +83,9 @@ jobs:
       - name: Build Debug APK
         run: gradle clean :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
+      - name: Validate APK and embedded 3D resources
+        run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -80,13 +94,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Render Compose visual previews (host-side, no emulator)
-        run: gradle :app:updateDebugScreenshotTest --no-build-cache --rerun-tasks --stacktrace
-
-      - name: Upload Compose visual previews
-        uses: actions/upload-artifact@v4
-        with:
-          name: Jarvis-0.5-visual-previews
-          path: app/src/screenshotTestDebug/reference/
-          if-no-files-found: error
-          retention-days: 14
