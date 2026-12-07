@@ -95,7 +95,7 @@ object ClaimVerificationPolicy {
         }
         val supporting = admissible.filter { it.role == VerificationEvidenceRole.SUPPORTS }
         val contradicting = admissible.filter { it.role == VerificationEvidenceRole.CONTRADICTS }
-        val originGroups = supporting.mapNotNull { it.originGroupId?.trim()?.takeIf(String::isNotEmpty) }.toSet()
+        val originGroups = supporting.mapNotNull { it.originGroupId?.trim()?.takeIf { group -> group.isNotEmpty() } }.toSet()
 
         val status = when {
             contradicting.isNotEmpty() && supporting.isEmpty() -> ClaimVerificationStatus.CONTRADICTED
