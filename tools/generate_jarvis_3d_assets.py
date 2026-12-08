@@ -92,6 +92,12 @@ def orient_z_up_to_y_up(meshes):
     ], dtype=np.float64)
     for mesh in meshes:
         mesh.apply_transform(transform)
+    bounds = np.vstack([mesh.bounds for mesh in meshes])
+    center = (bounds.min(axis=0) + bounds.max(axis=0)) / 2.0
+    center_transform = np.eye(4, dtype=np.float64)
+    center_transform[:3, 3] = -center
+    for mesh in meshes:
+        mesh.apply_transform(center_transform)
     return meshes
 
 
