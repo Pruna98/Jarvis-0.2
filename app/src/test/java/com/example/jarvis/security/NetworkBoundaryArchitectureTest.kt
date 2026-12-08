@@ -29,7 +29,7 @@ class NetworkBoundaryArchitectureTest {
             Files.walk(root).use { paths ->
                 paths.filter { Files.isRegularFile(it) && (it.toString().endsWith(".kt") || it.toString().endsWith(".java")) }.forEach { path ->
                     val relative = root.relativize(path).toString()
-                    val source = Files.readString(path)
+                    val source = String(Files.readAllBytes(path), Charsets.UTF_8)
                     val allowed = root == sourceRoots[0] && relative in allowedOkHttpFiles
                     if (directClientPatterns.first().containsMatchIn(source) && !allowed) {
                         violations += "$relative: direct OkHttp client construction"
