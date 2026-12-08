@@ -84,14 +84,13 @@ jobs:
           set -euo pipefail
           python tools/generate_jarvis_3d_assets.py
           expected=(
-            app/src/main/assets/models/jarvis_core.glb.gz
-            app/src/main/assets/models/jarvis_hologram_android.glb.gz
-            app/src/main/assets/models/jarvis_archive_chamber.glb.gz
+            app/src/main/assets/models/jarvis_core.glb
+            app/src/main/assets/models/jarvis_hologram_android.glb
+            app/src/main/assets/models/jarvis_archive_chamber.glb
           )
           for asset in "${expected[@]}"; do
             test -s "$asset"
-            gzip -t "$asset"
-            echo "Verified source asset: $asset ($(stat -c%s "$asset") bytes)"
+            echo "Verified source GLB: $asset ($(stat -c%s "$asset") bytes)"
           done
 
       - name: Build Debug APK
