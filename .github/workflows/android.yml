@@ -133,7 +133,7 @@ jobs:
           retention-days: 14
 
   visual-capture:
-    name: Capture actual screens on Android 16 emulator
+    name: Capture actual screens on Android emulator
     runs-on: macos-15-intel
     needs: build
     timeout-minutes: 40
@@ -178,15 +178,15 @@ jobs:
       - name: Generate centered 3D assets
         run: python tools/generate_jarvis_3d_assets.py
 
-      - name: Capture screens on hardware-accelerated Android 16 emulator
+      - name: Capture real app screens on stable Android API 35 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
-          target: google_apis
+          api-level: 35
+          target: default
           arch: x86_64
           profile: pixel_7_pro
           emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             set +e
