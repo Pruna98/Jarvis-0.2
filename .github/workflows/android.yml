@@ -22,7 +22,7 @@ permissions:
 jobs:
   build:
     name: News Core tests, Android unit tests and APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -136,7 +136,7 @@ jobs:
     name: Capture actual screens on Android emulator
     # GitHub-hosted Ubuntu runners support hardware-accelerated Android emulators via KVM.
     # This avoids macOS runner-capacity failures before the job can start.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 40
     steps:
