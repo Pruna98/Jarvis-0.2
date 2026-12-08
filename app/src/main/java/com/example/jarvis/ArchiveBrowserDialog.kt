@@ -283,56 +283,86 @@ internal fun ArchiveBrowserDialog(
                 Text("›", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp))
             }
 
-            ArchiveAudioPlayer(
-                title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
-                durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
-                playing = isPlaying && playingId == audioEntry?.id,
-                enabled = audioEntry != null,
-                onPlay = { audioEntry?.let { playEntry(it) } },
-                compact = compact
-            )
-
-            ArchiveTranscriptPanel(selectedEntry, compact)
-
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
-                    ArchiveFilterTab(filter, selectedFilter == filter) {
-                        selectedFilter = filter
-                        if (filter == "Все") selectedMode = "ALL"
+                Column(
+                    Modifier.width(if (landscape) 190.dp else 92.dp).fillMaxHeight()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xFF02090F))))
+                        .border(1.dp, ArchiveCyan.copy(alpha = .7f), RoundedCornerShape(13.dp))
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("СОБЫТИЯ ДНЯ", color = ArchiveCyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                    if (loading) {
+                        Text("Загрузка…", color = ArchiveMuted, fontSize = 9.sp)
+                    } else if (visibleEntries.isEmpty()) {
+                        Text("Записей пока нет", color = ArchiveMuted, fontSize = 9.sp)
+                    } else {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(visibleEntries, key = { it.id }) { entry ->
+                                ArchiveTimelineItem(
+                                    entry = entry,
+                                    selected = selectedEntry?.id == entry.id,
+                                    compact = !landscape,
+                                    onClick = { selectedEntryId = entry.id }
+                                )
+                            }
+                        }
                     }
                 }
-            }
-
-            Box(
-                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)).shadow(16.dp, RoundedCornerShape(15.dp))
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
-                    .border(1.2.dp, ArchiveCyan.copy(alpha=.75f), RoundedCornerShape(15.dp))
-                    .padding(8.dp)
-            ) {
-                when {
-                    loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
-                    error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
-                    visibleEntries.isEmpty() -> ArchiveEmptyState(
-                        "Записей за выбранную дату нет",
-                        "Здесь будут разговоры, звонки, заметки и системные логи"
-                    )
-                    else -> LazyColumn(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(visibleEntries, key = { it.id }) { entry ->
-                            ArchiveEntryCard(
-                                entry = entry,
-                                playing = playingId == entry.id && isPlaying,
-                                selected = selectedEntry?.id == entry.id,
-                                onSelect = { selectedEntryId = entry.id },
-                                onFavorite = { toggleImportant(entry) },
-                                onPlay = { playEntry(entry) }
+                        listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
+                            ArchiveFilterTab(filter, selectedFilter == filter) {
+                                selectedFilter = filter
+                                if (filter == "Все") selectedMode = "ALL"
+                            }
+                        }
+                    }
+                    ArchiveAudioPlayer(
+                        title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
+                        durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
+                        playing = isPlaying && playingId == audioEntry?.id,
+                        enabled = audioEntry != null,
+                        onPlay = { audioEntry?.let { playEntry(it) } },
+                        compact = !landscape
+                    )
+                    ArchiveTranscriptPanel(selectedEntry, !landscape)
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f).shadow(16.dp, RoundedCornerShape(15.dp))
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
+                            .border(1.2.dp, ArchiveCyan.copy(alpha = .75f), RoundedCornerShape(15.dp))
+                            .padding(8.dp)
+                    ) {
+                        when {
+                            loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
+                            error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
+                            selectedEntry == null -> ArchiveEmptyState(
+                                "Записей за выбранную дату нет",
+                                "Разговоры, звонки, заметки и системные события появятся здесь"
+                            )
+                            else -> ArchiveEntryCard(
+                                entry = selectedEntry,
+                                playing = playingId == selectedEntry.id && isPlaying,
+                                selected = true,
+                                onSelect = {},
+                                onFavorite = { toggleImportant(selectedEntry) },
+                                onPlay = { playEntry(selectedEntry) }
                             )
                         }
                     }
@@ -545,6 +575,41 @@ private fun ArchiveCrate(icon: String, label: String, accent: Color, modifier: M
         Text(icon, color = accent, fontSize = 22.sp)
         Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().height(2.dp).background(accent.copy(alpha=.55f)))
+    }
+}
+
+@Composable
+private fun ArchiveTimelineItem(
+    entry: ArchiveEntryEntity,
+    selected: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit
+) {
+    val time = DateTimeFormatter.ofPattern("HH:mm", Locale("ru"))
+        .format(Instant.ofEpochMilli(entry.createdAt).atZone(ZoneId.systemDefault()))
+    val symbol = when (entry.category) {
+        "CALL" -> "☎"
+        "NOTE" -> "▤"
+        "NIGHT" -> "☾"
+        else -> "●"
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Color(0xFF3B3020) else Color(0xFF071923))
+            .border(1.dp, (if (selected) ArchiveGold else ArchiveCyan).copy(alpha = if (selected) .9f else .3f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 5.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(time, color = if (selected) ArchiveGold else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(symbol, color = if (selected) ArchiveGold else ArchiveCyan, fontSize = 15.sp)
+        Text(
+            entry.title,
+            color = Color(0xFFD8E8EC),
+            fontSize = if (compact) 7.sp else 9.sp,
+            maxLines = if (compact) 2 else 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
     }
 }
 
