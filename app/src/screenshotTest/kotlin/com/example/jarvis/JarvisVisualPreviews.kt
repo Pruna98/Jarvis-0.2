@@ -22,7 +22,7 @@ fun JarvisMainScreenScreenshot() {
                 ChatMessage("Джарвис", "Сегодня облачно, без осадков. Ветер 3 м/с.")
             ),
             input = "", onInputChange = {}, busy = false, pulse = 0f, voiceRunning = true, onSend = {},
-            sceneEngine = engine, sceneModelLoader = modelLoader
+            onOpenArchive = {}, sceneEngine = engine, sceneModelLoader = modelLoader
         )
     }
 }
@@ -41,7 +41,7 @@ fun JarvisMainScreenLandscapeScreenshot() {
                 ChatMessage("Джарвис", "Все основные компоненты доступны.")
             ),
             input = "", onInputChange = {}, busy = false, pulse = 1.2f,
-            voiceRunning = true, onSend = {},
+            voiceRunning = true, onSend = {}, onOpenArchive = {},
             sceneEngine = engine, sceneModelLoader = modelLoader
         )
     }
