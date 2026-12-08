@@ -145,6 +145,7 @@ internal fun ArchiveBrowserDialog(
         else -> modeEntries
     }.sortedByDescending { it.createdAt }
     val selectedEntry = visibleEntries.firstOrNull { it.id == selectedEntryId } ?: visibleEntries.firstOrNull()
+    val nightReports = entries.filter { it.category == "NIGHT" && it.title.startsWith("Ночной анализ") }.sortedByDescending { it.createdAt }
     // Playback is bound to the selected Room row; never play a different transcript audio.
     val audioEntry = selectedEntry?.takeIf { !it.audioFilePath.isNullOrBlank() }
 
@@ -342,6 +343,17 @@ internal fun ArchiveBrowserDialog(
                         compact = !landscape
                     )
                     ArchiveTranscriptPanel(selectedEntry, !landscape)
+                    if (selectedMode == "NIGHT") {
+                        StatsPanel("Ночной анализ") {
+                            if (nightReports.isEmpty()) {
+                                Text("Ночной анализ ещё не выполнялся.", color = ArchiveMuted, fontSize = 9.sp)
+                            } else {
+                                Text("Отчётов: " + nightReports.size, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(nightReports.first().title, color = ArchiveCyan, fontSize = 9.sp, maxLines = 1)
+                                Text(nightReports.first().content.take(220), color = Color(0xFFD8E8EC), fontSize = 8.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                     Box(
                         Modifier.fillMaxWidth().weight(1f).shadow(16.dp, RoundedCornerShape(15.dp))
                             .clip(RoundedCornerShape(15.dp))
@@ -630,7 +642,7 @@ private fun ArchiveEntryCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val stamp = DateTimeFormatter.ofPattern("dd.MM.yyyy · HH:mm", Locale("ru"))
                     .format(Instant.ofEpochMilli(entry.createdAt).atZone(ZoneId.systemDefault()))
                 Text(stamp + (entry.contactName?.let { " · $it" } ?: ""), color = ArchiveMuted, fontSize = 9.sp)
@@ -642,7 +654,7 @@ private fun ArchiveEntryCard(
                 Text(if (playing) "Ⅱ" else "▶", color = ArchiveCyan, modifier = Modifier.clickable(onClick = onPlay).padding(7.dp), fontSize = 18.sp)
             }
         }
-        Text(entry.content, color = Color(0xFFD8E8EC), fontSize = 10.sp)
+        Text(entry.content, color = Color(0xFFD8E8EC), fontSize = 10.sp, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
