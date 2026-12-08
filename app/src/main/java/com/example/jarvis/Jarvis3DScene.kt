@@ -21,21 +21,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
-import java.util.zip.GZIPInputStream
 
 internal enum class JarvisSceneKind(val assetPath: String, val scale: Float) {
-    CORE("models/jarvis_core.glb.gz", 2.45f),
-    ANDROID("models/jarvis_hologram_android.glb.gz", 2.65f),
-    ARCHIVE("models/jarvis_archive_chamber.glb.gz", 5.4f)
+    CORE("models/jarvis_core.glb", 2.45f),
+    ANDROID("models/jarvis_hologram_android.glb", 2.65f),
+    ARCHIVE("models/jarvis_archive_chamber.glb", 5.4f)
 }
 
-/** One Filament engine is shared by all dashboard scenes. Compressed GLBs are expanded on IO; Filament creation stays on Main. */
+/** One Filament engine is shared by all dashboard scenes. GLB assets are read on IO; Filament creation stays on Main. */
 @Composable
 internal fun Jarvis3DScene(kind: JarvisSceneKind, engine: Engine, modelLoader: ModelLoader, modifier: Modifier = Modifier, fallback: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val model = produceState<ModelInstance?>(initialValue = null, key1 = modelLoader, key2 = kind) {
         val bytes = withContext(Dispatchers.IO) {
-            runCatching { context.assets.open(kind.assetPath).use { input -> GZIPInputStream(input).use { it.readBytes() } } }.getOrNull()
+            runCatching { context.assets.open(kind.assetPath).use { it.readBytes() } }.getOrNull()
         }
         value = bytes?.let { payload -> withContext(Dispatchers.Main.immediate) { runCatching { modelLoader.createModelInstance(ByteBuffer.wrap(payload)) }.getOrNull() } }
     }.value
