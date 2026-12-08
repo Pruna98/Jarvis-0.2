@@ -108,18 +108,14 @@ class MainActivity : ComponentActivity() {
             setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         }
 
-    private val extendedPermissionsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            results.forEach { (permission, granted) -> auditPermissionResult(permission, granted) }
-            refreshReadiness()
-            syncCallLogArchive()
-            val denied = results.filterValues { granted -> !granted }.keys
-            if (denied.isNotEmpty()) {
-                chatMessages.add(ChatMessage("Джарвис", "Некоторые дополнительные разрешения не выданы: " +
-                    denied.joinToString { permission -> permission.substringAfterLast('.') } +
-                    ". Основной интерфейс остаётся доступен; соответствующие функции будут ограничены."))
+    private val callLogPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            auditPermissionResult(Manifest.permission.READ_CALL_LOG, granted)
+            if (granted) {
+                syncCallLogArchive()
+                chatMessages.add(ChatMessage("Джарвис", "Доступ к журналу звонков разрешён."))
             } else {
-                chatMessages.add(ChatMessage("Джарвис", "Дополнительные разрешения получены."))
+                chatMessages.add(ChatMessage("Джарвис", "Доступ к журналу звонков не предоставлен. Остальные функции доступны."))
             }
         }
 
@@ -435,31 +431,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestExtendedPermissions() {
-        val permissions = mutableListOf(
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.READ_CALL_LOG,
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.READ_PHONE_NUMBERS
-        )
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions += listOf(
-                Manifest.permission.READ_MEDIA_AUDIO,
-                Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_IMAGES
-            )
-            if (Build.VERSION.SDK_INT >= 34) {
-                permissions += Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-            }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
+            syncCallLogArchive()
+            chatMessages.add(ChatMessage("Джарвис", "Доступ к журналу звонков уже предоставлен."))
         } else {
-            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        val missing = permissions.distinct().filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isEmpty()) {
-            chatMessages.add(ChatMessage("Джарвис", "Все запрошенные дополнительные разрешения уже выданы."))
-        } else {
-            extendedPermissionsLauncher.launch(missing.toTypedArray())
+            callLogPermissionLauncher.launch(Manifest.permission.READ_CALL_LOG)
         }
     }
 
@@ -674,7 +650,7 @@ private fun JarvisDashboard(
                         TextButton(onClick = onOpenAccessibility) {
                             Text(if (accessibilitySetupStep == 1) "Перейти к специальным возможностям" else "Шаг 1: настройки приложения Джарвис")
                         }
-                        TextButton(onClick = onRequestExtendedPermissions) { Text("Запросить контакты, журнал звонков и медиаданные") }
+                        TextButton(onClick = onRequestExtendedPermissions) { Text("Разрешить доступ к журналу звонков") }
                         TextButton(onClick = onRequestAllFiles) { Text("Открыть настройку доступа ко всем файлам") }
                     }
                 },
