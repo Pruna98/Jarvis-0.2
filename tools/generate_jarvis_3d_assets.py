@@ -2,17 +2,18 @@
 """Generate the three compact GLB assets consumed by Jarvis3DScene.
 
 The models are intentionally low-poly and generated during CI so the binary
-assets are reproducible and remain small in the repository.
+assets are reproducible and remain small in the repository. Output is written
+to the dedicated generated Android assets source directory registered by
+app/build.gradle.kts.
 """
 import gzip
 import math
-import os
 from pathlib import Path
 
 import numpy as np
 import trimesh
 
-OUT = Path("app/src/main/assets/models")
+OUT = Path("app/build/generated/jarvisAssets/models")
 OUT.mkdir(parents=True, exist_ok=True)
 CYAN = (45, 220, 245, 255)
 DEEP = (8, 28, 42, 255)
