@@ -1116,6 +1116,7 @@ private fun StatusPage(
     var dayArchiveCount by remember { mutableIntStateOf(0) }
     var nightArchiveCount by remember { mutableIntStateOf(0) }
     var callArchiveCount by remember { mutableIntStateOf(0) }
+    var noteArchiveCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(app) {
         try {
@@ -1123,16 +1124,19 @@ private fun StatusPage(
                 Triple(
                     app.repository.getArchiveByCategory("DAY", 2000).size,
                     app.repository.getArchiveByCategory("NIGHT", 2000).size,
-                    app.repository.getArchiveByCategory("CALL", 2000).size
+                    app.repository.getArchiveByCategory("CALL", 2000).size,
+                    app.repository.getArchiveByCategory("NOTE", 2000).size
                 )
             }
             dayArchiveCount = counts.first
             nightArchiveCount = counts.second
             callArchiveCount = counts.third
+            noteArchiveCount = counts.fourth
         } catch (_: Exception) {
             dayArchiveCount = 0
             nightArchiveCount = 0
             callArchiveCount = 0
+            noteArchiveCount = 0
         }
     }
 
@@ -1234,9 +1238,10 @@ private fun StatusPage(
                                         }
                                     }
                                     StatsPanel("Архив") {
-                                        ModelStateRow("Основной", "${dayArchiveCount + nightArchiveCount + callArchiveCount} записей")
+                                        ModelStateRow("Основной", (dayArchiveCount + nightArchiveCount + callArchiveCount + noteArchiveCount).toString() + " записей")
                                         ModelStateRow("День", "${dayArchiveCount} записей")
-                                        ModelStateRow("Ночь", "${nightArchiveCount} записей")
+                                        ModelStateRow("Ночь", nightArchiveCount.toString() + " записей")
+                                        ModelStateRow("Заметки", noteArchiveCount.toString() + " записей")
                                     }
                                 }
                             }
@@ -1292,6 +1297,7 @@ private fun StatusPage(
                 ModelStateRow("Голосовой сервис", if (voice) "Активен" else "Остановлен")
                 ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
                 ModelStateRow("Специальные возможности", if (accessibility) "Включены" else "Отключены")
+                ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = requestMic, modifier = Modifier.weight(1f)) {
                         Text(if (mic) "Запустить голос" else "Разрешить микрофон", color = Cyan, fontSize = 9.sp)
