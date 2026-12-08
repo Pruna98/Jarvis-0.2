@@ -344,7 +344,14 @@ internal fun ArchiveBrowserDialog(
                     )
                     ArchiveTranscriptPanel(selectedEntry, !landscape)
                     if (selectedMode == "NIGHT") {
-                        StatsPanel("Ночной анализ") {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(ArchivePanel)
+                                .border(1.dp, ArchiveCyan.copy(alpha = .55f), RoundedCornerShape(10.dp))
+                                .padding(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("НОЧНОЙ АНАЛИЗ", color = ArchiveCyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
                             if (nightReports.isEmpty()) {
                                 Text("Ночной анализ ещё не выполнялся.", color = ArchiveMuted, fontSize = 9.sp)
                             } else {
