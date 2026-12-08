@@ -19,7 +19,7 @@ Status: implementation baseline for branch `jarvis-3d-unified-ui`. This document
 - No humanoid figure on the home screen.
 - Voice status, waveform, conversation, and text command input remain accessible.
 - Archive entry is available from the home screen and voice command.
-- Horizontal navigation: swipe left to Statistics, swipe right to Analytics.
+- Horizontal navigation from the home page: swipe right to Statistics (page 0), swipe left to Analytics (page 2).
 
 ### Statistics (first information screen)
 Purpose: answer "What is the current state of Jarvis and the phone?"
@@ -47,10 +47,10 @@ Purpose: answer "How well is Jarvis working and what should improve?"
 
 ## 3D scene resources
 
-Three compressed GLB assets are generated reproducibly by `tools/generate_jarvis_3d_assets.py` and embedded in the APK:
-- `models/jarvis_core.glb.gz`
-- `models/jarvis_hologram_android.glb.gz`
-- `models/jarvis_archive_chamber.glb.gz`
+Three GLB assets are generated reproducibly by `tools/generate_jarvis_3d_assets.py` and embedded in the APK:
+- `models/jarvis_core.glb`
+- `models/jarvis_hologram_android.glb`
+- `models/jarvis_archive_chamber.glb`
 
 The CI validator decompresses each resource and verifies GLB v2 headers and declared lengths inside the final APK. This proves packaging and file integrity, not visual correctness on the target device.
 
@@ -68,7 +68,7 @@ The CI validator decompresses each resource and verifies GLB v2 headers and decl
 2. News Core and app unit tests pass.
 3. APK builds reproducibly.
 4. APK contains all three valid GLB resources.
-5. Compose screens compile; visual screenshot automation is currently excluded from CI because its preview test engine failed discovery with `DiscoveryIssueException`. This is not a passed visual test.
+5. Compose screens compile; CI runs a UiAutomator screenshot flow on an Android emulator for home, Statistics, Analytics, and Archive. The test stores screenshots and a window-hierarchy dump even when an assertion fails. A green run proves those automated navigation checks on the emulator, not visual fidelity on the owner's phone.
 6. Install and launch on the OnePlus Nord 6; inspect each screen in portrait and landscape.
 7. Verify gestures, archive entry, Room-backed statistics/analytics, audio selection, model state and permission boundaries.
 8. Only after these checks may the APK be described as ready for owner testing. CI cannot prove device runtime behavior.
