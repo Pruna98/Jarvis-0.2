@@ -160,6 +160,10 @@ class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGat
                 try { gpuCandidate.close() } catch (_: Exception) {}
             }
             // GPU backend may not be available on a given firmware. Retry once on CPU.
+            if (!hasCpuMemoryHeadroom(variant)) {
+                lastError = "GPU недоступен; запуск ${variant.title} на CPU отменён из-за недостаточного запаса RAM."
+                throw IllegalStateException(lastError!!)
+            }
             val cpuCandidate = Engine(
                 EngineConfig(
                     modelPath = file.absolutePath,
