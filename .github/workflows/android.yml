@@ -204,13 +204,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            set +e
             mkdir -p visual-captures
-            if gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace; then
-              test_status=0
-            else
-              test_status=$?
-            fi
+            # The emulator action executes script lines in separate sh invocations;
+            # keep status capture on one line and avoid multi-line if/then blocks.
+            gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace || echo $? > visual-captures/test-status.txt
             # Always preserve device evidence, including when instrumentation fails.
             adb logcat -d -v threadtime -t 5000 > visual-captures/emulator-logcat.txt 2>&1 || true
             adb shell dumpsys activity activities > visual-captures/activity-state.txt 2>&1 || true
@@ -219,7 +216,7 @@ jobs:
             adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures/app-captures > visual-captures/adb-pull.txt 2>&1 || true
             echo "--- Host capture files ---"
             find visual-captures -maxdepth 3 -type f -print
-            if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
+            test_status=$(cat visual-captures/test-status.txt 2>/dev/null || echo 0); test "$test_status" -eq 0
 
       - name: Upload actual application screenshots
         if: always()
