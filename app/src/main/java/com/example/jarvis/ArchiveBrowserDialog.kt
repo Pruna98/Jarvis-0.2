@@ -145,7 +145,7 @@ internal fun ArchiveBrowserDialog(
         else -> modeEntries
     }.sortedByDescending { it.createdAt }
     val selectedEntry = visibleEntries.firstOrNull { it.id == selectedEntryId } ?: visibleEntries.firstOrNull()
-    val nightReports = entries.filter { it.category == "NIGHT" && it.title.startsWith("Ночной анализ") }.sortedByDescending { it.createdAt }
+    val nightReports = dateEntries.filter { it.category == "NIGHT" && it.title.startsWith("Ночной анализ") }.sortedByDescending { it.createdAt }
     // Playback is bound to the selected Room row; never play a different transcript audio.
     val audioEntry = selectedEntry?.takeIf { !it.audioFilePath.isNullOrBlank() }
 
