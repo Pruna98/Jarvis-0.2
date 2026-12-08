@@ -1150,20 +1150,20 @@ private fun StatusPage(
         scope.launch {
             downloading = variant
             downloadProgress = 0f
-            downloadMessage = "Подготовка загрузки \${variant.title}…"
+            downloadMessage = "Подготовка загрузки ${variant.title}…"
             try {
                 modelStore.download(variant) { downloaded, total ->
                     scope.launch {
                         downloadProgress = if (total > 0L) downloaded.toFloat() / total else 0f
-                        downloadMessage = "\${variant.title}: загружено \${downloaded / (1024L * 1024L)} МБ"
+                        downloadMessage = "${variant.title}: загружено ${downloaded / (1024L * 1024L)} МБ"
                     }
                 }
                 e2bInstalled = modelStore.isInstalled(GemmaVariant.E2B)
                 e4bInstalled = modelStore.isInstalled(GemmaVariant.E4B)
                 downloadProgress = 1f
-                downloadMessage = "\${variant.title}: файл загружен, размер и SHA-256 проверены."
+                downloadMessage = "${variant.title}: файл загружен, размер и SHA-256 проверены."
             } catch (error: Exception) {
-                downloadMessage = "Ошибка загрузки \${variant.title}: \${error.message ?: error.javaClass.simpleName}"
+                downloadMessage = "Ошибка загрузки ${variant.title}: ${error.message ?: error.javaClass.simpleName}"
             } finally {
                 downloading = null
             }
@@ -1207,7 +1207,7 @@ private fun StatusPage(
                                         InfoLine("Нагрузка процесса", device.processCpuPercent?.let { "$it%" } ?: "—")
                                     }
                                     StatsPanel("Память") {
-                                        InfoLine("ОЗУ · свободно / всего", "\${device.availableRamMb} / \${device.totalRamMb} МБ")
+                                        InfoLine("ОЗУ · свободно / всего", "${device.availableRamMb} / ${device.totalRamMb} МБ")
                                         InfoLine("Хранилище · свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
                                     }
                                 }
@@ -1234,9 +1234,9 @@ private fun StatusPage(
                                         }
                                     }
                                     StatsPanel("Архив") {
-                                        ModelStateRow("Основной", "\${dayArchiveCount + nightArchiveCount + callArchiveCount} записей")
-                                        ModelStateRow("День", "\${dayArchiveCount} записей")
-                                        ModelStateRow("Ночь", "\${nightArchiveCount} записей")
+                                        ModelStateRow("Основной", "${dayArchiveCount + nightArchiveCount + callArchiveCount} записей")
+                                        ModelStateRow("День", "${dayArchiveCount} записей")
+                                        ModelStateRow("Ночь", "${nightArchiveCount} записей")
                                     }
                                 }
                             }
