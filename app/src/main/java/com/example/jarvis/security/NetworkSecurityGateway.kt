@@ -163,8 +163,11 @@ class NetworkSecurityGateway internal constructor(
         )
         // Hugging Face may redirect large artifacts to its documented CDN hosts.
         private val MODEL_HOSTS = setOf(
-            "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
-            "cas-bridge.xethub.hf.co", "hf.co"
+            "huggingface.co",
+            "cas-server.xethub.hf.co", "cas-server.xethub-eu.hf.co",
+            "transfer.xethub.hf.co", "transfer.xethub-eu.hf.co",
+            "us.aws.cdn.hf.co", "us.gcp.cdn.hf.co",
+            "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co"
         )
         private val PRIVATE_DATA_CLASSES = setOf(
             OutboundDataClass.ROOM_DATA, OutboundDataClass.ARCHIVE_DATA,
