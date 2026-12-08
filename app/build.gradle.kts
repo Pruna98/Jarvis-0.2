@@ -62,6 +62,8 @@ android {
 
     // Keep generated GLB resources explicitly registered as Android assets.
     sourceSets.getByName("main").assets.srcDir(layout.projectDirectory.dir("src/main/assets"))
+    // CI-generated GLB files are registered from Gradle build output, not source tree.
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/jarvisAssets"))
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
