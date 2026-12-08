@@ -84,7 +84,10 @@ class JarvisEngine(
                                 RatedExperience(item.goalKey, item.goal, item.summary, item.userRating, item.successful, item.resultNote)
                             } + RatedExperience(latest.goalKey, latest.goal, latest.summary, rating, true, feedbackNote)
                             InstinctLearningPolicy.propose(learningSamples)?.let { draft ->
-                                repository.addSkill(draft.name, draft.description, draft.prompt, enabled = false)
+                                // Never replace an existing user-created or previously reviewed skill.
+                                if (repository.getSkillByName(draft.name) == null) {
+                                    repository.addSkill(draft.name, draft.description, draft.prompt, enabled = false)
+                                }
                             }
                         }
                         when {
