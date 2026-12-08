@@ -136,6 +136,16 @@ class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGat
         return memory.availMem >= 4L * 1024L * 1024L * 1024L && !memory.lowMemory
     }
 
+    private fun hasCpuMemoryHeadroom(variant: GemmaVariant): Boolean {
+        val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        // Google reports about 1.7 GB peak CPU RAM for E2B and 3.3 GB for E4B.
+        // Keep additional headroom for Android, the app and native runtime buffers.
+        val requiredBytes = if (variant == GemmaVariant.E4B) 5L else 3L
+        return memory.availMem >= requiredBytes * 1024L * 1024L * 1024L && !memory.lowMemory
+    }
+
     private fun ensureLoaded(variant: GemmaVariant, file: File) {
         if (loadedVariant == variant && engine != null && conversation != null) return
         closeCurrent()
