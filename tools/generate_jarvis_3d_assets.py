@@ -62,6 +62,18 @@ def torus(major, minor, pos, color, major_sections=32, minor_sections=6):
             faces.extend([[a, b, c], [a, c, d]])
     return paint(trimesh.Trimesh(vertices=vertices, faces=faces, process=False), color)
 
+def orient_z_up_to_y_up(meshes):
+    """Trimesh primitives are Z-up; glTF/SceneView scenes are Y-up."""
+    transform = np.array([
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ], dtype=np.float64)
+    for mesh in meshes:
+        mesh.apply_transform(transform)
+    return meshes
+
 def export(name, meshes):
     groups = {}
     for mesh in meshes:
@@ -118,7 +130,7 @@ for side in (-1, 1):
         box((.32, .42, .12), (x*.17, -.05, -.08), DEEP),
     ]
 meshes += [torus(.72, .018, (0, 0, -.15), CYAN, 48, 6), torus(.48, .012, (0, 0, -.13), CYAN, 48, 6)]
-export("jarvis_hologram_android", meshes)
+export("jarvis_hologram_android", orient_z_up_to_y_up(meshes))
 
 # Cylindrical archive room with day/night shelf markers.
 meshes = [
@@ -140,4 +152,4 @@ meshes += [
     cylinder(.28, .35, (0, 0, .43), MID, 16),
     sphere(.16, (0, 0, .7), WHITE, 1),
 ]
-export("jarvis_archive_chamber", meshes)
+export("jarvis_archive_chamber", orient_z_up_to_y_up(meshes))
