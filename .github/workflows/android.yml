@@ -98,6 +98,29 @@ jobs:
         run: gradle :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
 
+      - name: Diagnose packaged Android assets
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          echo "--- Source assets ---"
+          find app/src/main/assets -type f -print -exec stat -c '%s bytes' {} \\\;
+          echo "--- Merged asset intermediates ---"
+          find app/build/intermediates/merged_assets -type f -print 2>/dev/null | sort
+          echo "--- APK asset entries ---"
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if apk.is_file():
+              with zipfile.ZipFile(apk) as archive:
+                  for name in archive.namelist():
+                      if "jarvis" in name.lower() or name.startswith("assets/"):
+                          print(name)
+          else:
+              print(f"APK missing: {apk}")
+          PY
+
       - name: Validate APK and embedded 3D resources
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
 
