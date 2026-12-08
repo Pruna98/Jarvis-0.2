@@ -145,6 +145,7 @@ internal fun ArchiveBrowserDialog(
         else -> modeEntries
     }.sortedByDescending { it.createdAt }
     val selectedEntry = visibleEntries.firstOrNull { it.id == selectedEntryId } ?: visibleEntries.firstOrNull()
+    val nightReports = dateEntries.filter { it.category == "NIGHT" && it.title.startsWith("Ночной анализ") }.sortedByDescending { it.createdAt }
     // Playback is bound to the selected Room row; never play a different transcript audio.
     val audioEntry = selectedEntry?.takeIf { !it.audioFilePath.isNullOrBlank() }
 
@@ -232,7 +233,6 @@ internal fun ArchiveBrowserDialog(
             drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-platformWidth*.38f,size.height*.9f),Size(platformWidth*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
             drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-platformWidth*.34f,size.height*.905f),Size(platformWidth*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
         }
-        Jarvis3DScene(kind = JarvisSceneKind.ARCHIVE, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         val archiveContentModifier = if (landscape) {
             Modifier.fillMaxWidth().height(820.dp).verticalScroll(rememberScrollState())
         } else {
@@ -259,9 +259,13 @@ internal fun ArchiveBrowserDialog(
                 Text("×", color = ArchiveCyan, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 10.dp))
             }
 
-            ArchiveShelf(
-                date = selectedDate,
-                selected = true,
+            ArchiveModeCoreHeader(
+                compact = compact,
+                dayCount = entries.count { it.category == "DAY" },
+                nightCount = entries.count { it.category == "NIGHT" },
+                selectedMode = selectedMode,
+                sceneEngine = sceneEngine,
+                sceneModelLoader = sceneModelLoader,
                 onDay = { selectedMode = "DAY"; selectedFilter = "Все" },
                 onNight = { selectedMode = "NIGHT"; selectedFilter = "Все" }
             )
@@ -280,56 +284,104 @@ internal fun ArchiveBrowserDialog(
                 Text("›", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp))
             }
 
-            ArchiveAudioPlayer(
-                title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
-                durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
-                playing = isPlaying && playingId == audioEntry?.id,
-                enabled = audioEntry != null,
-                onPlay = { audioEntry?.let { playEntry(it) } },
-                compact = compact
-            )
-
-            ArchiveTranscriptPanel(selectedEntry, compact)
-
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
-                    ArchiveFilterTab(filter, selectedFilter == filter) {
-                        selectedFilter = filter
-                        if (filter == "Все") selectedMode = "ALL"
+                Column(
+                    Modifier.width(if (landscape) 190.dp else 92.dp).fillMaxHeight()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xFF02090F))))
+                        .border(1.dp, ArchiveCyan.copy(alpha = .7f), RoundedCornerShape(13.dp))
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("СОБЫТИЯ ДНЯ", color = ArchiveCyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                    if (loading) {
+                        Text("Загрузка…", color = ArchiveMuted, fontSize = 9.sp)
+                    } else if (visibleEntries.isEmpty()) {
+                        Text("Записей пока нет", color = ArchiveMuted, fontSize = 9.sp)
+                    } else {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(visibleEntries, key = { it.id }) { entry ->
+                                ArchiveTimelineItem(
+                                    entry = entry,
+                                    selected = selectedEntry?.id == entry.id,
+                                    compact = !landscape,
+                                    onClick = { selectedEntryId = entry.id }
+                                )
+                            }
+                        }
                     }
                 }
-            }
-
-            Box(
-                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)).shadow(16.dp, RoundedCornerShape(15.dp))
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
-                    .border(1.2.dp, ArchiveCyan.copy(alpha=.75f), RoundedCornerShape(15.dp))
-                    .padding(8.dp)
-            ) {
-                when {
-                    loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
-                    error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
-                    visibleEntries.isEmpty() -> ArchiveEmptyState(
-                        "Записей за выбранную дату нет",
-                        "Здесь будут разговоры, звонки, заметки и системные логи"
-                    )
-                    else -> LazyColumn(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(visibleEntries, key = { it.id }) { entry ->
-                            ArchiveEntryCard(
-                                entry = entry,
-                                playing = playingId == entry.id && isPlaying,
-                                selected = selectedEntry?.id == entry.id,
-                                onSelect = { selectedEntryId = entry.id },
-                                onFavorite = { toggleImportant(entry) },
-                                onPlay = { playEntry(entry) }
+                        listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
+                            ArchiveFilterTab(filter, selectedFilter == filter) {
+                                selectedFilter = filter
+                                if (filter == "Все") selectedMode = "ALL"
+                            }
+                        }
+                    }
+                    ArchiveAudioPlayer(
+                        title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
+                        durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
+                        playing = isPlaying && playingId == audioEntry?.id,
+                        enabled = audioEntry != null,
+                        onPlay = { audioEntry?.let { playEntry(it) } },
+                        compact = !landscape
+                    )
+                    ArchiveTranscriptPanel(selectedEntry, !landscape)
+                    if (selectedMode == "NIGHT") {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(ArchivePanel)
+                                .border(1.dp, ArchiveCyan.copy(alpha = .55f), RoundedCornerShape(10.dp))
+                                .padding(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("НОЧНОЙ АНАЛИЗ", color = ArchiveCyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                            if (nightReports.isEmpty()) {
+                                Text("Ночной анализ ещё не выполнялся.", color = ArchiveMuted, fontSize = 9.sp)
+                            } else {
+                                Text("Отчётов: " + nightReports.size, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(nightReports.first().title, color = ArchiveCyan, fontSize = 9.sp, maxLines = 1)
+                                Text(nightReports.first().content.take(220), color = Color(0xFFD8E8EC), fontSize = 8.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f).shadow(16.dp, RoundedCornerShape(15.dp))
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
+                            .border(1.2.dp, ArchiveCyan.copy(alpha = .75f), RoundedCornerShape(15.dp))
+                            .padding(8.dp)
+                    ) {
+                        when {
+                            loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
+                            error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
+                            selectedEntry == null -> ArchiveEmptyState(
+                                "Записей за выбранную дату нет",
+                                "Разговоры, звонки, заметки и системные события появятся здесь"
+                            )
+                            else -> ArchiveEntryCard(
+                                entry = selectedEntry,
+                                playing = playingId == selectedEntry.id && isPlaying,
+                                selected = true,
+                                onSelect = {},
+                                onFavorite = { toggleImportant(selectedEntry) },
+                                onPlay = { playEntry(selectedEntry) }
                             )
                         }
                     }
@@ -371,6 +423,8 @@ private fun ArchiveModeCoreHeader(
     dayCount: Int,
     nightCount: Int,
     selectedMode: String,
+    sceneEngine: com.google.android.filament.Engine,
+    sceneModelLoader: io.github.sceneview.loaders.ModelLoader,
     onDay: () -> Unit,
     onNight: () -> Unit
 ) {
@@ -380,16 +434,22 @@ private fun ArchiveModeCoreHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArchiveModeTile("☼", "День", dayCount, ArchiveGold, selectedMode == "DAY", Modifier.weight(1f), onDay)
-        Canvas(Modifier.weight(.88f).fillMaxHeight()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val r = size.minDimension * .34f
-            drawCircle(Color(0xFF00CFFF).copy(alpha=.16f), r*1.9f, c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), c, r), r, c)
-            drawCircle(ArchiveCyan.copy(alpha=.9f), r*1.25f, c, style=Stroke(1.8.dp.toPx()))
-            drawCircle(ArchiveCyan.copy(alpha=.35f), r*1.55f, c, style=Stroke(.8.dp.toPx()))
-            drawOval(ArchiveCyan.copy(alpha=.8f), Offset(c.x-r*1.7f,c.y-r*.35f),Size(r*3.4f,r*.7f),style=Stroke(1.2.dp.toPx()))
-            drawCircle(Color.White, r*.12f, c)
-        }
+        Jarvis3DScene(
+            kind = JarvisSceneKind.ARCHIVE,
+            engine = sceneEngine,
+            modelLoader = sceneModelLoader,
+            modifier = Modifier.weight(.88f).fillMaxHeight(),
+            fallback = {
+                Canvas(Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val radius = size.minDimension * .27f
+                    drawCircle(Color(0xFF00CFFF).copy(alpha = .16f), radius * 1.9f, center)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), center, radius), radius, center)
+                    drawCircle(ArchiveCyan.copy(alpha = .9f), radius * 1.25f, center, style = Stroke(1.8.dp.toPx()))
+                    drawOval(ArchiveCyan.copy(alpha = .8f), Offset(center.x - radius * 1.7f, center.y - radius * .35f), Size(radius * 3.4f, radius * .7f), style = Stroke(1.2.dp.toPx()))
+                }
+            }
+        )
         ArchiveModeTile("☾", "Ночь", nightCount, ArchiveCyan, selectedMode == "NIGHT", Modifier.weight(1f), onNight)
     }
 }
@@ -538,6 +598,41 @@ private fun ArchiveCrate(icon: String, label: String, accent: Color, modifier: M
 }
 
 @Composable
+private fun ArchiveTimelineItem(
+    entry: ArchiveEntryEntity,
+    selected: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit
+) {
+    val time = DateTimeFormatter.ofPattern("HH:mm", Locale("ru"))
+        .format(Instant.ofEpochMilli(entry.createdAt).atZone(ZoneId.systemDefault()))
+    val symbol = when (entry.category) {
+        "CALL" -> "☎"
+        "NOTE" -> "▤"
+        "NIGHT" -> "☾"
+        else -> "●"
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Color(0xFF3B3020) else Color(0xFF071923))
+            .border(1.dp, (if (selected) ArchiveGold else ArchiveCyan).copy(alpha = if (selected) .9f else .3f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 5.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(time, color = if (selected) ArchiveGold else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(symbol, color = if (selected) ArchiveGold else ArchiveCyan, fontSize = 15.sp)
+        Text(
+            entry.title,
+            color = Color(0xFFD8E8EC),
+            fontSize = if (compact) 7.sp else 9.sp,
+            maxLines = if (compact) 2 else 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun ArchiveEntryCard(
     entry: ArchiveEntryEntity,
     playing: Boolean,
@@ -554,7 +649,7 @@ private fun ArchiveEntryCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(entry.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val stamp = DateTimeFormatter.ofPattern("dd.MM.yyyy · HH:mm", Locale("ru"))
                     .format(Instant.ofEpochMilli(entry.createdAt).atZone(ZoneId.systemDefault()))
                 Text(stamp + (entry.contactName?.let { " · $it" } ?: ""), color = ArchiveMuted, fontSize = 9.sp)
@@ -566,7 +661,7 @@ private fun ArchiveEntryCard(
                 Text(if (playing) "Ⅱ" else "▶", color = ArchiveCyan, modifier = Modifier.clickable(onClick = onPlay).padding(7.dp), fontSize = 18.sp)
             }
         }
-        Text(entry.content, color = Color(0xFFD8E8EC), fontSize = 10.sp)
+        Text(entry.content, color = Color(0xFFD8E8EC), fontSize = 10.sp, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

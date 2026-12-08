@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - jarvis-3d-unified-ui
+      - visual-reference-rebuild-2026-12-08
   pull_request:
     branches:
       - main
@@ -131,3 +132,77 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  visual-capture:
+    name: Capture actual screens on Android 16 emulator
+    runs-on: macos-15-intel
+    needs: build
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install GLB generator dependencies
+        run: pip install numpy trimesh
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Generate centered 3D assets
+        run: python tools/generate_jarvis_3d_assets.py
+
+      - name: Capture screens on hardware-accelerated Android 16 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set +e
+            gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace
+            test_status=$?
+            mkdir -p visual-captures
+            adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures
+            pull_status=$?
+            if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
+            exit "$pull_status"
+
+      - name: Upload actual application screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-0.5-visual-capture
+          path: visual-captures/
+          if-no-files-found: warn
+          retention-days: 7
