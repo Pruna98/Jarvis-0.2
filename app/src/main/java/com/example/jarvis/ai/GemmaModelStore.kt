@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -57,7 +59,7 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
     private val modelDir = File(appContext.filesDir, "models").apply { mkdirs() }
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .addInterceptor(networkGateway.interceptor(logDecision = false))
         .addNetworkInterceptor(networkGateway.interceptor())
@@ -104,10 +106,15 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
         val permit = networkGateway.userInitiatedModelDownloadPermit(variant.downloadUrl)
         val request = Request.Builder().url(variant.downloadUrl).get()
             .tag(NetworkPermit::class.java, permit).build()
+        try {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IllegalStateException("Сервер модели ответил HTTP ${response.code}")
             val body = response.body ?: throw IllegalStateException("Сервер не передал файл модели")
-            val total = body.contentLength().takeIf { it > 0L } ?: variant.expectedBytes
+            val contentLength = body.contentLength()
+            if (contentLength > variant.expectedBytes) {
+                throw SecurityException("Сервер передал размер больше ожидаемого для ${variant.title}.")
+            }
+            val total = contentLength.takeIf { it > 0L } ?: variant.expectedBytes
             val digest = MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
             var lastReported = 0L
@@ -115,8 +122,12 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
                 FileOutputStream(partial).use { output ->
                     val buffer = ByteArray(1024 * 1024)
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
+                        if (downloaded > variant.expectedBytes - count) {
+                            throw SecurityException("Загрузка превышает ожидаемый размер модели; передача остановлена.")
+                        }
                         output.write(buffer, 0, count)
                         digest.update(buffer, 0, count)
                         downloaded += count
@@ -147,6 +158,10 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
                 throw IllegalStateException("Не удалось сохранить проверенную модель.")
             }
             File(modelDir, variant.fileName + ".verified").writeText(variant.sha256)
+        }
+        } catch (error: Throwable) {
+            partial.delete()
+            throw error
         }
         target
     }
