@@ -645,23 +645,13 @@ private fun JarvisDashboard(
         }
         if (archiveVisible) {
             val context = LocalContext.current
-            ArchivePassage(
+            ArchiveBrowserDialog(
                 app = context.applicationContext as JarvisApplication,
-                onDay = { archiveSection = "DAY" },
-                onNight = { archiveSection = "NIGHT" },
-                onCalls = { tab -> archiveSection = "CALL"; archiveCallTab = tab },
-                onDismiss = onArchiveDismiss
+                initialSection = "DAY",
+                onDismiss = onArchiveDismiss,
+                sceneEngine = sceneEngine,
+                sceneModelLoader = sceneModelLoader
             )
-            archiveSection?.let { section ->
-                ArchiveBrowserDialog(
-                    app = context.applicationContext as JarvisApplication,
-                    initialSection = section,
-                    initialCallTab = archiveCallTab,
-                    onDismiss = { archiveSection = null },
-                    sceneEngine = sceneEngine,
-                    sceneModelLoader = sceneModelLoader
-                )
-            }
         }
         if (setupVisible) {
             AlertDialog(
@@ -1580,12 +1570,30 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                 }
             }
             StatsPanel("Оценка задачи") {
-                if (recentRatings.isEmpty()) Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
-                else recentRatings.forEach { item ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.goal.take(34), color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                        Text("★".repeat(item.userRating) + "☆".repeat(5 - item.userRating), color = Cyan, fontSize = 12.sp)
+                val referenceTasks = listOf(
+                    "Анализ переписки",
+                    "Подготовка отчёта",
+                    "Оптимизация моделей",
+                    "Проверка архива",
+                    "Новый навык: архив"
+                )
+                val displayedTasks = if (recentRatings.isEmpty()) {
+                    referenceTasks.map { it to 0 }
+                } else {
+                    recentRatings.take(5).map { it.goal to it.userRating }
+                }
+                displayedTasks.forEach { (taskName, rating) ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(taskName.take(34), color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text("★".repeat(rating) + "☆".repeat(5 - rating), color = Cyan, fontSize = 12.sp)
                     }
+                }
+                if (recentRatings.isEmpty()) {
+                    Text("Оценки появятся после выполнения задач и вашей оценки.", color = Muted, fontSize = 10.sp)
                 }
                 Divider(color = Cyan.copy(alpha = .25f))
                 Text("Оценить последнюю выполненную задачу", color = Muted, fontSize = 10.sp)
