@@ -641,7 +641,7 @@ private fun JarvisDashboard(
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
                 1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
-                else -> AnalyticsPage(messages, onRate)
+                else -> AnalyticsPage(messages, onRate, sceneEngine, sceneModelLoader)
             }
         }
         if (archiveVisible) {
@@ -1555,7 +1555,7 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
+private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sceneEngine: Engine, sceneModelLoader: ModelLoader) {
     val context = LocalContext.current
     val app = context.applicationContext as JarvisApplication
     var experiences by remember { mutableStateOf(emptyList<com.example.jarvis.database.ScenarioExperienceEntity>()) }
@@ -1635,7 +1635,13 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                                 AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
                                 AnalyticsMiniPanel("Сильные стороны", strengths.size.toString(), "подтверждено")
                             }
-                            JarvisAnalyticsBust(Modifier.weight(1.2f).fillMaxHeight())
+                            Jarvis3DScene(
+                                kind = JarvisSceneKind.ANDROID,
+                                engine = sceneEngine,
+                                modelLoader = sceneModelLoader,
+                                modifier = Modifier.weight(1.2f).fillMaxHeight(),
+                                fallback = { JarvisAnalyticsBust(Modifier.fillMaxSize()) }
+                            )
                             Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
                                 AnalyticsMiniPanel("Слабые стороны", weaknesses.size.toString(), "обнаружено")
