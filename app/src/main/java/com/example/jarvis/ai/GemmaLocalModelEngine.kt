@@ -9,15 +9,16 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.example.jarvis.security.NetworkSecurityGateway
 import java.util.concurrent.Executors
 
 /**
  * Один владелец LiteRT-LM Engine/Conversation.
  * Модели переключаются последовательно, чтобы не держать E2B и E4B в RAM одновременно.
  */
-class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
+class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGateway) : LocalModelEngine {
     private val appContext = context.applicationContext
-    private val modelStore = GemmaModelStore(appContext)
+    private val modelStore = GemmaModelStore(appContext, networkGateway)
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "jarvis-litert-owner").apply { priority = Thread.NORM_PRIORITY }
     }
