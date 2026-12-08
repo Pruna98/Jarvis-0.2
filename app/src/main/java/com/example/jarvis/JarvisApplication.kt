@@ -99,7 +99,7 @@ class JarvisApplication : Application() {
             }
         }
         llmClient = LlmClient(this, networkSecurityGateway)
-        localModel = GemmaLocalModelEngine(this)
+        localModel = GemmaLocalModelEngine(this, networkSecurityGateway)
 
         appAccessRepository = AppAccessRepository(this)
 
