@@ -1181,7 +1181,16 @@ private fun StatusPage(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 val hot = device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")
-                Text(if (hot) "● Есть предупреждение" else "● Система стабильна", color = if (hot) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
+                val ready = mic && notifications && accessibility && voice
+                Text(
+                    when {
+                        hot -> "● Есть предупреждение"
+                        ready -> "● Система стабильна"
+                        else -> "● Требуется настройка"
+                    },
+                    color = if (hot || !ready) Color(0xFFFFB45C) else Color(0xFF42E69A),
+                    fontSize = 11.sp
+                )
             }
             if (portrait) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
