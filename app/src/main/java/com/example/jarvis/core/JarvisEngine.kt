@@ -13,6 +13,7 @@ import com.example.jarvis.learning.RatedExperience
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -114,6 +115,8 @@ class JarvisEngine(
                 repository.rememberInteraction("assistant", response.message)
                 repository.recordAuditEvent(taskId, "task_answered", "jarvis", response.message, true)
                 response
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 val detail = error.message ?: error.javaClass.simpleName
                 runCatching {
@@ -185,7 +188,9 @@ class JarvisEngine(
                 answer != null
             )
             answer
-        } catch (error: Exception) {
+        } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
             repository.recordAuditEvent(taskId, "model_failed", "gemma-local", error.message ?: error.javaClass.simpleName, false)
             null
         }
@@ -219,6 +224,8 @@ class JarvisEngine(
                     true
                 )
                 cloudAnswers.add(model to answer)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 val detail = error.message ?: error.javaClass.simpleName
                 cloudErrors += model.name + ": " + detail
@@ -249,7 +256,9 @@ class JarvisEngine(
                     )
                     cloudAnswers.add(model to answer)
                     break
-                } catch (error: Exception) {
+                } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
                     val detail = error.message ?: error.javaClass.simpleName
                     cloudErrors += model.name + ": " + detail
                     repository.recordAuditEvent(taskId, "model_failed", moduleId, detail, false)
@@ -271,7 +280,7 @@ class JarvisEngine(
                     Сохраните безопасные действия только если они конкретны и соответствуют разрешённым типам.
                     Верните только JSON с полями message, actions, alternatives.
                 """.trimIndent() + "\n" + comparison
-                try { localModel.generate(judgePrompt) ?: localAnswer } catch (_: Exception) { localAnswer }
+                try { localModel.generate(judgePrompt) ?: localAnswer } catch (error: CancellationException) { throw error } catch (_: Exception) { localAnswer }
             }
             localAnswer != null -> localAnswer
             cloudAnswers.isNotEmpty() -> cloudAnswers.first().second
@@ -409,6 +418,8 @@ class JarvisEngine(
                 repository.recordAuditEvent(taskId, "subtask_completed", moduleId,
                     "Подзадача ${subtask.id} завершена.", true)
                 answer
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 repository.recordAuditEvent(taskId, "subtask_attempt_failed", moduleId,
                     "Подзадача ${subtask.id}, попытка $attempt: ${error.message ?: error.javaClass.simpleName}", false)
@@ -425,7 +436,7 @@ class JarvisEngine(
             Устраните противоречия, не выдавайте предположения за факты. Сохраните исходные безопасные действия из плана.
             Верните только JSON с полями message, actions, alternatives.
         """.trimIndent() + "\nИСХОДНАЯ ЦЕЛЬ: $originalGoal\nПЕРВИЧАЛЬНЫЙ ПЛАН: ${plan.optString("message")}\nРЕЗУЛЬТАТЫ:\n$resultsText"
-        val synthesized = try { localModel.generate(synthesisPrompt) } catch (_: Exception) { null }
+        val synthesized = try { localModel.generate(synthesisPrompt) } catch (error: CancellationException) { throw error } catch (_: Exception) { null }
         val fallback = JSONObject()
             .put("message", plan.optString("message") + "\n\nРезультаты выполнения частей:\n" + resultsText)
             .put("actions", plan.optJSONArray("actions") ?: JSONArray())
@@ -534,7 +545,9 @@ class JarvisEngine(
             val result = performApprovedAction(action)
             repository.recordAuditEvent(taskId, "action_execution_finished", "coordinator", "$actionType; actionId=$actionId; result=" + result.take(240), true)
             result
-        } catch (error: Exception) {
+        } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
             val detail = error.message ?: error.javaClass.simpleName
             repository.recordAuditEvent(taskId, "action_execution_failed", "coordinator", "$actionType; actionId=$actionId; error=" + detail.take(240), false)
             "Действие завершилось ошибкой: $detail"
