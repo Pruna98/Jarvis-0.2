@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
-OUT = Path("app/build/generated/jarvisAssets/models")
+OUT = Path("app/src/main/assets/models")
 OUT.mkdir(parents=True, exist_ok=True)
 CYAN = (45, 220, 245, 255)
 DEEP = (8, 28, 42, 255)
