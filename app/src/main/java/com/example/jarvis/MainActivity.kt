@@ -1247,31 +1247,28 @@ private fun StatusPage(
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HudStatusTile("СЕТЬ", if (device.internetConnected) "ОНЛАЙН" else "НЕТ СЕТИ", device.internetConnected, Modifier.weight(1f))
-                        HudStatusTile("ГОЛОС", if (voice) "АКТИВЕН" else "ОСТАНОВЛЕН", voice, Modifier.weight(1f))
-                        HudStatusTile("ДОСТУП", if (accessibility) "РАЗРЕШЁН" else "ОТКЛЮЧЁН", accessibility, Modifier.weight(1f))
-                    }
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatsPanel("Состояние устройства") {
+                        StatsPanel("Сост. устройства") {
                             BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
                             InfoLine("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
-                            InfoLine("Нагрузка Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
+                            InfoLine("Нагрузка процесса", device.processCpuPercent?.let { "$it%" } ?: "—")
+                        }
+                        StatsPanel("Память") {
+                            InfoLine("ОЗУ · свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
+                            InfoLine("Хранилище · свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
                         }
                     }
-                    JarvisFigure(Modifier.weight(.9f).height(300.dp))
+                    Jarvis3DScene(
+                        kind = JarvisSceneKind.CORE,
+                        engine = sceneEngine,
+                        modelLoader = sceneModelLoader,
+                        modifier = Modifier.weight(.9f).height(340.dp),
+                        fallback = { JarvisCoreOrb(Modifier.fillMaxSize()) }
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatsPanel("Система") {
-                            ModelStateRow("Состояние", "Активна")
-                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
-                            ModelStateRow("Голосовой сервис", if (voice) "Работает" else "Остановлен")
-                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
-                            ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
-                            ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
-                        }
                         StatsPanel("Модели AI") {
                             ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
                             ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
@@ -1286,12 +1283,19 @@ private fun StatusPage(
                                 Text(if (showModelPerformance) "Скрыть" else "Производительность", color = Cyan, fontSize = 8.sp)
                             }
                         }
-                        StatsPanel("Память") {
-                            InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                            InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                        StatsPanel("Архив") {
+                            ModelStateRow("Основной", (dayArchiveCount + nightArchiveCount + callArchiveCount + noteArchiveCount).toString() + " записей")
+                            ModelStateRow("День", dayArchiveCount.toString() + " записей")
+                            ModelStateRow("Ночь", nightArchiveCount.toString() + " записей")
+                            ModelStateRow("Заметки", noteArchiveCount.toString() + " записей")
                         }
                     }
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HudStatusTile("СЕТЬ", if (device.internetConnected) "ОНЛАЙН" else "НЕТ СЕТИ", device.internetConnected, Modifier.weight(1f))
+                HudStatusTile("ГОЛОС", if (voice) "АКТИВЕН" else "ОСТАНОВЛЕН", voice, Modifier.weight(1f))
+                HudStatusTile("ДОСТУП", if (accessibility) "РАЗРЕШЁН" else "ОТКЛЮЧЁН", accessibility, Modifier.weight(1f))
             }
             StatsPanel("Доступ и запуск") {
                 ModelStateRow("Голосовой сервис", if (voice) "Активен" else "Остановлен")
