@@ -21,21 +21,30 @@ class VisualCaptureTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val device = UiDevice.getInstance(instrumentation)
-        val captureDirectory = File(context.getExternalFilesDir(null) ?: context.filesDir, "visual-captures")
+        val externalFiles = context.getExternalFilesDir(null)
+            ?: error("External app files directory is unavailable; screenshot artifact path cannot be guaranteed")
+        val captureDirectory = File(externalFiles, "visual-captures")
         assertTrue("Could not create visual capture directory", captureDirectory.mkdirs() || captureDirectory.isDirectory)
+        println("JARVIS_VISUAL_CAPTURE_DIR=${captureDirectory.absolutePath}")
 
         try {
             val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
                 ?: error("Launcher activity not found")
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            instrumentation.startActivitySync(launchIntent)
-            device.waitForIdle(5_000)
+
+            // Do not use Instrumentation.startActivitySync here. It waits for the
+            // app main looper to become idle; this UI intentionally runs continuous
+            // Compose/Filament animation, so the queue may never satisfy that condition.
+            // Launch asynchronously and synchronize on observable UI state instead.
+            context.startActivity(launchIntent)
 
             // Dismiss first-run permission guidance without granting permissions in the test.
-            device.findObject(By.text("Позже"))?.click()
+            if (device.wait(Until.hasObject(By.text("Позже")), 10_000)) {
+                device.findObject(By.text("Позже"))?.click()
+            }
             assertTrue(
-                "Home screen did not become ready",
-                device.wait(Until.hasObject(By.textContains("Голосовой сервис")), 15_000)
+                "Home screen did not become ready after launch",
+                device.wait(Until.hasObject(By.textContains("Голосовой сервис")), 20_000)
             )
 
             val width = device.displayWidth
