@@ -193,10 +193,16 @@ jobs:
             gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace
             test_status=$?
             mkdir -p visual-captures
+            echo "--- Emulator app capture directory ---"
+            adb shell ls -la /sdcard/Android/data/com.example.jarvis/files/visual-captures
+            ls_status=$?
+            echo "--- Pulling instrumentation screenshots and hierarchy ---"
             adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures
             pull_status=$?
+            echo "--- Host capture files ---"
+            find visual-captures -maxdepth 2 -type f -print
             if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
-            exit "$pull_status"
+            if [ "$ls_status" -ne 0 ] || [ "$pull_status" -ne 0 ]; then exit 1; fi
 
       - name: Upload actual application screenshots
         if: always()
