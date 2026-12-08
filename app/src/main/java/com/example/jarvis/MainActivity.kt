@@ -1076,6 +1076,7 @@ private fun StatusPage(
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
     val context = LocalContext.current
+    val app = context.applicationContext as JarvisApplication
     val monitor = remember { DeviceStateMonitor(context) }
     val modelStore = remember { GemmaModelStore(context, app.networkSecurityGateway) }
     val scope = rememberCoroutineScope()
@@ -1090,7 +1091,6 @@ private fun StatusPage(
     var showModelPerformance by remember { mutableStateOf(false) }
     var benchmarkRunning by remember { mutableStateOf(false) }
     var benchmarkText by remember { mutableStateOf("Сравнительный тест Gemma ещё не запускался.") }
-    val app = context.applicationContext as JarvisApplication
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
