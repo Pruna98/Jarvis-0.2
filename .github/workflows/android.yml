@@ -99,19 +99,6 @@ jobs:
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
-      - name: Verify merged 3D assets before APK validation
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "Generated asset source:"
-          find app/build/generated/jarvisAssets -type f -name '*.glb.gz' -print
-          echo "Android merged asset outputs:"
-          find app/build/intermediates -type f -path '*/assets/models/*.glb.gz' -print
-          merged_count="$(find app/build/intermediates -type f -path '*/assets/models/*.glb.gz' | wc -l)"
-          if [ "$merged_count" -ne 3 ]; then
-            echo "Expected exactly 3 merged GLB assets, found $merged_count"
-            exit 1
-          fi
 
       - name: Validate APK and embedded 3D resources
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
