@@ -1121,17 +1121,17 @@ private fun StatusPage(
     LaunchedEffect(app) {
         try {
             val counts = withContext(Dispatchers.IO) {
-                Triple(
+                listOf(
                     app.repository.getArchiveByCategory("DAY", 2000).size,
                     app.repository.getArchiveByCategory("NIGHT", 2000).size,
                     app.repository.getArchiveByCategory("CALL", 2000).size,
                     app.repository.getArchiveByCategory("NOTE", 2000).size
                 )
             }
-            dayArchiveCount = counts.first
-            nightArchiveCount = counts.second
-            callArchiveCount = counts.third
-            noteArchiveCount = counts.fourth
+            dayArchiveCount = counts[0]
+            nightArchiveCount = counts[1]
+            callArchiveCount = counts[2]
+            noteArchiveCount = counts[3]
         } catch (_: Exception) {
             dayArchiveCount = 0
             nightArchiveCount = 0
