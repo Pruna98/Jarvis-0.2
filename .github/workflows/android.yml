@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - jarvis-3d-unified-ui
+      - visual-reference-rebuild-2026-12-08
   pull_request:
     branches:
       - main
