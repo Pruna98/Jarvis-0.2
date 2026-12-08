@@ -232,7 +232,6 @@ internal fun ArchiveBrowserDialog(
             drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-platformWidth*.38f,size.height*.9f),Size(platformWidth*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
             drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-platformWidth*.34f,size.height*.905f),Size(platformWidth*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
         }
-        Jarvis3DScene(kind = JarvisSceneKind.ARCHIVE, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         val archiveContentModifier = if (landscape) {
             Modifier.fillMaxWidth().height(820.dp).verticalScroll(rememberScrollState())
         } else {
@@ -259,9 +258,13 @@ internal fun ArchiveBrowserDialog(
                 Text("×", color = ArchiveCyan, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 10.dp))
             }
 
-            ArchiveShelf(
-                date = selectedDate,
-                selected = true,
+            ArchiveModeCoreHeader(
+                compact = compact,
+                dayCount = entries.count { it.category == "DAY" },
+                nightCount = entries.count { it.category == "NIGHT" },
+                selectedMode = selectedMode,
+                sceneEngine = sceneEngine,
+                sceneModelLoader = sceneModelLoader,
                 onDay = { selectedMode = "DAY"; selectedFilter = "Все" },
                 onNight = { selectedMode = "NIGHT"; selectedFilter = "Все" }
             )
@@ -371,6 +374,8 @@ private fun ArchiveModeCoreHeader(
     dayCount: Int,
     nightCount: Int,
     selectedMode: String,
+    sceneEngine: com.google.android.filament.Engine,
+    sceneModelLoader: io.github.sceneview.loaders.ModelLoader,
     onDay: () -> Unit,
     onNight: () -> Unit
 ) {
@@ -380,16 +385,22 @@ private fun ArchiveModeCoreHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArchiveModeTile("☼", "День", dayCount, ArchiveGold, selectedMode == "DAY", Modifier.weight(1f), onDay)
-        Canvas(Modifier.weight(.88f).fillMaxHeight()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val r = size.minDimension * .34f
-            drawCircle(Color(0xFF00CFFF).copy(alpha=.16f), r*1.9f, c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), c, r), r, c)
-            drawCircle(ArchiveCyan.copy(alpha=.9f), r*1.25f, c, style=Stroke(1.8.dp.toPx()))
-            drawCircle(ArchiveCyan.copy(alpha=.35f), r*1.55f, c, style=Stroke(.8.dp.toPx()))
-            drawOval(ArchiveCyan.copy(alpha=.8f), Offset(c.x-r*1.7f,c.y-r*.35f),Size(r*3.4f,r*.7f),style=Stroke(1.2.dp.toPx()))
-            drawCircle(Color.White, r*.12f, c)
-        }
+        Jarvis3DScene(
+            kind = JarvisSceneKind.ARCHIVE,
+            engine = sceneEngine,
+            modelLoader = sceneModelLoader,
+            modifier = Modifier.weight(.88f).fillMaxHeight(),
+            fallback = {
+                Canvas(Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val radius = size.minDimension * .27f
+                    drawCircle(Color(0xFF00CFFF).copy(alpha = .16f), radius * 1.9f, center)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), center, radius), radius, center)
+                    drawCircle(ArchiveCyan.copy(alpha = .9f), radius * 1.25f, center, style = Stroke(1.8.dp.toPx()))
+                    drawOval(ArchiveCyan.copy(alpha = .8f), Offset(center.x - radius * 1.7f, center.y - radius * .35f), Size(radius * 3.4f, radius * .7f), style = Stroke(1.2.dp.toPx()))
+                }
+            }
+        )
         ArchiveModeTile("☾", "Ночь", nightCount, ArchiveCyan, selectedMode == "NIGHT", Modifier.weight(1f), onNight)
     }
 }
