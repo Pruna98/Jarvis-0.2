@@ -90,7 +90,6 @@ class MainActivity : ComponentActivity() {
     private var diagnosticsText by mutableStateOf("Диагностика ещё не запускалась.")
     private var diagnosticsRunning by mutableStateOf(false)
     private var startupVoiceCheckDone = false
-    private var callLogSyncRunning = false
     private val voicePreferences by lazy { getSharedPreferences("jarvis_voice_preferences", MODE_PRIVATE) }
 
     private val microphonePermissionLauncher =
@@ -106,17 +105,6 @@ class MainActivity : ComponentActivity() {
             notificationsGranted = granted
             auditPermissionResult(Manifest.permission.POST_NOTIFICATIONS, granted)
             setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
-        }
-
-    private val callLogPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            auditPermissionResult(Manifest.permission.READ_CALL_LOG, granted)
-            if (granted) {
-                syncCallLogArchive()
-                chatMessages.add(ChatMessage("Джарвис", "Доступ к журналу звонков разрешён."))
-            } else {
-                chatMessages.add(ChatMessage("Джарвис", "Доступ к журналу звонков не предоставлен. Остальные функции доступны."))
-            }
         }
 
     private val voiceResponseReceiver = object : android.content.BroadcastReceiver() {
@@ -169,7 +157,6 @@ class MainActivity : ComponentActivity() {
                     onRequestNotifications = { requestNotificationPermission() },
                     onOpenAccessibility = { openAccessibilitySettings() },
                     accessibilitySetupStep = accessibilitySetupStep,
-                    onRequestExtendedPermissions = { requestExtendedPermissions() },
                     onRequestAllFiles = { openAllFilesAccessSettings() },
                     onRefresh = { refreshReadiness() },
                     diagnosticsText = diagnosticsText,
@@ -244,7 +231,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         refreshReadiness()
-        syncCallLogArchive()
         val voiceFilter = IntentFilter().apply {
             addAction(JarvisVoiceService.ACTION_RESPONSE)
             addAction(JarvisVoiceService.ACTION_OPEN_ARCHIVE)
@@ -305,115 +291,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun syncCallLogArchive() {
-        if (callLogSyncRunning ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED
-        ) return
-        callLogSyncRunning = true
-        lifecycleScope.launch {
-            try {
-                val imported = CallLogArchiveSync(this@MainActivity, jarvis.repository).sync()
-                if (imported > 0) {
-                    jarvis.repository.recordAuditEvent(
-                        taskId = "call-log-sync-${System.currentTimeMillis()}",
-                        eventType = "CALL_LOG_ARCHIVE_SYNC_COMPLETED",
-                        actor = "Jarvis",
-                        detail = "В локальный архив добавлено записей: $imported. Содержимое звонков в журнал не записывается.",
-                        success = true
-                    )
-                    chatMessages.add(ChatMessage("Джарвис", "В локальный архив звонков добавлено записей: $imported."))
-                }
-            } catch (error: Exception) {
-                chatMessages.add(ChatMessage("Джарвис", "Не удалось обновить архив звонков: ${error.message ?: error.javaClass.simpleName}"))
-                runCatching {
-                    jarvis.repository.recordAuditEvent(
-                        taskId = "call-log-sync-error-${System.currentTimeMillis()}",
-                        eventType = "CALL_LOG_SYNC_FAILED",
-                        actor = "Jarvis",
-                        detail = error.message ?: error.javaClass.simpleName,
-                        success = false
-                    )
-                }
-            } finally {
-                callLogSyncRunning = false
-            }
-        }
-    }
-
-    private fun auditPermissionResult(permission: String, granted: Boolean) {
-        lifecycleScope.launch {
-            runCatching {
-                jarvis.repository.recordAuditEvent(
-                    taskId = "permission-${System.currentTimeMillis()}",
-                    eventType = "permission_result",
-                    actor = "Android",
-                    detail = "${permission.substringAfterLast('.')} = ${if (granted) "granted" else "denied"}",
-                    success = granted
-                )
-            }
-        }
-    }
-
-    private fun auditSpecialAccessState() {
-        val states = linkedMapOf(
-            "accessibility_service" to accessibilityGranted
-        )
-        if (Build.VERSION.SDK_INT >= 30) {
-            states["all_files_access"] = Environment.isExternalStorageManager()
-        }
-
-        val preferences = getSharedPreferences("jarvis_permission_audit", MODE_PRIVATE)
-        val editor = preferences.edit()
-        val changed = mutableListOf<Pair<String, Boolean>>()
-        states.forEach { (key, enabled) ->
-            if (preferences.contains(key)) {
-                val previous = preferences.getBoolean(key, false)
-                if (previous != enabled) changed += key to enabled
-            }
-            editor.putBoolean(key, enabled)
-        }
-        editor.apply()
-
-        changed.forEach { (permission, enabled) ->
-            lifecycleScope.launch {
-                runCatching {
-                    jarvis.repository.recordAuditEvent(
-                        taskId = "special-permission-$permission-${System.currentTimeMillis()}",
-                        eventType = "special_permission_state_changed",
-                        actor = "Android Settings",
-                        detail = "$permission = ${if (enabled) "enabled" else "disabled"}",
-                        success = enabled
-                    )
-                }
-            }
-        }
-    }
-
-    private fun refreshReadiness() {
-        micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        notificationsGranted = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        accessibilityGranted = isJarvisAccessibilityEnabled()
-        if (accessibilityGranted) accessibilitySetupStep = 0
-    }
-
-    private fun isJarvisAccessibilityEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        val expected = "$packageName/com.example.jarvis.JarvisAccessibilityService"
-        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
-    }
-
-    private fun requestMicrophoneAndStart() {
-        if (micGranted) startVoiceService()
-        else microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
-
-    private fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
     private fun openAccessibilitySettings() {
         try {
             if (accessibilitySetupStep == 0) {
@@ -427,15 +304,6 @@ class MainActivity : ComponentActivity() {
             }
         } catch (_: Exception) {
             chatMessages.add(ChatMessage("Джарвис", "Не удалось открыть системные настройки. Откройте настройки Android вручную: Приложения → Джарвис."))
-        }
-    }
-
-    private fun requestExtendedPermissions() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
-            syncCallLogArchive()
-            chatMessages.add(ChatMessage("Джарвис", "Доступ к журналу звонков уже предоставлен."))
-        } else {
-            callLogPermissionLauncher.launch(Manifest.permission.READ_CALL_LOG)
         }
     }
 
@@ -578,7 +446,6 @@ private fun JarvisDashboard(
     onRequestMic: () -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenAccessibility: () -> Unit,
-    onRequestExtendedPermissions: () -> Unit,
     onRequestAllFiles: () -> Unit,
     onRefresh: () -> Unit,
     onVoiceToggle: () -> Unit,
@@ -606,7 +473,7 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend)
                 else -> AnalyticsPage(messages, onRate)
             }
@@ -650,7 +517,6 @@ private fun JarvisDashboard(
                         TextButton(onClick = onOpenAccessibility) {
                             Text(if (accessibilitySetupStep == 1) "Перейти к специальным возможностям" else "Шаг 1: настройки приложения Джарвис")
                         }
-                        TextButton(onClick = onRequestExtendedPermissions) { Text("Разрешить доступ к журналу звонков") }
                         TextButton(onClick = onRequestAllFiles) { Text("Открыть настройку доступа ко всем файлам") }
                     }
                 },
