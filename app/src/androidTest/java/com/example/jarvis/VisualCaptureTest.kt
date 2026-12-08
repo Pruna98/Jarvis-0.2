@@ -42,10 +42,22 @@ class VisualCaptureTest {
 
             // First confirm that Android actually brought the target app to the foreground.
             // A missing text node alone must not hide an activity-launch/crash failure.
-            val appVisible = device.wait(
+            var appVisible = device.wait(
                 Until.hasObject(By.pkg(context.packageName)),
                 30_000
             )
+            // A cold Android emulator can show a system ANR dialog for Quickstep
+            // while its launcher is initializing. Dismiss with "Wait", then retry
+            // the app launch instead of misclassifying the system dialog as an app crash.
+            if (!appVisible && device.wait(Until.hasObject(By.text("Wait")), 2_000)) {
+                device.findObject(By.text("Wait"))?.click()
+                device.waitForIdle(5_000)
+                context.startActivity(launchIntent)
+                appVisible = device.wait(
+                    Until.hasObject(By.pkg(context.packageName)),
+                    30_000
+                )
+            }
             if (!appVisible) {
                 val hierarchy = File(captureDirectory, "launch-failure-hierarchy.xml")
                 runCatching { device.dumpWindowHierarchy(hierarchy) }
@@ -126,6 +138,9 @@ class VisualCaptureTest {
                         "archiveTimelineVisible=${device.hasObject(By.text("СОБЫТИЯ ДНЯ"))}\n"
                 )
             }
+            // Gradle may uninstall the test target immediately after instrumentation
+            // finishes. Copy evidence to shared Downloads before that cleanup happens.
+            runCatching { copyCapturesToSharedStorage(instrumentation, captureDirectory) }
         }
     }
 }
@@ -137,4 +152,12 @@ private fun saveLogcat(instrumentation: Instrumentation, destination: File, line
     ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
         destination.outputStream().use { output -> input.copyTo(output) }
     }
+}
+
+private fun copyCapturesToSharedStorage(instrumentation: Instrumentation, captureDirectory: File) {
+    val source = captureDirectory.absolutePath
+    val command = "mkdir -p /sdcard/Download/jarvis-visual-captures && " +
+        "cp -f $source/* /sdcard/Download/jarvis-visual-captures/ 2>/dev/null || true"
+    val descriptor = instrumentation.uiAutomation.executeShellCommand(command)
+    ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
 }
