@@ -1741,6 +1741,14 @@ internal fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
         val cyan = Color(0xFF3DE5FF)
         val head = Offset(cx, top + 43f * unit)
         val hr = 35f * unit * pulse
+        val core = Offset(cx, top + 7f * unit)
+        val coreRadius = 13f * unit
+        drawCircle(cyan.copy(alpha = .12f), coreRadius * 3.2f, core)
+        drawOval(cyan.copy(alpha = .68f), Offset(core.x - coreRadius * 2.3f, core.y - coreRadius * .55f), Size(coreRadius * 4.6f, coreRadius * 1.1f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+        drawOval(cyan.copy(alpha = .42f), Offset(core.x - coreRadius * 1.8f, core.y - coreRadius * .42f), Size(coreRadius * 3.6f, coreRadius * .84f), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), cyan.copy(alpha = .55f), Color.Transparent), core, coreRadius * 1.6f), coreRadius * 1.6f, core)
+        drawCircle(Color.White, coreRadius * .12f, core)
+        drawLine(cyan.copy(alpha = .42f), Offset(core.x, core.y + coreRadius * 1.5f), Offset(head.x, head.y - hr * .95f), 1.dp.toPx())
         drawCircle(Color(0xFF00BFFF).copy(alpha=.13f), hr*2.7f, head)
         drawCircle(Brush.radialGradient(listOf(Color(0xFF527E8C), Color(0xFF122B3B), Color(0xFF020911)), Offset(head.x-hr*.25f,head.y-hr*.3f),hr*1.35f),hr*1.12f,head)
         drawCircle(cyan.copy(alpha=.75f),hr*1.12f,head,style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
