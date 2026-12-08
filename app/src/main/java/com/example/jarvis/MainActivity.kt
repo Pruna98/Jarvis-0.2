@@ -914,7 +914,7 @@ private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
 private fun StatusPage(
     mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean, modelPerformance: String,
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
-    requestExtendedPermissions: () -> Unit, requestAllFiles: () -> Unit,
+    requestAllFiles: () -> Unit,
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
     val context = LocalContext.current
