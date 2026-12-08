@@ -60,8 +60,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Package reproducibly generated GLB files from the build-generated Android assets root.
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/jarvisAssets"))
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
