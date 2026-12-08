@@ -5,7 +5,6 @@ The models are intentionally low-poly and generated during CI so the binary
 assets are reproducible and remain small in the repository. Output is written
 to app/src/main/assets/models, the Android module's default assets directory.
 """
-import gzip
 import math
 from pathlib import Path
 
@@ -71,14 +70,16 @@ def export(name, meshes):
     scene = trimesh.Scene()
     for index, (color, group) in enumerate(groups.items()):
         scene.add_geometry(trimesh.util.concatenate(group), geom_name=f"material_{index}")
-    raw_path = OUT / f"{name}.glb"
-    scene.export(raw_path)
-    compressed_path = OUT / f"{name}.glb.gz"
-    with raw_path.open("rb") as source, compressed_path.open("wb") as output:
-        with gzip.GzipFile(fileobj=output, mode="wb", compresslevel=9, mtime=0) as target:
-            target.write(source.read())
-    raw_path.unlink()
-    print(f"{compressed_path}: {compressed_path.stat().st_size} bytes")
+    output = OUT / f"{name}.glb"
+    scene.export(output)
+    payload = output.read_bytes()
+    if len(payload) < 20 or payload[:4] != b"glTF":
+        raise RuntimeError(f"Generator produced an invalid GLB: {output}")
+    version = int.from_bytes(payload[4:8], "little")
+    declared_length = int.from_bytes(payload[8:12], "little")
+    if version != 2 or declared_length != len(payload):
+        raise RuntimeError(f"Generator produced an invalid GLB header: {output}")
+    print(f"{output}: {len(payload)} bytes")
 
 # Core: luminous central sphere and three orbital rings.
 meshes = [
