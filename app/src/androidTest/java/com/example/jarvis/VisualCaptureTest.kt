@@ -1,6 +1,8 @@
 package com.example.jarvis
 
+import android.app.Instrumentation
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -47,15 +49,8 @@ class VisualCaptureTest {
             if (!appVisible) {
                 val hierarchy = File(captureDirectory, "launch-failure-hierarchy.xml")
                 runCatching { device.dumpWindowHierarchy(hierarchy) }
-                val logcat = instrumentation.uiAutomation.executeShellCommand(
-                    "logcat -d -v threadtime -t 2500"
-                )
                 runCatching {
-                    logcat.use { input ->
-                        File(captureDirectory, "launch-failure-logcat.txt").outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
+                    saveLogcat(instrumentation, File(captureDirectory, "launch-failure-logcat.txt"), 2500)
                 }
                 runCatching { device.takeScreenshot(File(captureDirectory, "launch-failure.png")) }
                 error(
@@ -75,15 +70,8 @@ class VisualCaptureTest {
             )
             if (!homeReady) {
                 runCatching { device.dumpWindowHierarchy(File(captureDirectory, "home-not-ready-hierarchy.xml")) }
-                val logcat = instrumentation.uiAutomation.executeShellCommand(
-                    "logcat -d -v threadtime -t 3500"
-                )
                 runCatching {
-                    logcat.use { input ->
-                        File(captureDirectory, "home-not-ready-logcat.txt").outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
+                    saveLogcat(instrumentation, File(captureDirectory, "home-not-ready-logcat.txt"), 3500)
                 }
                 runCatching { device.takeScreenshot(File(captureDirectory, "home-not-ready.png")) }
                 error(
@@ -139,5 +127,14 @@ class VisualCaptureTest {
                 )
             }
         }
+    }
+}
+
+private fun saveLogcat(instrumentation: Instrumentation, destination: File, lineCount: Int) {
+    val descriptor = instrumentation.uiAutomation.executeShellCommand(
+        "logcat -d -v threadtime -t $lineCount"
+    )
+    ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+        destination.outputStream().use { output -> input.copyTo(output) }
     }
 }
