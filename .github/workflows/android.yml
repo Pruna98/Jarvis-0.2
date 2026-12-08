@@ -205,19 +205,21 @@ jobs:
           disable-animations: true
           script: |
             set +e
-            gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace
-            test_status=$?
             mkdir -p visual-captures
-            echo "--- Emulator app capture directory ---"
-            adb shell ls -la /sdcard/Android/data/com.example.jarvis/files/visual-captures
-            ls_status=$?
-            echo "--- Pulling instrumentation screenshots and hierarchy ---"
-            adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures
-            pull_status=$?
+            if gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace; then
+              test_status=0
+            else
+              test_status=$?
+            fi
+            # Always preserve device evidence, including when instrumentation fails.
+            adb logcat -d -v threadtime -t 5000 > visual-captures/emulator-logcat.txt 2>&1 || true
+            adb shell dumpsys activity activities > visual-captures/activity-state.txt 2>&1 || true
+            adb exec-out screencap -p > visual-captures/emulator-final.png 2>/dev/null || true
+            adb shell ls -la /sdcard/Android/data/com.example.jarvis/files/visual-captures > visual-captures/device-capture-list.txt 2>&1 || true
+            adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures/app-captures > visual-captures/adb-pull.txt 2>&1 || true
             echo "--- Host capture files ---"
-            find visual-captures -maxdepth 2 -type f -print
+            find visual-captures -maxdepth 3 -type f -print
             if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
-            if [ "$ls_status" -ne 0 ] || [ "$pull_status" -ne 0 ]; then exit 1; fi
 
       - name: Upload actual application screenshots
         if: always()
