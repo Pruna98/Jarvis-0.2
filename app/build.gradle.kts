@@ -36,6 +36,12 @@ android {
     namespace = "com.example.jarvis"
     compileSdk = 36
 
+    sourceSets {
+        getByName("main") {
+            assets.setSrcDirs(listOf("src/main/assets"))
+        }
+    }
+
     defaultConfig {
         applicationId = "com.example.jarvis"
         minSdk = 26
