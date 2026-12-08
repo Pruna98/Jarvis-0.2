@@ -85,8 +85,8 @@ jobs:
           python tools/generate_jarvis_3d_assets.py
           expected=(
             app/src/main/assets/models/jarvis_core.glb.gz
-            app/build/generated/jarvisAssets/models/jarvis_hologram_android.glb.gz
-            app/build/generated/jarvisAssets/models/jarvis_archive_chamber.glb.gz
+            app/src/main/assets/models/jarvis_hologram_android.glb.gz
+            app/src/main/assets/models/jarvis_archive_chamber.glb.gz
           )
           for asset in "${expected[@]}"; do
             test -s "$asset"
