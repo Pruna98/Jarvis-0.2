@@ -41,6 +41,9 @@ interface JarvisDao {
     @Query("SELECT * FROM skills WHERE id = :id LIMIT 1")
     suspend fun getSkillById(id: Long): SkillEntity?
 
+    @Query("SELECT * FROM skills WHERE name = :name LIMIT 1")
+    suspend fun getSkillByName(name: String): SkillEntity?
+
     @Query("UPDATE skills SET enabled = :enabled WHERE id = :id")
     suspend fun setSkillEnabled(id: Long, enabled: Boolean)
 
