@@ -60,8 +60,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Keep generated GLB resources explicitly registered as Android assets.
-    sourceSets.getByName("main").assets.srcDir(layout.projectDirectory.dir("src/main/assets"))
+    // Package reproducibly generated GLB files from a dedicated build-generated assets root.
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/jarvisAssets"))
     // CI-generated GLB files are registered from Gradle build output, not source tree.
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/jarvisAssets"))
 
