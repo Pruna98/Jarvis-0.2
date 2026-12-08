@@ -44,9 +44,7 @@ jobs:
             exit 1
           fi
           set +o pipefail
-          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
-          set -o pipefail
           set -o pipefail
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
@@ -86,7 +84,7 @@ jobs:
           set -euo pipefail
           python tools/generate_jarvis_3d_assets.py
           expected=(
-            app/build/generated/jarvisAssets/models/jarvis_core.glb.gz
+            app/src/main/assets/models/jarvis_core.glb.gz
             app/build/generated/jarvisAssets/models/jarvis_hologram_android.glb.gz
             app/build/generated/jarvisAssets/models/jarvis_archive_chamber.glb.gz
           )
