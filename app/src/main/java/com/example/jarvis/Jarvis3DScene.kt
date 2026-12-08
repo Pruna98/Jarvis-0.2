@@ -18,7 +18,7 @@ import io.github.sceneview.rememberModelInstance
 internal enum class JarvisSceneKind(val assetPath: String, val scale: Float) {
     CORE("models/jarvis_core.glb", 2.45f),
     ANDROID("models/jarvis_hologram_android.glb", 2.65f),
-    ARCHIVE("models/jarvis_archive_chamber.glb", 5.4f)
+    ARCHIVE("models/jarvis_archive_chamber.glb", 3.0f)
 }
 
 /**
