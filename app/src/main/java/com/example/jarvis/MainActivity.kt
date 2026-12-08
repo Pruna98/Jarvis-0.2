@@ -1338,7 +1338,10 @@ private fun StatusPage(
     }
     if (showTestPanel) {
         AlertDialog(onDismissRequest = { showTestPanel = false }, title = { Text("Тестирование Джарвиса") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            text = { Column(
+                modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(diagnosticsText, color = Color.White)
                 Text(benchmarkText, color = Muted, fontSize = 11.sp)
             } },
