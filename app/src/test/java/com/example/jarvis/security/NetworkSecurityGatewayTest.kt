@@ -68,9 +68,9 @@ class NetworkSecurityGatewayTest {
         assertThrows(java.io.IOException::class.java) { gateway.validate(request) }
     }
 
-    @Test fun signedModelDownloadRedirectCanUseQueryParameters() {
+    @Test fun signedModelDownloadRedirectUsesDocumentedHuggingFaceCdnHost() {
         val permit = gateway.userInitiatedModelDownloadPermit("https://huggingface.co/model/file?token=signed")
-        val request = Request.Builder().url("https://cdn-lfs.huggingface.co/model/file?token=signed")
+        val request = Request.Builder().url("https://cdn-lfs-eu-1.hf.co/model/file?token=signed")
             .get().tag(NetworkPermit::class.java, permit).build()
         gateway.validate(request)
     }
