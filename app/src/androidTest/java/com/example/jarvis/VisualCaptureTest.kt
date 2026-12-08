@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,44 +21,69 @@ class VisualCaptureTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val device = UiDevice.getInstance(instrumentation)
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: error("Launcher activity not found")
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        instrumentation.startActivitySync(launchIntent)
-        device.waitForIdle(5_000)
-
-        // Dismiss first-run permission guidance without granting permissions in the test.
-        device.findObject(By.text("Позже"))?.click()
-        assertTrue("Home screen did not become ready", device.wait(Until.hasObject(By.textContains("Голосовой сервис")), 15_000))
-
         val captureDirectory = File(context.getExternalFilesDir(null) ?: context.filesDir, "visual-captures")
-        captureDirectory.mkdirs()
-        val width = device.displayWidth
-        val height = device.displayHeight
+        assertTrue("Could not create visual capture directory", captureDirectory.mkdirs() || captureDirectory.isDirectory)
 
-        SystemClock.sleep(7_000) // allow the GLB model to load
-        assertTrue("Could not capture home screen", device.takeScreenshot(File(captureDirectory, "home.png")))
+        try {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: error("Launcher activity not found")
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            instrumentation.startActivitySync(launchIntent)
+            device.waitForIdle(5_000)
 
-        // Home is page 1; swipe right to page 0 (statistics).
-        device.swipe(width / 5, height / 2, width * 4 / 5, height / 2, 24)
-        assertTrue("Statistics page did not open", device.wait(Until.hasObject(By.text("Статистика")), 10_000))
-        SystemClock.sleep(3_000)
-        assertTrue("Could not capture statistics screen", device.takeScreenshot(File(captureDirectory, "statistics.png")))
+            // Dismiss first-run permission guidance without granting permissions in the test.
+            device.findObject(By.text("Позже"))?.click()
+            assertTrue(
+                "Home screen did not become ready",
+                device.wait(Until.hasObject(By.textContains("Голосовой сервис")), 15_000)
+            )
 
-        // Swipe left through home to page 2 (analytics).
-        device.swipe(width * 4 / 5, height / 2, width / 5, height / 2, 24)
-        device.waitForIdle()
-        device.swipe(width * 4 / 5, height / 2, width / 5, height / 2, 24)
-        assertTrue("Analytics page did not open", device.wait(Until.hasObject(By.text("Аналитика")), 10_000))
-        SystemClock.sleep(3_000)
-        assertTrue("Could not capture analytics screen", device.takeScreenshot(File(captureDirectory, "analytics.png")))
+            val width = device.displayWidth
+            val height = device.displayHeight
+            SystemClock.sleep(7_000) // allow the GLB model to load
+            assertTrue("Could not capture home screen", device.takeScreenshot(File(captureDirectory, "home.png")))
 
-        // Return to home and open the real archive browser.
-        device.swipe(width / 5, height / 2, width * 4 / 5, height / 2, 24)
-        device.waitForIdle()
-        device.findObject(By.textContains("АРХИВ"))?.click()
-        assertTrue("Archive timeline did not open", device.wait(Until.hasObject(By.text("СОБЫТИЯ ДНЯ")), 10_000))
-        SystemClock.sleep(3_000)
-        assertTrue("Could not capture archive screen", device.takeScreenshot(File(captureDirectory, "archive.png")))
+            // Home is page 1; swipe right to page 0 (statistics).
+            assertTrue("Could not swipe to statistics", device.swipe(width / 5, height / 2, width * 4 / 5, height / 2, 24))
+            assertTrue("Statistics page did not open", device.wait(Until.hasObject(By.text("Статистика")), 10_000))
+            SystemClock.sleep(3_000)
+            assertTrue("Could not capture statistics screen", device.takeScreenshot(File(captureDirectory, "statistics.png")))
+
+            // Swipe left through home to page 2 (analytics).
+            assertTrue("Could not return from statistics to home", device.swipe(width * 4 / 5, height / 2, width / 5, height / 2, 24))
+            assertTrue("Home page did not return after statistics", device.wait(Until.hasObject(By.textContains("АРХИВ")), 10_000))
+            assertTrue("Could not swipe from home to analytics", device.swipe(width * 4 / 5, height / 2, width / 5, height / 2, 24))
+            assertTrue("Analytics page did not open", device.wait(Until.hasObject(By.text("Аналитика")), 10_000))
+            SystemClock.sleep(3_000)
+            assertTrue("Could not capture analytics screen", device.takeScreenshot(File(captureDirectory, "analytics.png")))
+
+            // Return to home and prove that the archive entry exists before clicking it.
+            assertTrue("Could not return from analytics to home", device.swipe(width / 5, height / 2, width * 4 / 5, height / 2, 24))
+            assertTrue(
+                "Home/archive entry was not visible after returning from analytics",
+                device.wait(Until.hasObject(By.textContains("АРХИВ")), 10_000)
+            )
+            val archiveEntry = device.findObject(By.textContains("АРХИВ"))
+            assertNotNull("Archive entry was not found in the accessibility hierarchy", archiveEntry)
+            archiveEntry!!.click()
+            assertTrue(
+                "Archive timeline did not open after clicking the visible archive entry",
+                device.wait(Until.hasObject(By.text("СОБЫТИЯ ДНЯ")), 15_000)
+            )
+            SystemClock.sleep(3_000)
+            assertTrue("Could not capture archive screen", device.takeScreenshot(File(captureDirectory, "archive.png")))
+        } finally {
+            // Preserve evidence even when an assertion fails.
+            runCatching { device.takeScreenshot(File(captureDirectory, "failure.png")) }
+            runCatching { device.dumpWindowHierarchy(File(captureDirectory, "window-hierarchy.xml")) }
+            runCatching {
+                File(captureDirectory, "device-state.txt").writeText(
+                    "package=${device.currentPackageName}\n" +
+                        "display=${device.displayWidth}x${device.displayHeight}\n" +
+                        "archiveVisible=${device.hasObject(By.textContains("АРХИВ"))}\n" +
+                        "archiveTimelineVisible=${device.hasObject(By.text("СОБЫТИЯ ДНЯ"))}\n"
+                )
+            }
+        }
     }
 }
