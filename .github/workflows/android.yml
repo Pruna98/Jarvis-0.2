@@ -69,11 +69,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Generate compact GLB models
-        run: |
-          python -m pip install --disable-pip-version-check numpy trimesh
-          python tools/generate_jarvis_3d_assets.py
-          test "$(find app/src/main/assets/models -name '*.glb.gz' | wc -l)" -eq 3
+      - name: Install Python dependencies for reproducible 3D assets
+        run: python -m pip install --disable-pip-version-check numpy trimesh
 
       - name: Run isolated News Core tests
         run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
@@ -81,8 +78,26 @@ jobs:
       - name: Run coordinator unit tests
         run: gradle :app:testDebugUnitTest --no-build-cache --rerun-tasks --stacktrace
 
+      - name: Clean Android build outputs
+        run: gradle clean --no-build-cache --stacktrace
+
+      - name: Generate GLB models after clean
+        run: |
+          set -euo pipefail
+          python tools/generate_jarvis_3d_assets.py
+          expected=(
+            app/src/main/assets/models/jarvis_core.glb.gz
+            app/src/main/assets/models/jarvis_hologram_android.glb.gz
+            app/src/main/assets/models/jarvis_archive_chamber.glb.gz
+          )
+          for asset in "${expected[@]}"; do
+            test -s "$asset"
+            gzip -t "$asset"
+            echo "Verified source asset: $asset ($(stat -c%s "$asset") bytes)"
+          done
+
       - name: Build Debug APK
-        run: gradle clean :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
+        run: gradle :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
 
       - name: Validate APK and embedded 3D resources
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
