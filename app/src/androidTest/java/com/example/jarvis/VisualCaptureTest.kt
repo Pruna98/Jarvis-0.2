@@ -38,14 +38,59 @@ class VisualCaptureTest {
             // Launch asynchronously and synchronize on observable UI state instead.
             context.startActivity(launchIntent)
 
+            // First confirm that Android actually brought the target app to the foreground.
+            // A missing text node alone must not hide an activity-launch/crash failure.
+            val appVisible = device.wait(
+                Until.hasObject(By.pkg(context.packageName)),
+                30_000
+            )
+            if (!appVisible) {
+                val hierarchy = File(captureDirectory, "launch-failure-hierarchy.xml")
+                runCatching { device.dumpWindowHierarchy(hierarchy) }
+                val logcat = instrumentation.uiAutomation.executeShellCommand(
+                    "logcat -d -v threadtime -t 2500"
+                )
+                runCatching {
+                    logcat.use { input ->
+                        File(captureDirectory, "launch-failure-logcat.txt").outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                }
+                runCatching { device.takeScreenshot(File(captureDirectory, "launch-failure.png")) }
+                error(
+                    "Jarvis package did not become visible after launch. " +
+                        "currentPackage=${device.currentPackageName}; " +
+                        "hierarchy=${hierarchy.absolutePath}"
+                )
+            }
+
             // Dismiss first-run permission guidance without granting permissions in the test.
             if (device.wait(Until.hasObject(By.text("Позже")), 10_000)) {
                 device.findObject(By.text("Позже"))?.click()
             }
-            assertTrue(
-                "Home screen did not become ready after launch",
-                device.wait(Until.hasObject(By.textContains("Голосовой сервис")), 20_000)
+            val homeReady = device.wait(
+                Until.hasObject(By.textContains("Голосовой сервис")),
+                30_000
             )
+            if (!homeReady) {
+                runCatching { device.dumpWindowHierarchy(File(captureDirectory, "home-not-ready-hierarchy.xml")) }
+                val logcat = instrumentation.uiAutomation.executeShellCommand(
+                    "logcat -d -v threadtime -t 3500"
+                )
+                runCatching {
+                    logcat.use { input ->
+                        File(captureDirectory, "home-not-ready-logcat.txt").outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                }
+                runCatching { device.takeScreenshot(File(captureDirectory, "home-not-ready.png")) }
+                error(
+                    "Jarvis activity is visible but expected home text is absent. " +
+                        "currentPackage=${device.currentPackageName}"
+                )
+            }
 
             val width = device.displayWidth
             val height = device.displayHeight
