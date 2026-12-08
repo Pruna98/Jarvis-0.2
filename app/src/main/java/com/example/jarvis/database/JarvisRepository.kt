@@ -283,6 +283,7 @@ class JarvisRepository(
         dao.insertSkill(SkillEntity(name = name, description = description, prompt = prompt, enabled = enabled))
     suspend fun getEnabledSkills(): List<SkillEntity> = dao.getEnabledSkills()
     suspend fun getSkillById(id: Long): SkillEntity? = dao.getSkillById(id)
+    suspend fun getSkillByName(name: String): SkillEntity? = dao.getSkillByName(name)
     suspend fun setSkillEnabled(id: Long, enabled: Boolean) = dao.setSkillEnabled(id, enabled)
     suspend fun deleteSkill(id: Long) = dao.deleteSkill(id)
 
