@@ -106,6 +106,7 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
         val permit = networkGateway.userInitiatedModelDownloadPermit(variant.downloadUrl)
         val request = Request.Builder().url(variant.downloadUrl).get()
             .tag(NetworkPermit::class.java, permit).build()
+        val downloadContext = currentCoroutineContext()
         try {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IllegalStateException("Сервер модели ответил HTTP ${response.code}")
@@ -122,7 +123,7 @@ class GemmaModelStore(context: Context, private val networkGateway: NetworkSecur
                 FileOutputStream(partial).use { output ->
                     val buffer = ByteArray(1024 * 1024)
                     while (true) {
-                        currentCoroutineContext().ensureActive()
+                        downloadContext.ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         if (downloaded > variant.expectedBytes - count) {
