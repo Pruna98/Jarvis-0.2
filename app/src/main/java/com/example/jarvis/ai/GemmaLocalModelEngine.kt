@@ -6,6 +6,7 @@ import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -82,6 +83,10 @@ class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGat
                     lastError = "LiteRT-LM завершил генерацию без текстового ответа."
                     null
                 }
+            } catch (error: CancellationException) {
+                // Stop native generation before propagating coroutine cancellation.
+                try { conversation?.cancelProcess() } catch (_: Exception) {}
+                throw error
             } catch (error: Exception) {
                 lastError = error.message ?: error.javaClass.simpleName
                 closeCurrent()
@@ -141,15 +146,19 @@ class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGat
             cacheDir = appContext.cacheDir.absolutePath
         )
         val gpuCandidate = Engine(config)
+        var gpuInitialized = false
         try {
             gpuCandidate.initialize()
+            gpuInitialized = true
             val gpuConversation = gpuCandidate.createConversation()
             engine = gpuCandidate
             conversation = gpuConversation
             loadedVariant = variant
             lastError = null
         } catch (gpuError: Exception) {
-            try { gpuCandidate.close() } catch (_: Exception) {}
+            if (gpuInitialized) {
+                try { gpuCandidate.close() } catch (_: Exception) {}
+            }
             // GPU backend may not be available on a given firmware. Retry once on CPU.
             val cpuCandidate = Engine(
                 EngineConfig(
@@ -158,15 +167,19 @@ class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGat
                     cacheDir = appContext.cacheDir.absolutePath
                 )
             )
+            var cpuInitialized = false
             try {
                 cpuCandidate.initialize()
+                cpuInitialized = true
                 val cpuConversation = cpuCandidate.createConversation()
                 engine = cpuCandidate
                 conversation = cpuConversation
                 loadedVariant = variant
                 lastError = "GPU недоступен; используется CPU."
             } catch (cpuError: Exception) {
-                try { cpuCandidate.close() } catch (_: Exception) {}
+                if (cpuInitialized) {
+                    try { cpuCandidate.close() } catch (_: Exception) {}
+                }
                 lastError = "GPU: ${gpuError.message}; CPU: ${cpuError.message}"
                 throw cpuError
             }
