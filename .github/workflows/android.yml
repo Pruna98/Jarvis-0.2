@@ -134,7 +134,9 @@ jobs:
 
   visual-capture:
     name: Capture actual screens on Android emulator
-    runs-on: macos-15-intel
+    # GitHub-hosted Ubuntu runners support hardware-accelerated Android emulators via KVM.
+    # This avoids macOS runner-capacity failures before the job can start.
+    runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 40
     steps:
@@ -159,6 +161,19 @@ jobs:
 
       - name: Install GLB generator dependencies
         run: pip install numpy trimesh
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::KVM device /dev/kvm is unavailable on this runner"
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
 
       - name: Install Android SDK packages
         shell: bash
