@@ -3,8 +3,7 @@
 
 The models are intentionally low-poly and generated during CI so the binary
 assets are reproducible and remain small in the repository. Output is written
-to the dedicated generated Android assets source directory registered by
-app/build.gradle.kts.
+to app/src/main/assets/models, the Android module's default assets directory.
 """
 import gzip
 import math
