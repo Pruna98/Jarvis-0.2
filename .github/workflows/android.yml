@@ -166,13 +166,13 @@ jobs:
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
 
       - name: Prepare standalone APK filename
-        run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${GITHUB_RUN_NUMBER}-versionCode-2.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${GITHUB_RUN_NUMBER}-versionCode-8.apk"
 
       - name: Upload standalone install APK
         uses: actions/upload-artifact@v4
         with:
           name: Jarvis-0.5-standalone-build-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-2.apk
+          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-8.apk
           if-no-files-found: error
           retention-days: 14
 
