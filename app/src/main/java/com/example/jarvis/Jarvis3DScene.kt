@@ -44,7 +44,7 @@ internal fun Jarvis3DScene(
         JarvisSceneKind.ARCHIVE -> 5.2f
     }
     val cameraNode = rememberCameraNode(engine) {
-        val targetY = if (kind == JarvisSceneKind.ANDROID_BUST) 0.62f else 0f
+        val targetY = when (kind) { JarvisSceneKind.ANDROID_BUST -> 0.62f; JarvisSceneKind.CORE -> -0.42f; else -> 0f }
         position = Position(x = 0f, y = targetY + 0.10f, z = cameraDistance)
         lookAt(Position(0f, targetY, 0f))
     }
