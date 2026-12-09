@@ -117,6 +117,7 @@ jobs:
             app/src/main/assets/models/jarvis_core.glb
             app/src/main/assets/models/jarvis_hologram_android.glb
             app/src/main/assets/models/jarvis_archive_chamber.glb
+            app/src/main/assets/models/jarvis_hud_modules.glb
           )
           for asset in "${expected[@]}"; do
             test -s "$asset"
