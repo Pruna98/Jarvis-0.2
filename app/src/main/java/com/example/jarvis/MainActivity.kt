@@ -65,9 +65,14 @@ import com.example.jarvis.ai.CloudModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlin.math.cos
 import kotlin.math.sin
+import com.google.android.filament.Engine
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelLoader
 
 private val Night = Color(0xFF03090D)
 private val Panel = Color(0xCC071820)
@@ -186,7 +191,8 @@ class MainActivity : ComponentActivity() {
                     onRate = { score -> sendMessage("Оценка $score") },
                     modelPerformance = jarvis.llmClient.performanceSummary(),
                     archiveVisible = archiveVisible,
-                    onArchiveDismiss = { archiveVisible = false }
+                    onArchiveDismiss = { archiveVisible = false },
+                    onOpenArchive = { archiveVisible = true }
                 )
                 if (pendingPlan.isNotEmpty()) {
                     AlertDialog(
@@ -611,10 +617,13 @@ private fun JarvisDashboard(
     modelPerformance: String,
     archiveVisible: Boolean,
     onArchiveDismiss: () -> Unit,
+    onOpenArchive: () -> Unit,
     diagnosticsText: String,
     diagnosticsRunning: Boolean,
     onRunDiagnostics: () -> Unit
 ) {
+    val sceneEngine = rememberEngine()
+    val sceneModelLoader = rememberModelLoader(sceneEngine)
     val pager = rememberPagerState(initialPage = 1, pageCount = { 3 })
     var pulse by remember { mutableFloatStateOf(0f) }
     var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
@@ -630,28 +639,20 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend)
-                else -> AnalyticsPage(messages, onRate)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
+                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
+                else -> AnalyticsPage(messages, onRate, sceneEngine, sceneModelLoader)
             }
         }
         if (archiveVisible) {
             val context = LocalContext.current
-            ArchivePassage(
+            ArchiveBrowserDialog(
                 app = context.applicationContext as JarvisApplication,
-                onDay = { archiveSection = "DAY" },
-                onNight = { archiveSection = "NIGHT" },
-                onCalls = { tab -> archiveSection = "CALL"; archiveCallTab = tab },
-                onDismiss = onArchiveDismiss
+                initialSection = "DAY",
+                onDismiss = onArchiveDismiss,
+                sceneEngine = sceneEngine,
+                sceneModelLoader = sceneModelLoader
             )
-            archiveSection?.let { section ->
-                ArchiveBrowserDialog(
-                    app = context.applicationContext as JarvisApplication,
-                    initialSection = section,
-                    initialCallTab = archiveCallTab,
-                    onDismiss = { archiveSection = null }
-                )
-            }
         }
         if (setupVisible) {
             AlertDialog(
@@ -692,17 +693,34 @@ private fun JarvisDashboard(
 @Composable
 internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
-    busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit
+    busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit,
+    onOpenArchive: () -> Unit,
+    sceneEngine: Engine, sceneModelLoader: ModelLoader
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
-        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
+        Jarvis3DScene(kind = JarvisSceneKind.CORE, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize(), fallback = { MainBackgroundVisual(pulse, Modifier.fillMaxSize()) })
         Column(
             Modifier.fillMaxSize()
                 .padding(horizontal = 22.dp)
                 .padding(top = if (landscape) 8.dp else 12.dp, bottom = if (landscape) 10.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text(
+                    "АРХИВ  ›",
+                    color = Cyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xB8071820))
+                        .border(1.dp, Cyan.copy(alpha = .7f), RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenArchive)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
             Spacer(Modifier.weight(if (landscape) .28f else 1f))
             VoiceWaveform(pulse, voiceRunning, Modifier.width(if (landscape) 170.dp else 190.dp).height(if (landscape) 28.dp else 34.dp))
             VoiceStatusHud(voiceRunning)
@@ -1073,7 +1091,8 @@ private fun StatusPage(
     mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean, modelPerformance: String,
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
     requestExtendedPermissions: () -> Unit, requestAllFiles: () -> Unit,
-    diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
+    diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit,
+    sceneEngine: Engine, sceneModelLoader: ModelLoader
 ) {
     val context = LocalContext.current
     val monitor = remember { DeviceStateMonitor(context) }
@@ -1094,6 +1113,32 @@ private fun StatusPage(
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
+    var dayArchiveCount by remember { mutableIntStateOf(0) }
+    var nightArchiveCount by remember { mutableIntStateOf(0) }
+    var callArchiveCount by remember { mutableIntStateOf(0) }
+    var noteArchiveCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(app) {
+        try {
+            val counts = withContext(Dispatchers.IO) {
+                listOf(
+                    app.repository.getArchiveByCategory("DAY", 2000).size,
+                    app.repository.getArchiveByCategory("NIGHT", 2000).size,
+                    app.repository.getArchiveByCategory("CALL", 2000).size,
+                    app.repository.getArchiveByCategory("NOTE", 2000).size
+                )
+            }
+            dayArchiveCount = counts[0]
+            nightArchiveCount = counts[1]
+            callArchiveCount = counts[2]
+            noteArchiveCount = counts[3]
+        } catch (_: Exception) {
+            dayArchiveCount = 0
+            nightArchiveCount = 0
+            callArchiveCount = 0
+            noteArchiveCount = 0
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -1104,6 +1149,31 @@ private fun StatusPage(
         }
     }
 
+    fun startModelDownload(variant: GemmaVariant) {
+        if (downloading != null) return
+        scope.launch {
+            downloading = variant
+            downloadProgress = 0f
+            downloadMessage = "Подготовка загрузки ${variant.title}…"
+            try {
+                modelStore.download(variant) { downloaded, total ->
+                    scope.launch {
+                        downloadProgress = if (total > 0L) downloaded.toFloat() / total else 0f
+                        downloadMessage = "${variant.title}: загружено ${downloaded / (1024L * 1024L)} МБ"
+                    }
+                }
+                e2bInstalled = modelStore.isInstalled(GemmaVariant.E2B)
+                e4bInstalled = modelStore.isInstalled(GemmaVariant.E4B)
+                downloadProgress = 1f
+                downloadMessage = "${variant.title}: файл загружен, размер и SHA-256 проверены."
+            } catch (error: Exception) {
+                downloadMessage = "Ошибка загрузки ${variant.title}: ${error.message ?: error.javaClass.simpleName}"
+            } finally {
+                downloading = null
+            }
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(top = 18.dp, bottom = 24.dp),
@@ -1111,7 +1181,16 @@ private fun StatusPage(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Статистика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 val hot = device.thermalStatus in listOf("Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")
-                Text(if (hot) "● Есть предупреждение" else "● Система стабильна", color = if (hot) Color(0xFFFFB45C) else Color(0xFF42E69A), fontSize = 11.sp)
+                val ready = mic && notifications && accessibility && voice
+                Text(
+                    when {
+                        hot -> "● Есть предупреждение"
+                        ready -> "● Система стабильна"
+                        else -> "● Требуется настройка"
+                    },
+                    color = if (hot || !ready) Color(0xFFFFB45C) else Color(0xFF42E69A),
+                    fontSize = 11.sp
+                )
             }
             if (portrait) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1126,26 +1205,33 @@ private fun StatusPage(
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
-                                Text("СОСТОЯНИЕ СИСТЕМЫ", color = Color(0xFFBDFBFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                                Text("ДЖАРВИС", color = Color(0xFFBDFBFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.padding(horizontal = 8.dp))
                                 Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
                             }
                             Row(
-                                Modifier.fillMaxWidth().height(420.dp),
+                                Modifier.fillMaxWidth().height(440.dp),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
-                                    MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: " + device.thermalStatus, Modifier.fillMaxWidth())
-                                    MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
-                                }
-                                JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
-                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    StatsPanel("Система") {
-                                        ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
-                                        ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
-                                        ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                                    StatsPanel("Сост. устройства") {
+                                        BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
+                                        InfoLine("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
+                                        InfoLine("Нагрузка процесса", device.processCpuPercent?.let { "$it%" } ?: "—")
                                     }
+                                    StatsPanel("Память") {
+                                        InfoLine("ОЗУ · свободно / всего", "${device.availableRamMb} / ${device.totalRamMb} МБ")
+                                        InfoLine("Хранилище · свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                                    }
+                                }
+                                Jarvis3DScene(
+                                    kind = JarvisSceneKind.ANDROID,
+                                    engine = sceneEngine,
+                                    modelLoader = sceneModelLoader,
+                                    modifier = Modifier.weight(1.08f).fillMaxHeight(),
+                                    fallback = { JarvisFigure(Modifier.fillMaxSize()) }
+                                )
+                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     StatsPanel("Модели AI") {
                                         ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
                                         ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
@@ -1160,39 +1246,38 @@ private fun StatusPage(
                                             Text(if (showModelPerformance) "Скрыть" else "Производительность", color = Cyan, fontSize = 8.sp)
                                         }
                                     }
-                                    StatsPanel("Память") {
-                                        InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                                        InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                                    StatsPanel("Архив") {
+                                        ModelStateRow("Основной", (dayArchiveCount + nightArchiveCount + callArchiveCount + noteArchiveCount).toString() + " записей")
+                                        ModelStateRow("День", "${dayArchiveCount} записей")
+                                        ModelStateRow("Ночь", nightArchiveCount.toString() + " записей")
+                                        ModelStateRow("Заметки", noteArchiveCount.toString() + " записей")
                                     }
                                 }
                             }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HudStatusTile("СЕТЬ", if (device.internetConnected) "ОНЛАЙН" else "НЕТ СЕТИ", device.internetConnected, Modifier.weight(1f))
-                        HudStatusTile("ГОЛОС", if (voice) "АКТИВЕН" else "ОСТАНОВЛЕН", voice, Modifier.weight(1f))
-                        HudStatusTile("ДОСТУП", if (accessibility) "РАЗРЕШЁН" else "ОТКЛЮЧЁН", accessibility, Modifier.weight(1f))
-                    }
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatsPanel("Состояние устройства") {
+                        StatsPanel("Сост. устройства") {
                             BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
                             InfoLine("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
-                            InfoLine("Нагрузка Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
+                            InfoLine("Нагрузка процесса", device.processCpuPercent?.let { "$it%" } ?: "—")
+                        }
+                        StatsPanel("Память") {
+                            InfoLine("ОЗУ · свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
+                            InfoLine("Хранилище · свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
                         }
                     }
-                    JarvisFigure(Modifier.weight(.9f).height(300.dp))
+                    Jarvis3DScene(
+                        kind = JarvisSceneKind.CORE,
+                        engine = sceneEngine,
+                        modelLoader = sceneModelLoader,
+                        modifier = Modifier.weight(.9f).height(340.dp),
+                        fallback = { JarvisCoreOrb(Modifier.fillMaxSize()) }
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatsPanel("Система") {
-                            ModelStateRow("Состояние", "Активна")
-                            ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
-                            ModelStateRow("Голосовой сервис", if (voice) "Работает" else "Остановлен")
-                            ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
-                            ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
-                            ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
-                        }
                         StatsPanel("Модели AI") {
                             ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
                             ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
@@ -1207,12 +1292,59 @@ private fun StatusPage(
                                 Text(if (showModelPerformance) "Скрыть" else "Производительность", color = Cyan, fontSize = 8.sp)
                             }
                         }
-                        StatsPanel("Память") {
-                            InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                            InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                        StatsPanel("Архив") {
+                            ModelStateRow("Основной", (dayArchiveCount + nightArchiveCount + callArchiveCount + noteArchiveCount).toString() + " записей")
+                            ModelStateRow("День", dayArchiveCount.toString() + " записей")
+                            ModelStateRow("Ночь", nightArchiveCount.toString() + " записей")
+                            ModelStateRow("Заметки", noteArchiveCount.toString() + " записей")
                         }
                     }
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HudStatusTile("СЕТЬ", if (device.internetConnected) "ОНЛАЙН" else "НЕТ СЕТИ", device.internetConnected, Modifier.weight(1f))
+                HudStatusTile("ГОЛОС", if (voice) "АКТИВЕН" else "ОСТАНОВЛЕН", voice, Modifier.weight(1f))
+                HudStatusTile("ДОСТУП", if (accessibility) "РАЗРЕШЁН" else "ОТКЛЮЧЁН", accessibility, Modifier.weight(1f))
+            }
+            StatsPanel("Доступ и запуск") {
+                ModelStateRow("Голосовой сервис", if (voice) "Активен" else "Остановлен")
+                ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                ModelStateRow("Специальные возможности", if (accessibility) "Включены" else "Отключены")
+                ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = requestMic, modifier = Modifier.weight(1f)) {
+                        Text(if (mic) "Запустить голос" else "Разрешить микрофон", color = Cyan, fontSize = 9.sp)
+                    }
+                    TextButton(onClick = requestNotifications, modifier = Modifier.weight(1f)) {
+                        Text("Уведомления", color = Cyan, fontSize = 9.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = openAccessibility, modifier = Modifier.weight(1f)) {
+                        Text("Спец. доступ", color = Cyan, fontSize = 9.sp)
+                    }
+                    TextButton(onClick = requestExtendedPermissions, modifier = Modifier.weight(1f)) {
+                        Text("Доп. доступы", color = Cyan, fontSize = 9.sp)
+                    }
+                    TextButton(onClick = requestAllFiles, modifier = Modifier.weight(1f)) {
+                        Text("Файлы", color = Cyan, fontSize = 9.sp)
+                    }
+                }
+            }
+            StatsPanel("Установка локальных моделей") {
+                GemmaModelCard(
+                    GemmaVariant.E2B,
+                    e2bInstalled,
+                    downloading == GemmaVariant.E2B,
+                    if (downloading == GemmaVariant.E2B) downloadProgress else 0f
+                ) { startModelDownload(GemmaVariant.E2B) }
+                Divider(color = Cyan.copy(alpha = .25f))
+                GemmaModelCard(
+                    GemmaVariant.E4B,
+                    e4bInstalled,
+                    downloading == GemmaVariant.E4B,
+                    if (downloading == GemmaVariant.E4B) downloadProgress else 0f
+                ) { startModelDownload(GemmaVariant.E4B) }
             }
             if (device.thermalStatus in listOf("Повышенная температура", "Высокая температура", "Критическая температура", "Аварийный уровень", "Защита от перегрева")) {
                 Surface(color = Color(0xFF321B12), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1432,7 +1564,7 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
+private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sceneEngine: Engine, sceneModelLoader: ModelLoader) {
     val context = LocalContext.current
     val app = context.applicationContext as JarvisApplication
     var experiences by remember { mutableStateOf(emptyList<com.example.jarvis.database.ScenarioExperienceEntity>()) }
@@ -1512,7 +1644,13 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                                 AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
                                 AnalyticsMiniPanel("Сильные стороны", strengths.size.toString(), "подтверждено")
                             }
-                            JarvisAnalyticsBust(Modifier.weight(1.2f).fillMaxHeight())
+                            Jarvis3DScene(
+                                kind = JarvisSceneKind.ANDROID,
+                                engine = sceneEngine,
+                                modelLoader = sceneModelLoader,
+                                modifier = Modifier.weight(1.2f).fillMaxHeight(),
+                                fallback = { JarvisAnalyticsBust(Modifier.fillMaxSize()) }
+                            )
                             Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
                                 AnalyticsMiniPanel("Слабые стороны", weaknesses.size.toString(), "обнаружено")
@@ -1552,12 +1690,30 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                 }
             }
             StatsPanel("Оценка задачи") {
-                if (recentRatings.isEmpty()) Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
-                else recentRatings.forEach { item ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.goal.take(34), color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                        Text("★".repeat(item.userRating) + "☆".repeat(5 - item.userRating), color = Cyan, fontSize = 12.sp)
+                val referenceTasks = listOf(
+                    "Анализ переписки",
+                    "Подготовка отчёта",
+                    "Оптимизация моделей",
+                    "Проверка архива",
+                    "Новый навык: архив"
+                )
+                val displayedTasks = if (recentRatings.isEmpty()) {
+                    referenceTasks.map { it to 0 }
+                } else {
+                    recentRatings.take(5).map { it.goal to it.userRating }
+                }
+                displayedTasks.forEach { (taskName, rating) ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(taskName.take(34), color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        Text("★".repeat(rating) + "☆".repeat(5 - rating), color = Cyan, fontSize = 12.sp)
                     }
+                }
+                if (recentRatings.isEmpty()) {
+                    Text("Оценки появятся после выполнения задач и вашей оценки.", color = Muted, fontSize = 10.sp)
                 }
                 Divider(color = Cyan.copy(alpha = .25f))
                 Text("Оценить последнюю выполненную задачу", color = Muted, fontSize = 10.sp)
@@ -1610,6 +1766,14 @@ internal fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
         val cyan = Color(0xFF3DE5FF)
         val head = Offset(cx, top + 43f * unit)
         val hr = 35f * unit * pulse
+        val core = Offset(cx, top + 7f * unit)
+        val coreRadius = 13f * unit
+        drawCircle(cyan.copy(alpha = .12f), coreRadius * 3.2f, core)
+        drawOval(cyan.copy(alpha = .68f), Offset(core.x - coreRadius * 2.3f, core.y - coreRadius * .55f), Size(coreRadius * 4.6f, coreRadius * 1.1f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+        drawOval(cyan.copy(alpha = .42f), Offset(core.x - coreRadius * 1.8f, core.y - coreRadius * .42f), Size(coreRadius * 3.6f, coreRadius * .84f), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), cyan.copy(alpha = .55f), Color.Transparent), core, coreRadius * 1.6f), coreRadius * 1.6f, core)
+        drawCircle(Color.White, coreRadius * .12f, core)
+        drawLine(cyan.copy(alpha = .42f), Offset(core.x, core.y + coreRadius * 1.5f), Offset(head.x, head.y - hr * .95f), 1.dp.toPx())
         drawCircle(Color(0xFF00BFFF).copy(alpha=.13f), hr*2.7f, head)
         drawCircle(Brush.radialGradient(listOf(Color(0xFF527E8C), Color(0xFF122B3B), Color(0xFF020911)), Offset(head.x-hr*.25f,head.y-hr*.3f),hr*1.35f),hr*1.12f,head)
         drawCircle(cyan.copy(alpha=.75f),hr*1.12f,head,style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))

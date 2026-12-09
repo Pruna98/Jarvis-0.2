@@ -2,13 +2,15 @@
 name: Jarvis 0.5 Android Build
 
 concurrency:
-  group: jarvis-android-main
+  group: jarvis-android-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
   push:
     branches:
       - main
+      - jarvis-3d-unified-ui
+      - visual-reference-rebuild-2026-12-08
   pull_request:
     branches:
       - main
@@ -20,10 +22,32 @@ permissions:
 jobs:
   build:
     name: News Core tests, Android unit tests and APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install Android 36 platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK directory not found: $SDK_ROOT"
+            env | sort | grep -E 'ANDROID|JAVA_HOME' || true
+            exit 1
+          fi
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools"
+            find "$SDK_ROOT" -maxdepth 4 -type f -name sdkmanager -print || true
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -39,14 +63,66 @@ jobs:
       - name: Check Gradle installation
         run: gradle --version
 
+      - name: Set up Python for reproducible 3D assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies for reproducible 3D assets
+        run: python -m pip install --disable-pip-version-check numpy trimesh
+
       - name: Run isolated News Core tests
         run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
 
       - name: Run coordinator unit tests
         run: gradle :app:testDebugUnitTest --no-build-cache --rerun-tasks --stacktrace
 
+      - name: Clean Android build outputs
+        run: gradle clean --no-build-cache --stacktrace
+
+      - name: Generate GLB models after clean
+        run: |
+          set -euo pipefail
+          python tools/generate_jarvis_3d_assets.py
+          expected=(
+            app/src/main/assets/models/jarvis_core.glb
+            app/src/main/assets/models/jarvis_hologram_android.glb
+            app/src/main/assets/models/jarvis_archive_chamber.glb
+          )
+          for asset in "${expected[@]}"; do
+            test -s "$asset"
+            echo "Verified source GLB: $asset ($(stat -c%s "$asset") bytes)"
+          done
+
       - name: Build Debug APK
-        run: gradle clean :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
+        run: gradle :app:assembleDebug --no-build-cache --rerun-tasks --stacktrace
+
+
+      - name: Diagnose packaged Android assets
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          echo "--- Source assets ---"
+          find app/src/main/assets -type f -print
+          echo "--- Merged asset intermediates ---"
+          find app/build/intermediates/merged_assets -type f -print 2>/dev/null | sort
+          echo "--- APK asset entries ---"
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if apk.is_file():
+              with zipfile.ZipFile(apk) as archive:
+                  for name in archive.namelist():
+                      if "jarvis" in name.lower() or name.startswith("assets/"):
+                          print(name)
+          else:
+              print(f"APK missing: {apk}")
+          PY
+
+      - name: Validate APK and embedded 3D resources
+        run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -56,13 +132,108 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Render Compose visual previews (host-side, no emulator)
-        run: gradle :app:updateDebugScreenshotTest --no-build-cache --rerun-tasks --stacktrace
+  visual-capture:
+    name: Capture actual screens on Android emulator
+    # GitHub-hosted Ubuntu runners support hardware-accelerated Android emulators via KVM.
+    # This avoids macOS runner-capacity failures before the job can start.
+    runs-on: ubuntu-24.04
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Upload Compose visual previews
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install GLB generator dependencies
+        run: pip install numpy trimesh
+
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::KVM device /dev/kvm is unavailable on this runner"
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Generate centered 3D assets
+        run: python tools/generate_jarvis_3d_assets.py
+
+      - name: Capture real app screens on stable Android API 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            mkdir -p visual-captures
+            # The emulator action executes script lines in separate sh invocations;
+            # keep status capture on one line and avoid multi-line if/then blocks.
+            echo "--- Emulator preflight ---" > visual-captures/emulator-preflight.txt
+            timeout 20s adb devices -l >> visual-captures/emulator-preflight.txt 2>&1 || true
+            timeout 20s adb shell getprop sys.boot_completed >> visual-captures/emulator-preflight.txt 2>&1 || true
+            timeout 20s adb shell getprop ro.build.version.sdk >> visual-captures/emulator-preflight.txt 2>&1 || true
+            timeout 15s adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME > visual-captures/launcher-start.txt 2>&1 || true
+            sleep 5
+            timeout 15s adb exec-out screencap -p > visual-captures/emulator-preflight.png 2>/dev/null || true
+            test -s visual-captures/emulator-preflight.png
+            status=0; timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --stacktrace > visual-captures/gradle-test-run.log 2>&1 || status=$?; mkdir -p visual-captures/gradle-test-results visual-captures/gradle-test-reports; cp -R app/build/outputs/androidTest-results/connected/debug/. visual-captures/gradle-test-results/ 2>/dev/null || true; cp -R app/build/reports/androidTests/connected/debug/. visual-captures/gradle-test-reports/ 2>/dev/null || true; if grep -q "Received status code 429" visual-captures/gradle-test-run.log; then echo "Maven Central returned HTTP 429; retrying once after backoff"; sleep 30; status=0; timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --refresh-dependencies --stacktrace > visual-captures/gradle-test-retry.log 2>&1 || status=$?; cp -R app/build/outputs/androidTest-results/connected/debug/. visual-captures/gradle-test-results/ 2>/dev/null || true; cp -R app/build/reports/androidTests/connected/debug/. visual-captures/gradle-test-reports/ 2>/dev/null || true; fi; echo "$status" > visual-captures/test-status.txt; tail -n 100 visual-captures/gradle-test-run.log; test "$status" -eq 0
+            # Every ADB diagnostic is bounded: a dead emulator must not hold the job until its 30-minute timeout.
+            timeout 12s adb logcat -d -v threadtime -t 5000 > visual-captures/emulator-logcat.txt 2>&1 || true
+            timeout 12s adb shell dumpsys activity activities > visual-captures/activity-state.txt 2>&1 || true
+            timeout 12s adb exec-out screencap -p > visual-captures/emulator-final.png 2>/dev/null || true
+            timeout 12s adb shell ls -la /sdcard/Download/jarvis-visual-captures > visual-captures/device-capture-list.txt 2>&1 || true
+            timeout 20s adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures/app-captures > visual-captures/adb-pull.txt 2>&1 || true
+            echo "--- Host capture files ---"
+            find visual-captures -maxdepth 5 -type f -print
+            test_status=$(cat visual-captures/test-status.txt 2>/dev/null || echo 0); test "$test_status" -eq 0
+
+      - name: Upload actual application screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Jarvis-0.5-visual-previews
-          path: app/src/screenshotTestDebug/reference/
-          if-no-files-found: error
-          retention-days: 14
+          name: Jarvis-0.5-visual-capture
+          path: visual-captures/
+          if-no-files-found: warn
+          retention-days: 7

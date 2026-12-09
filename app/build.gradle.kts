@@ -34,7 +34,13 @@ fun buildConfigString(value: String): String {
 
 android {
     namespace = "com.example.jarvis"
-    compileSdk = 35
+    compileSdk = 36
+
+    sourceSets {
+        getByName("main") {
+            assets.setSrcDirs(listOf("src/main/assets"))
+        }
+    }
 
     defaultConfig {
         applicationId = "com.example.jarvis"
@@ -59,6 +65,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
@@ -97,8 +104,12 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
+    implementation("io.github.sceneview:sceneview:4.18.0")
 
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     screenshotTestImplementation("androidx.compose.ui:ui-tooling")
     screenshotTestImplementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
 }
