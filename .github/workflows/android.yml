@@ -13,6 +13,7 @@ on:
       - release/3d-ui-build-8
       - release/3d-ui-standalone-install
       - release/3d-ui-build-label-589
+      - release/3d-ui-fixes-build-590
       - visual-reference-rebuild-2026-12-08
   pull_request:
     branches:
