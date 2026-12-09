@@ -48,7 +48,7 @@ android {
         applicationId = "com.example.jarvis.standalone.build590"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "0.5"
         resValue("string", "app_name", "Джарвис • сборка $jarvisBuildNumber")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
