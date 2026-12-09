@@ -20,6 +20,7 @@ import io.github.sceneview.math.Position
 internal enum class JarvisSceneKind(val assetPath: String, val scale: Float) {
     CORE("models/jarvis_core.glb", 2.45f),
     ANDROID("models/jarvis_hologram_android.glb", 2.65f),
+    ANDROID_BUST("models/jarvis_hologram_android.glb", 2.65f),
     ARCHIVE("models/jarvis_archive_chamber.glb", 3.0f)
 }
 
@@ -37,13 +38,15 @@ internal fun Jarvis3DScene(
 ) {
     val model = rememberModelInstance(modelLoader, kind.assetPath)
     val cameraDistance = when (kind) {
-        JarvisSceneKind.CORE -> 3.4f
-        JarvisSceneKind.ANDROID -> 3.8f
-        JarvisSceneKind.ARCHIVE -> 4.4f
+        JarvisSceneKind.CORE -> 6.8f
+        JarvisSceneKind.ANDROID -> 4.5f
+        JarvisSceneKind.ANDROID_BUST -> 3.75f
+        JarvisSceneKind.ARCHIVE -> 5.2f
     }
     val cameraNode = rememberCameraNode(engine) {
-        position = Position(x = 0f, y = 0.12f, z = cameraDistance)
-        lookAt(Position(0f, 0f, 0f))
+        val targetY = if (kind == JarvisSceneKind.ANDROID_BUST) 0.62f else 0f
+        position = Position(x = 0f, y = targetY + 0.10f, z = cameraDistance)
+        lookAt(Position(0f, targetY, 0f))
     }
     Box(
         modifier.background(
