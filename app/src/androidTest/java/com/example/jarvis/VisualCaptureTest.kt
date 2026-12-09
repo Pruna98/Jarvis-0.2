@@ -40,24 +40,21 @@ class VisualCaptureTest {
             // Launch asynchronously and synchronize on observable UI state instead.
             context.startActivity(launchIntent)
 
-            // First confirm that Android actually brought the target app to the foreground.
-            // A missing text node alone must not hide an activity-launch/crash failure.
-            var appVisible = device.wait(
-                Until.hasObject(By.pkg(context.packageName)),
-                30_000
-            )
-            // A cold Android emulator can show a system ANR dialog for Quickstep
-            // while its launcher is initializing. Dismiss with "Wait", then retry
-            // the app launch instead of misclassifying the system dialog as an app crash.
-            if (!appVisible && device.wait(Until.hasObject(By.text("Wait")), 2_000)) {
-                device.findObject(By.text("Wait"))?.click()
-                device.waitForIdle(5_000)
-                context.startActivity(launchIntent)
-                appVisible = device.wait(
-                    Until.hasObject(By.pkg(context.packageName)),
-                    30_000
-                )
+            // Check the foreground package directly. By.pkg() depends on a complete
+            // accessibility tree; on a cold emulator Quickstep can temporarily return
+            // a null root even after ActivityTaskManager has displayed the app.
+            fun waitForJarvisForeground(timeoutMs: Long): Boolean {
+                val deadline = SystemClock.elapsedRealtime() + timeoutMs
+                while (SystemClock.elapsedRealtime() < deadline) {
+                    if (device.currentPackageName == context.packageName) return true
+                    if (device.wait(Until.hasObject(By.text("Wait")), 250)) {
+                        device.findObject(By.text("Wait"))?.click()
+                    }
+                    SystemClock.sleep(250)
+                }
+                return device.currentPackageName == context.packageName
             }
+            val appVisible = waitForJarvisForeground(60_000)
             if (!appVisible) {
                 val hierarchy = File(captureDirectory, "launch-failure-hierarchy.xml")
                 runCatching { device.dumpWindowHierarchy(hierarchy) }
@@ -66,7 +63,7 @@ class VisualCaptureTest {
                 }
                 runCatching { device.takeScreenshot(File(captureDirectory, "launch-failure.png")) }
                 error(
-                    "Jarvis package did not become visible after launch. " +
+                    "Jarvis did not become the foreground package after launch. " +
                         "currentPackage=${device.currentPackageName}; " +
                         "hierarchy=${hierarchy.absolutePath}"
                 )
@@ -78,7 +75,7 @@ class VisualCaptureTest {
             }
             val homeReady = device.wait(
                 Until.hasObject(By.textContains("Голосовой сервис")),
-                30_000
+                60_000
             )
             if (!homeReady) {
                 runCatching { device.dumpWindowHierarchy(File(captureDirectory, "home-not-ready-hierarchy.xml")) }
