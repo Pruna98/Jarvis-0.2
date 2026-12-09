@@ -291,6 +291,80 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun auditPermissionResult(permission: String, granted: Boolean) {
+        lifecycleScope.launch {
+            runCatching {
+                jarvis.repository.recordAuditEvent(
+                    taskId = "permission-${System.currentTimeMillis()}",
+                    eventType = "permission_result",
+                    actor = "Android",
+                    detail = "${permission.substringAfterLast('.')} = ${if (granted) "granted" else "denied"}",
+                    success = granted
+                )
+            }
+        }
+    }
+
+    private fun auditSpecialAccessState() {
+        val states = linkedMapOf(
+            "accessibility_service" to accessibilityGranted
+        )
+        if (Build.VERSION.SDK_INT >= 30) {
+            states["all_files_access"] = Environment.isExternalStorageManager()
+        }
+
+        val preferences = getSharedPreferences("jarvis_permission_audit", MODE_PRIVATE)
+        val editor = preferences.edit()
+        val changed = mutableListOf<Pair<String, Boolean>>()
+        states.forEach { (key, enabled) ->
+            if (preferences.contains(key)) {
+                val previous = preferences.getBoolean(key, false)
+                if (previous != enabled) changed += key to enabled
+            }
+            editor.putBoolean(key, enabled)
+        }
+        editor.apply()
+
+        changed.forEach { (permission, enabled) ->
+            lifecycleScope.launch {
+                runCatching {
+                    jarvis.repository.recordAuditEvent(
+                        taskId = "special-permission-$permission-${System.currentTimeMillis()}",
+                        eventType = "special_permission_state_changed",
+                        actor = "Android Settings",
+                        detail = "$permission = ${if (enabled) "enabled" else "disabled"}",
+                        success = enabled
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshReadiness() {
+        micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        accessibilityGranted = isJarvisAccessibilityEnabled()
+        if (accessibilityGranted) accessibilitySetupStep = 0
+    }
+
+    private fun isJarvisAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        val expected = "$packageName/com.example.jarvis.JarvisAccessibilityService"
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun requestMicrophoneAndStart() {
+        if (micGranted) startVoiceService()
+        else microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     private fun openAccessibilitySettings() {
         try {
             if (accessibilitySetupStep == 0) {
