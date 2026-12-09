@@ -11,6 +11,7 @@ on:
       - main
       - jarvis-3d-unified-ui
       - release/3d-ui-build-8
+      - release/3d-ui-standalone-install
       - visual-reference-rebuild-2026-12-08
   pull_request:
     branches:
@@ -125,11 +126,14 @@ jobs:
       - name: Validate APK and embedded 3D resources
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload Debug APK
+      - name: Prepare standalone APK filename
+        run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${GITHUB_RUN_NUMBER}-versionCode-1.apk"
+
+      - name: Upload standalone install APK
         uses: actions/upload-artifact@v4
         with:
-          name: Jarvis-0.5-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Jarvis-0.5-standalone-build-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-1.apk
           if-no-files-found: error
           retention-days: 14
 
