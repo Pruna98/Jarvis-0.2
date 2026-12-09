@@ -14,6 +14,7 @@ on:
       - release/3d-ui-standalone-install
       - release/3d-ui-build-label-589
       - release/3d-ui-fixes-build-590
+      - release/3d-ui-reference-rebuild-595
       - visual-reference-rebuild-2026-12-08
   pull_request:
     branches:
@@ -129,13 +130,13 @@ jobs:
         run: python tools/validate_jarvis_apk.py app/build/outputs/apk/debug/app-debug.apk
 
       - name: Prepare standalone APK filename
-        run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${GITHUB_RUN_NUMBER}-versionCode-1.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${GITHUB_RUN_NUMBER}-versionCode-2.apk"
 
       - name: Upload standalone install APK
         uses: actions/upload-artifact@v4
         with:
           name: Jarvis-0.5-standalone-build-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-1.apk
+          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-2.apk
           if-no-files-found: error
           retention-days: 14
 
