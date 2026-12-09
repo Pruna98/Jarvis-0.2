@@ -1,8 +1,6 @@
 package com.example.jarvis
 
-import android.app.Instrumentation
 import android.content.Intent
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -69,19 +67,30 @@ class VisualCaptureTest {
                 )
             }
 
-            // Dismiss first-run permission guidance without granting permissions in the test.
+            // The "Позже" label is rendered as a non-clickable TextView inside
+            // a clickable Compose surface. UiObject2.click() on the label is a no-op;
+            // tap the center of the visible label to dismiss the guidance dialog.
             if (device.wait(Until.hasObject(By.text("Позже")), 10_000)) {
-                device.findObject(By.text("Позже"))?.click()
+                val laterLabel = device.findObject(By.text("Позже"))
+                val bounds = laterLabel.visibleBounds
+                assertTrue(
+                    "Could not tap the first-run guidance dismissal",
+                    device.click(bounds.centerX(), bounds.centerY())
+                )
+                assertTrue(
+                    "First-run guidance dialog did not close",
+                    device.wait(Until.gone(By.text("Позже")), 5_000)
+                )
             }
+            // The dashboard's initial page is Home (pager page 1). The archive
+            // entry is a stable visible marker there; voice-service status is on
+            // the separate status page and must not be used as the home-ready gate.
             val homeReady = device.wait(
-                Until.hasObject(By.textContains("Голосовой сервис")),
-                60_000
+                Until.hasObject(By.textContains("АРХИВ")),
+                30_000
             )
             if (!homeReady) {
                 runCatching { device.dumpWindowHierarchy(File(captureDirectory, "home-not-ready-hierarchy.xml")) }
-                runCatching {
-                    saveLogcat(instrumentation, File(captureDirectory, "home-not-ready-logcat.txt"), 3500)
-                }
                 runCatching { device.takeScreenshot(File(captureDirectory, "home-not-ready.png")) }
                 error(
                     "Jarvis activity is visible but expected home text is absent. " +
@@ -127,34 +136,8 @@ class VisualCaptureTest {
             // Preserve evidence even when an assertion fails.
             runCatching { device.takeScreenshot(File(captureDirectory, "failure.png")) }
             runCatching { device.dumpWindowHierarchy(File(captureDirectory, "window-hierarchy.xml")) }
-            runCatching {
-                File(captureDirectory, "device-state.txt").writeText(
-                    "package=${device.currentPackageName}\n" +
-                        "display=${device.displayWidth}x${device.displayHeight}\n" +
-                        "archiveVisible=${device.hasObject(By.textContains("АРХИВ"))}\n" +
-                        "archiveTimelineVisible=${device.hasObject(By.text("СОБЫТИЯ ДНЯ"))}\n"
-                )
-            }
-            // Gradle may uninstall the test target immediately after instrumentation
-            // finishes. Copy evidence to shared Downloads before that cleanup happens.
-            runCatching { copyCapturesToSharedStorage(instrumentation, captureDirectory) }
+
         }
     }
 }
 
-private fun saveLogcat(instrumentation: Instrumentation, destination: File, lineCount: Int) {
-    val descriptor = instrumentation.uiAutomation.executeShellCommand(
-        "logcat -d -v threadtime -t $lineCount"
-    )
-    ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
-        destination.outputStream().use { output -> input.copyTo(output) }
-    }
-}
-
-private fun copyCapturesToSharedStorage(instrumentation: Instrumentation, captureDirectory: File) {
-    val source = captureDirectory.absolutePath
-    val command = "mkdir -p /sdcard/Download/jarvis-visual-captures && " +
-        "cp -f $source/* /sdcard/Download/jarvis-visual-captures/ 2>/dev/null || true"
-    val descriptor = instrumentation.uiAutomation.executeShellCommand(command)
-    ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
-}
