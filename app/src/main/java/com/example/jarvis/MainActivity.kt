@@ -1205,6 +1205,7 @@ private fun StatusPage(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
+        Jarvis3DScene(kind = JarvisSceneKind.HUD, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(top = 18.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1481,7 +1482,7 @@ internal fun MetricTile(title: String, value: String, subtitle: String, modifier
 @Composable
 internal fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = Color(0xFF071722),
+        color = Color(0xCC071722),
         shape = RoundedCornerShape(12.dp),
         shadowElevation = 15.dp,
         border = androidx.compose.foundation.BorderStroke(1.15.dp, Color(0xFF38DFF3).copy(alpha = .72f)),
@@ -1489,7 +1490,7 @@ internal fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @
     ) {
         Column(
             Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color(0xFF284652), Color(0xFF0B202B), Color(0xFF030A10))))
+                .background(Brush.verticalGradient(listOf(Color(0xD9284652), Color(0xD90B202B), Color(0xD9030A10))))
                 .border(.7.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 8.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -1645,6 +1646,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sc
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
+        Jarvis3DScene(kind = JarvisSceneKind.HUD, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 20.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)

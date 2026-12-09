@@ -9,7 +9,7 @@ from pathlib import Path
 REQUIRED = (
     "assets/models/jarvis_core.glb",
     "assets/models/jarvis_hologram_android.glb",
-    "assets/models/jarvis_archive_chamber.glb",
+    "assets/models/jarvis_archive_chamber.glb",\n    "assets/models/jarvis_hud_modules.glb",
 )
 
 def validate_glb(name, payload):

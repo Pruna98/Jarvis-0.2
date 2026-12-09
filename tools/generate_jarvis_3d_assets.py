@@ -237,3 +237,29 @@ archive.extend([
 archive_y_up = orient_z_up_to_y_up(archive)
 validate_y_up("jarvis_archive_chamber", archive_y_up, 2.5)
 export("jarvis_archive_chamber", archive_y_up)
+
+
+# HUD MODULES: volumetric housings with real chassis depth, inset faces and raised rails.
+hud = []
+for x, z, width, height, accent in (
+    (-1.12, 1.05, 1.05, .72, CYAN),
+    (-1.12, -.05, 1.05, .72, GOLD),
+    (1.12, 1.05, 1.05, .72, CYAN),
+    (1.12, -.05, 1.05, .72, CYAN),
+):
+    hud.append(box((width, .16, height), (x, .02, z), DEEP))
+    hud.append(box((width - .10, .055, height - .10), (x, -.092, z), MID))
+    hud.append(box((width - .18, .018, height - .18), (x, -.128, z), DEEP))
+    hud.append(box((width - .08, .045, .035), (x, -.115, z + height / 2 - .025), accent))
+    hud.append(box((width - .08, .045, .035), (x, -.115, z - height / 2 + .025), accent))
+    hud.append(box((.035, .045, height - .08), (x - width / 2 + .025, -.115, z), accent))
+    hud.append(box((.035, .045, height - .08), (x + width / 2 - .025, -.115, z), accent))
+    hud.append(box((.24, .035, .025), (x, -.15, z + height / 2 - .10), WHITE))
+hud.extend([
+    box((.52, .22, .16), (0, .02, -.68), MID),
+    box((.42, .08, .07), (0, -.13, -.68), CYAN),
+    torus(.42, .018, (0, 0, -.68), CYAN, 40, 8),
+])
+hud_y_up = orient_z_up_to_y_up(hud)
+validate_y_up("jarvis_hud_modules", hud_y_up, 1.5)
+export("jarvis_hud_modules", hud_y_up)
