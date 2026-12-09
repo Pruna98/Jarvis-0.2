@@ -43,7 +43,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.jarvis.standalone.build589"
+        applicationId = "com.example.jarvis.standalone.build590"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
