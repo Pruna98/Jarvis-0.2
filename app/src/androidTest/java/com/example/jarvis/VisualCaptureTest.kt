@@ -56,9 +56,6 @@ class VisualCaptureTest {
             if (!appVisible) {
                 val hierarchy = File(captureDirectory, "launch-failure-hierarchy.xml")
                 runCatching { device.dumpWindowHierarchy(hierarchy) }
-                runCatching {
-                    saveLogcat(instrumentation, File(captureDirectory, "launch-failure-logcat.txt"), 2500)
-                }
                 runCatching { device.takeScreenshot(File(captureDirectory, "launch-failure.png")) }
                 error(
                     "Jarvis did not become the foreground package after launch. " +
