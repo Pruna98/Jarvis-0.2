@@ -67,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import com.google.android.filament.Engine
@@ -642,20 +643,29 @@ private fun JarvisDashboard(
         Color.Black
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-            when (page) {
-                0 -> {
-                    val context = LocalContext.current
-                    ArchiveBrowserDialog(
-                        app = context.applicationContext as JarvisApplication,
-                        initialSection = "DAY",
-                        onDismiss = onArchiveDismiss,
-                        sceneEngine = sceneEngine,
-                        sceneModelLoader = sceneModelLoader
-                    )
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val cameraOffset = (pager.currentPage - page) + pager.currentPageOffsetFraction
+                    rotationY = cameraOffset * 18f
+                    cameraDistance = 24f * density
+                    alpha = 1f - abs(cameraOffset).coerceIn(0f, 1f) * .18f
                 }
-                1 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
-                2 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
-                else -> AnalyticsPage(messages, onRate, sceneEngine, sceneModelLoader)
+            ) {
+                when (page) {
+                    0 -> {
+                        val context = LocalContext.current
+                        ArchiveBrowserDialog(
+                            app = context.applicationContext as JarvisApplication,
+                            initialSection = "DAY",
+                            onDismiss = onArchiveDismiss,
+                            sceneEngine = sceneEngine,
+                            sceneModelLoader = sceneModelLoader
+                        )
+                    }
+                    1 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
+                    2 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
+                    else -> AnalyticsPage(messages, onRate, sceneEngine, sceneModelLoader)
+                }
             }
         }
         if (setupVisible) {
