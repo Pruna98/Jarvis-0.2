@@ -47,5 +47,7 @@ with zipfile.ZipFile(apk) as archive:
     for name in REQUIRED:
         payload = archive.read(name)
         mesh_count, node_count = validate_glb(name, payload)
+        if name.endswith("jarvis_hud_modules.glb") and mesh_count < 5:
+            raise SystemExit("HUD module asset must contain at least five material-separated 3D mesh groups")
         print(f"OK {name}: {len(payload)} bytes, {mesh_count} meshes, {node_count} nodes")
 print(f"APK asset validation passed: {apk.stat().st_size} bytes")

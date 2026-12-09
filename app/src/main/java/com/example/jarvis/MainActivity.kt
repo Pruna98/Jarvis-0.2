@@ -1764,14 +1764,14 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sc
 @Composable
 internal fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
     Surface(
-        color = Color(0xFF06141E),
+        color = Color(0xB806141E),
         shape = RoundedCornerShape(12.dp),
         shadowElevation = 16.dp,
         border = androidx.compose.foundation.BorderStroke(1.35.dp, Cyan.copy(alpha = .9f)),
         modifier = Modifier.fillMaxWidth().height(112.dp).shadow(9.dp, RoundedCornerShape(12.dp))
     ) {
         Column(
-            Modifier.background(Brush.verticalGradient(listOf(Color(0xFF284B58), Color(0xFF0B202B), Color(0xFF030A10))))
+            Modifier.background(Brush.verticalGradient(listOf(Color(0xB8284B58), Color(0xB80B202B), Color(0xB8030A10))))
                 .border(.8.dp, Color.White.copy(alpha=.12f), RoundedCornerShape(12.dp))
                 .padding(7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
