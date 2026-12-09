@@ -218,11 +218,7 @@ jobs:
             sleep 5
             timeout 15s adb exec-out screencap -p > visual-captures/emulator-preflight.png 2>/dev/null || true
             test -s visual-captures/emulator-preflight.png
-            timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --stacktrace || { echo "First instrumentation attempt failed; retrying after Maven/ADB backoff"; sleep 30; timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --refresh-dependencies --stacktrace; } || echo $? > visual-captures/test-status.txt
-            # Preserve host-side JUnit reports even if the emulator disconnects.
-            mkdir -p visual-captures/gradle-test-results visual-captures/gradle-test-reports
-            cp -R app/build/outputs/androidTest-results/connected/debug/. visual-captures/gradle-test-results/ 2>/dev/null || true
-            cp -R app/build/reports/androidTests/connected/debug/. visual-captures/gradle-test-reports/ 2>/dev/null || true
+            status=0; timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --stacktrace > visual-captures/gradle-test-run.log 2>&1 || status=$?; mkdir -p visual-captures/gradle-test-results visual-captures/gradle-test-reports; cp -R app/build/outputs/androidTest-results/connected/debug/. visual-captures/gradle-test-results/ 2>/dev/null || true; cp -R app/build/reports/androidTests/connected/debug/. visual-captures/gradle-test-reports/ 2>/dev/null || true; if grep -q "Received status code 429" visual-captures/gradle-test-run.log; then echo "Maven Central returned HTTP 429; retrying once after backoff"; sleep 30; status=0; timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --refresh-dependencies --stacktrace > visual-captures/gradle-test-retry.log 2>&1 || status=$?; cp -R app/build/outputs/androidTest-results/connected/debug/. visual-captures/gradle-test-results/ 2>/dev/null || true; cp -R app/build/reports/androidTests/connected/debug/. visual-captures/gradle-test-reports/ 2>/dev/null || true; fi; echo "$status" > visual-captures/test-status.txt; tail -n 100 visual-captures/gradle-test-run.log; test "$status" -eq 0
             # Every ADB diagnostic is bounded: a dead emulator must not hold the job until its 30-minute timeout.
             timeout 12s adb logcat -d -v threadtime -t 5000 > visual-captures/emulator-logcat.txt 2>&1 || true
             timeout 12s adb shell dumpsys activity activities > visual-captures/activity-state.txt 2>&1 || true
