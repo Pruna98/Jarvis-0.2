@@ -32,6 +32,8 @@ fun buildConfigString(value: String): String {
 }
 
 
+val jarvisBuildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "local"
+
 android {
     namespace = "com.example.jarvis"
     compileSdk = 36
@@ -48,6 +50,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.5"
+        resValue("string", "app_name", "Джарвис • сборка $jarvisBuildNumber")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     }
