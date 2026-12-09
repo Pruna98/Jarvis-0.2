@@ -117,6 +117,7 @@ jobs:
             app/src/main/assets/models/jarvis_core.glb
             app/src/main/assets/models/jarvis_hologram_android.glb
             app/src/main/assets/models/jarvis_archive_chamber.glb
+            app/src/main/assets/models/jarvis_hud_modules.glb
           )
           for asset in "${expected[@]}"; do
             test -s "$asset"
@@ -172,7 +173,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Jarvis-0.5-standalone-build-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-8.apk
+          path: app/build/outputs/apk/debug/Jarvis-0.5-standalone-build-${{ github.run_number }}-versionCode-9.apk
           if-no-files-found: error
           retention-days: 14
 
