@@ -627,8 +627,8 @@ private fun JarvisDashboard(
     val sceneModelLoader = rememberModelLoader(sceneEngine)
     val pager = rememberPagerState(initialPage = 2, pageCount = { 4 })
     LaunchedEffect(archiveVisible) {
-        if (archiveVisible) pager.animateScrollToPage(0)
-        else if (pager.currentPage == 0) pager.animateScrollToPage(2)
+        if (archiveVisible) pager.animateScrollToPage(1)
+        else if (pager.currentPage == 1) pager.animateScrollToPage(2)
     }
     var pulse by remember { mutableFloatStateOf(0f) }
     var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
@@ -652,7 +652,8 @@ private fun JarvisDashboard(
                 }
             ) {
                 when (page) {
-                    0 -> {
+                    0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
+                    1 -> {
                         val context = LocalContext.current
                         ArchiveBrowserDialog(
                             app = context.applicationContext as JarvisApplication,
@@ -662,7 +663,6 @@ private fun JarvisDashboard(
                             sceneModelLoader = sceneModelLoader
                         )
                     }
-                    1 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
                     2 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
                     else -> AnalyticsPage(messages, onRate, sceneEngine, sceneModelLoader)
                 }
