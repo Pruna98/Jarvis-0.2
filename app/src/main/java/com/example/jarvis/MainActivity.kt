@@ -1209,7 +1209,7 @@ private fun StatusPage(
                                 Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
                             }
                             Row(
-                                Modifier.fillMaxWidth().height(440.dp),
+                                Modifier.fillMaxWidth().height(500.dp),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1422,9 +1422,9 @@ private fun BatteryMetricTile(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text("⚡", color = if (charging) Color(0xFF42E69A) else Muted, fontSize = 18.sp, maxLines = 1)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(percent?.let { "$it%" } ?: "—", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                Text(if (charging) "Зарядка" else "Батарея", color = Muted, fontSize = 8.sp, maxLines = 1, softWrap = false)
+                Text(if (charging) "Зарядка" else "Батарея", color = Muted, fontSize = 8.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
             }
         }
     }
@@ -1645,7 +1645,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sc
                                 AnalyticsMiniPanel("Сильные стороны", strengths.size.toString(), "подтверждено")
                             }
                             Jarvis3DScene(
-                                kind = JarvisSceneKind.ANDROID,
+                                kind = JarvisSceneKind.ANDROID_BUST,
                                 engine = sceneEngine,
                                 modelLoader = sceneModelLoader,
                                 modifier = Modifier.weight(1.2f).fillMaxHeight(),
