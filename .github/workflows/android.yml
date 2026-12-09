@@ -224,7 +224,7 @@ jobs:
             timeout 12s adb shell dumpsys activity activities > visual-captures/activity-state.txt 2>&1 || true
             timeout 12s adb exec-out screencap -p > visual-captures/emulator-final.png 2>/dev/null || true
             timeout 12s adb shell ls -la /sdcard/Download/jarvis-visual-captures > visual-captures/device-capture-list.txt 2>&1 || true
-            timeout 20s adb pull /sdcard/Download/jarvis-visual-captures ./visual-captures/app-captures > visual-captures/adb-pull.txt 2>&1 || true
+            timeout 20s adb pull /sdcard/Android/data/com.example.jarvis/files/visual-captures ./visual-captures/app-captures > visual-captures/adb-pull.txt 2>&1 || true
             echo "--- Host capture files ---"
             find visual-captures -maxdepth 5 -type f -print
             test_status=$(cat visual-captures/test-status.txt 2>/dev/null || echo 0); test "$test_status" -eq 0
