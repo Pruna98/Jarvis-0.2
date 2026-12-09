@@ -625,7 +625,10 @@ private fun JarvisDashboard(
     val sceneEngine = rememberEngine()
     val sceneModelLoader = rememberModelLoader(sceneEngine)
     val pager = rememberPagerState(initialPage = 2, pageCount = { 4 })
-    LaunchedEffect(archiveVisible) { if (archiveVisible) pager.animateScrollToPage(0) }
+    LaunchedEffect(archiveVisible) {
+        if (archiveVisible) pager.animateScrollToPage(0)
+        else if (pager.currentPage == 0) pager.animateScrollToPage(2)
+    }
     var pulse by remember { mutableFloatStateOf(0f) }
     var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
     var archiveCallTab by remember(archiveVisible) { mutableIntStateOf(0) }
@@ -691,6 +694,35 @@ private fun JarvisDashboard(
     }
 }
 
+
+@Composable
+private fun RoomFloorEnvironment(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val horizon = size.height * .76f
+        val centerX = size.width * .5f
+        drawRect(Brush.verticalGradient(
+            0f to Color.Transparent,
+            .68f to Color.Transparent,
+            .82f to Color(0xB8000A10),
+            1f to Color(0xF5000306)
+        ))
+        for (index in -12..12) {
+            val bottomX = centerX + index * size.width / 12f
+            drawLine(Color(0xFF08758A).copy(alpha = .30f),
+                Offset(centerX + (bottomX - centerX) * .035f, horizon),
+                Offset(bottomX, size.height), 1.dp.toPx())
+        }
+        for (index in 1..9) {
+            val progress = index / 9f
+            val y = horizon + (size.height - horizon) * progress * progress
+            drawLine(Color(0xFF08758A).copy(alpha = .25f * progress),
+                Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        }
+        drawLine(Brush.horizontalGradient(listOf(Color.Transparent, Cyan.copy(alpha = .5f), Color.Transparent)),
+            Offset(0f, horizon), Offset(size.width, horizon), 1.dp.toPx())
+    }
+}
+
 @Composable
 internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
@@ -701,6 +733,7 @@ internal fun MainPage(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
         Jarvis3DScene(kind = JarvisSceneKind.CORE, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize(), fallback = { MainBackgroundVisual(pulse, Modifier.fillMaxSize()) })
+        RoomFloorEnvironment(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize()
                 .padding(horizontal = 22.dp)
