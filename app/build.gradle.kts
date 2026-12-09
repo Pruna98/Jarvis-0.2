@@ -43,10 +43,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.jarvis"
+        applicationId = "com.example.jarvis.standalone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
+        versionCode = 1
         versionName = "0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
