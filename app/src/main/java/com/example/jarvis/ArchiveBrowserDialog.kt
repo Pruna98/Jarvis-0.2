@@ -193,6 +193,12 @@ internal fun ArchiveBrowserDialog(
     BoxWithConstraints(Modifier.fillMaxSize().background(ArchiveBackground)) {
         val landscape = maxWidth > maxHeight
         val compact = false
+        Jarvis3DScene(
+            kind = JarvisSceneKind.ARCHIVE,
+            engine = sceneEngine,
+            modelLoader = sceneModelLoader,
+            modifier = Modifier.fillMaxSize()
+        )
         Canvas(Modifier.fillMaxSize()) {
             val horizon = size.height * .83f
             val cx = size.width * .5f

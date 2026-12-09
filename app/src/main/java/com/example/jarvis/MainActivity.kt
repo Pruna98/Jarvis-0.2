@@ -1228,7 +1228,7 @@ private fun StatusPage(
                         Modifier.fillMaxWidth()
                             .shadow(24.dp, RoundedCornerShape(22.dp))
                             .clip(RoundedCornerShape(22.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0xFF142B38), Color(0xFF06131D), Color(0xFF02070C))))
+                            .background(Brush.verticalGradient(listOf(Color(0xB8142B38), Color(0xB806131D), Color(0xB802070C))))
                             .border(1.5.dp, Cyan.copy(alpha = .92f), RoundedCornerShape(22.dp))
                             .padding(8.dp)
                     ) {
@@ -1656,7 +1656,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sc
                     Modifier.fillMaxWidth()
                         .shadow(22.dp, RoundedCornerShape(22.dp))
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF102631), Color(0xFF040C13), Color.Black)))
+                        .background(Brush.verticalGradient(listOf(Color(0xB8102631), Color(0xB8040C13), Color(0xB8000000))))
                         .border(1.5.dp, Cyan.copy(alpha = .9f), RoundedCornerShape(22.dp))
                         .padding(8.dp)
                 ) {
