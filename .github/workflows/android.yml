@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - release/3d-ui-build-8
+      - release/3d-ui-reference-rebuild-595
   pull_request:
     branches:
       - main
