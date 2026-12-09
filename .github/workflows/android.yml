@@ -214,9 +214,11 @@ jobs:
             timeout 20s adb devices -l >> visual-captures/emulator-preflight.txt 2>&1 || true
             timeout 20s adb shell getprop sys.boot_completed >> visual-captures/emulator-preflight.txt 2>&1 || true
             timeout 20s adb shell getprop ro.build.version.sdk >> visual-captures/emulator-preflight.txt 2>&1 || true
+            timeout 15s adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME > visual-captures/launcher-start.txt 2>&1 || true
+            sleep 5
             timeout 15s adb exec-out screencap -p > visual-captures/emulator-preflight.png 2>/dev/null || true
             test -s visual-captures/emulator-preflight.png
-            timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --stacktrace || echo $? > visual-captures/test-status.txt
+            timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --stacktrace || { echo "First instrumentation attempt failed; retrying after Maven/ADB backoff"; sleep 30; timeout 12m gradle :app:connectedDebugAndroidTest --no-build-cache --max-workers=2 --refresh-dependencies --stacktrace; } || echo $? > visual-captures/test-status.txt
             # Preserve host-side JUnit reports even if the emulator disconnects.
             mkdir -p visual-captures/gradle-test-results visual-captures/gradle-test-reports
             cp -R app/build/outputs/androidTest-results/connected/debug/. visual-captures/gradle-test-results/ 2>/dev/null || true
