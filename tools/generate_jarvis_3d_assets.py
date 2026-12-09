@@ -203,35 +203,37 @@ validate_y_up("jarvis_hologram_android", android_y_up, 2.4)
 export("jarvis_hologram_android", android_y_up)
 
 
-# ARCHIVE — open holographic cylinder, upright android and illuminated shelves.
+# ARCHIVE — a futuristic cabinet room with paired day/night storage chests.
+# Geometry is authored Z-up and converted to glTF Y-up below.
 archive = [
-    cylinder(.98, .13, (0, 0, .065), MID, 40),
-    cylinder(.98, .13, (0, 0, 2.635), MID, 40),
-    torus(.91, .035, (0, 0, .15), CYAN, 48, 8),
-    torus(.91, .035, (0, 0, 2.55), CYAN, 48, 8),
-    torus(.82, .018, (0, 0, 1.35), SILVER, 48, 6),
-    cylinder(.58, .10, (0, 0, .22), SILVER, 32),
-    torus(.56, .018, (0, 0, .29), CYAN, 48, 6),
+    # Back wall, side columns, roof and floor frame.
+    box((3.0, .16, 2.9), (0, .82, 1.42), DEEP),
+    box((.16, .72, 2.9), (-1.42, .38, 1.42), MID),
+    box((.16, .72, 2.9), (1.42, .38, 1.42), MID),
+    box((3.0, .72, .12), (0, .38, .08), MID),
+    box((3.0, .72, .12), (0, .38, 2.78), MID),
+    # Luminous vertical rails and floor platform.
+    box((.025, .04, 2.55), (-1.30, .27, 1.42), CYAN),
+    box((.025, .04, 2.55), (1.30, .27, 1.42), CYAN),
+    box((2.72, .06, .035), (0, .22, .18), CYAN),
+    box((2.72, .06, .035), (0, .22, 2.66), CYAN),
 ]
-# Transparent-looking support rails instead of an opaque cylinder wall.
-for index in range(8):
-    angle = 2 * math.pi * index / 8
-    x, z = .86 * math.cos(angle), .86 * math.sin(angle)
-    archive.append(cylinder(.012, 2.36, (x, z, 1.35), CYAN, 8))
-
-for height in (.72, 1.35, 1.98):
-    archive.append(torus(.84, .018, (0, 0, height), CYAN, 48, 6))
-    for index in range(8):
-        angle = 2 * math.pi * index / 8
-        x, y = .82 * math.cos(angle), .82 * math.sin(angle)
-        archive.append(box((.16, .06, .08), (x, y, height + .07), GOLD if height < 1.0 else CYAN))
-
-archive_android = copy.deepcopy(android_meshes)
-for mesh in archive_android:
-    mesh.apply_scale(.82)
-    mesh.apply_translation((0, 0, .24))
-archive.extend(archive_android)
-
+# Three illuminated shelves, each with a gold day cabinet and cyan night cabinet.
+for height in (.58, 1.35, 2.12):
+    archive.append(box((2.62, .62, .075), (0, .02, height), SILVER))
+    archive.append(box((2.62, .035, .035), (0, -.30, height + .055), CYAN))
+    for side, color in ((-.68, GOLD), (.68, CYAN)):
+        # Cabinet body and front door panel.
+        archive.append(box((.88, .48, .43), (side, -.12, height + .30), MID))
+        archive.append(box((.78, .045, .34), (side, -.37, height + .30), color))
+        archive.append(box((.22, .035, .055), (side, -.405, height + .50), color))
+        archive.append(box((.16, .045, .035), (side, -.41, height + .14), SILVER))
+        archive.append(box((.09, .035, .035), (side, -.43, height + .30), WHITE))
+# Header and base accents.
+archive.extend([
+    box((1.45, .05, .09), (0, -.02, 2.82), CYAN),
+    box((1.45, .05, .09), (0, -.02, .04), GOLD),
+])
 archive_y_up = orient_z_up_to_y_up(archive)
 validate_y_up("jarvis_archive_chamber", archive_y_up, 2.5)
 export("jarvis_archive_chamber", archive_y_up)
