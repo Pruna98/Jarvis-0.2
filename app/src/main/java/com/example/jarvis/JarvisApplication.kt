@@ -12,7 +12,6 @@ import com.example.jarvis.database.ArchiveSettingsStore
 import com.example.jarvis.core.JarvisEngine
 import com.example.jarvis.core.CoordinatorAuthority
 import com.example.jarvis.pairing.PairingManager
-import com.example.jarvis.updater.ApkInstaller
 import com.example.jarvis.updater.SelfUpgradeManager
 import com.example.jarvis.updater.UpdateVerifier
 import com.example.jarvis.voice.LocalTts
@@ -68,9 +67,6 @@ class JarvisApplication : Application() {
     lateinit var updateVerifier: UpdateVerifier
         private set
 
-    lateinit var apkInstaller: ApkInstaller
-        private set
-
     override fun onCreate() {
         super.onCreate()
 
@@ -116,7 +112,6 @@ class JarvisApplication : Application() {
 
         selfUpgradeManager = SelfUpgradeManager(repository)
         updateVerifier = UpdateVerifier(this)
-        apkInstaller = ApkInstaller(this)
 
         // If the device/app process was interrupted during night mode, resume
         // unfinished local batches on the next app process start.
