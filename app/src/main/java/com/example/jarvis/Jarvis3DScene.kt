@@ -14,6 +14,8 @@ import io.github.sceneview.SurfaceType
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.math.Position
 
 internal enum class JarvisSceneKind(val assetPath: String, val scale: Float) {
     CORE("models/jarvis_core.glb", 2.45f),
@@ -34,6 +36,15 @@ internal fun Jarvis3DScene(
     fallback: @Composable () -> Unit = {}
 ) {
     val model = rememberModelInstance(modelLoader, kind.assetPath)
+    val cameraDistance = when (kind) {
+        JarvisSceneKind.CORE -> 3.4f
+        JarvisSceneKind.ANDROID -> 3.8f
+        JarvisSceneKind.ARCHIVE -> 4.4f
+    }
+    val cameraNode = rememberCameraNode(engine) {
+        position = Position(x = 0f, y = 0.12f, z = cameraDistance)
+        lookAt(Position(0f, 0f, 0f))
+    }
     Box(
         modifier.background(
             Brush.verticalGradient(
@@ -45,7 +56,9 @@ internal fun Jarvis3DScene(
             modifier = Modifier.fillMaxSize(),
             surfaceType = SurfaceType.TextureSurface,
             engine = engine,
-            modelLoader = modelLoader
+            modelLoader = modelLoader,
+            cameraNode = cameraNode,
+            cameraManipulator = null
         ) {
             model?.let {
                 ModelNode(
