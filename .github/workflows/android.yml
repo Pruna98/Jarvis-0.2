@@ -2,13 +2,14 @@
 name: Jarvis 0.5 Android Build
 
 concurrency:
-  group: jarvis-android-main
+  group: jarvis-android-${{ github.ref }}
   cancel-in-progress: true
 
 on:
   push:
     branches:
       - main
+      - feature/jarvis-05-ecc-adaptation
   pull_request:
     branches:
       - main
@@ -39,7 +40,7 @@ jobs:
       - name: Check Gradle installation
         run: gradle --version
 
-      - name: Run isolated News Core tests
+      - name: Run News Intelligence core tests
         run: gradle :news-core:test --no-build-cache --rerun-tasks --stacktrace
 
       - name: Run coordinator unit tests
@@ -56,6 +57,28 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Write verified build evidence
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p app/build/outputs/evidence
+          cat > app/build/outputs/evidence/build-evidence.json <<EOF
+          {
+            "commitSha": "${GITHUB_SHA}",
+            "workflowRunUrl": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
+            "unitTestsPassed": true,
+            "apkBuildPassed": true
+          }
+          EOF
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-0.5-build-evidence
+          path: app/build/outputs/evidence/build-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Render Compose visual previews (host-side, no emulator)
         run: gradle :app:updateDebugScreenshotTest --no-build-cache --rerun-tasks --stacktrace
 
@@ -66,3 +89,4 @@ jobs:
           path: app/src/screenshotTestDebug/reference/
           if-no-files-found: error
           retention-days: 14
+

@@ -6,18 +6,20 @@ import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.example.jarvis.security.NetworkSecurityGateway
 import java.util.concurrent.Executors
 
 /**
  * Один владелец LiteRT-LM Engine/Conversation.
  * Модели переключаются последовательно, чтобы не держать E2B и E4B в RAM одновременно.
  */
-class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
+class GemmaLocalModelEngine(context: Context, networkGateway: NetworkSecurityGateway) : LocalModelEngine {
     private val appContext = context.applicationContext
-    private val modelStore = GemmaModelStore(appContext)
+    private val modelStore = GemmaModelStore(appContext, networkGateway)
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "jarvis-litert-owner").apply { priority = Thread.NORM_PRIORITY }
     }
@@ -81,6 +83,10 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
                     lastError = "LiteRT-LM завершил генерацию без текстового ответа."
                     null
                 }
+            } catch (error: CancellationException) {
+                // Stop native generation before propagating coroutine cancellation.
+                try { conversation?.cancelProcess() } catch (_: Exception) {}
+                throw error
             } catch (error: Exception) {
                 lastError = error.message ?: error.javaClass.simpleName
                 closeCurrent()
@@ -130,6 +136,16 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
         return memory.availMem >= 4L * 1024L * 1024L * 1024L && !memory.lowMemory
     }
 
+    private fun hasCpuMemoryHeadroom(variant: GemmaVariant): Boolean {
+        val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        // Google reports about 1.7 GB peak CPU RAM for E2B and 3.3 GB for E4B.
+        // Keep additional headroom for Android, the app and native runtime buffers.
+        val requiredBytes = if (variant == GemmaVariant.E4B) 5L else 3L
+        return memory.availMem >= requiredBytes * 1024L * 1024L * 1024L && !memory.lowMemory
+    }
+
     private fun ensureLoaded(variant: GemmaVariant, file: File) {
         if (loadedVariant == variant && engine != null && conversation != null) return
         closeCurrent()
@@ -140,16 +156,24 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
             cacheDir = appContext.cacheDir.absolutePath
         )
         val gpuCandidate = Engine(config)
+        var gpuInitialized = false
         try {
             gpuCandidate.initialize()
+            gpuInitialized = true
             val gpuConversation = gpuCandidate.createConversation()
             engine = gpuCandidate
             conversation = gpuConversation
             loadedVariant = variant
             lastError = null
         } catch (gpuError: Exception) {
-            try { gpuCandidate.close() } catch (_: Exception) {}
+            if (gpuInitialized) {
+                try { gpuCandidate.close() } catch (_: Exception) {}
+            }
             // GPU backend may not be available on a given firmware. Retry once on CPU.
+            if (!hasCpuMemoryHeadroom(variant)) {
+                lastError = "GPU недоступен; запуск ${variant.title} на CPU отменён из-за недостаточного запаса RAM."
+                throw IllegalStateException(lastError!!)
+            }
             val cpuCandidate = Engine(
                 EngineConfig(
                     modelPath = file.absolutePath,
@@ -157,15 +181,19 @@ class GemmaLocalModelEngine(context: Context) : LocalModelEngine {
                     cacheDir = appContext.cacheDir.absolutePath
                 )
             )
+            var cpuInitialized = false
             try {
                 cpuCandidate.initialize()
+                cpuInitialized = true
                 val cpuConversation = cpuCandidate.createConversation()
                 engine = cpuCandidate
                 conversation = cpuConversation
                 loadedVariant = variant
                 lastError = "GPU недоступен; используется CPU."
             } catch (cpuError: Exception) {
-                try { cpuCandidate.close() } catch (_: Exception) {}
+                if (cpuInitialized) {
+                    try { cpuCandidate.close() } catch (_: Exception) {}
+                }
                 lastError = "GPU: ${gpuError.message}; CPU: ${cpuError.message}"
                 throw cpuError
             }

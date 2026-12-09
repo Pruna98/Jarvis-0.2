@@ -5,9 +5,15 @@ import com.example.jarvis.ai.LlmClient
 import com.example.jarvis.ai.LlmMessage
 import com.example.jarvis.ai.CloudModel
 import com.example.jarvis.ai.LocalModelEngine
+import com.example.jarvis.development.JarvisDevelopmentQualityGate
+import com.example.jarvis.development.PatchCandidate
+import com.example.jarvis.development.JarvisAgentRegistry
+import com.example.jarvis.learning.InstinctLearningPolicy
+import com.example.jarvis.learning.RatedExperience
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -67,12 +73,24 @@ class JarvisEngine(
                     val answer = if (latest == null) {
                         "Пока нет сценария, ожидающего вашей оценки. Сначала поставьте мне задачу."
                     } else {
+                        val feedbackNote = input.substringAfter(' ', "").trim()
                         repository.rateScenarioExperience(
                             id = latest.id,
                             successful = rating >= 4,
                             rating = rating,
-                            note = input.substringAfter(' ', "").trim()
+                            note = feedbackNote
                         )
+                        if (rating >= 4) {
+                            val learningSamples = experiences.map { item ->
+                                RatedExperience(item.goalKey, item.goal, item.summary, item.userRating, item.successful, item.resultNote)
+                            } + RatedExperience(latest.goalKey, latest.goal, latest.summary, rating, true, feedbackNote)
+                            InstinctLearningPolicy.propose(learningSamples)?.let { draft ->
+                                // Never replace an existing user-created or previously reviewed skill.
+                                if (repository.getSkillByName(draft.name) == null) {
+                                    repository.addSkill(draft.name, draft.description, draft.prompt, enabled = false)
+                                }
+                            }
+                        }
                         when {
                             rating >= 4 -> "Благодарю. Сохранил этот сценарий как положительный опыт и учту его при следующих похожих задачах."
                             rating <= 2 -> "Понял. Отметил сценарий как неудачный. Не буду считать его проверенным решением."
@@ -97,6 +115,8 @@ class JarvisEngine(
                 repository.rememberInteraction("assistant", response.message)
                 repository.recordAuditEvent(taskId, "task_answered", "jarvis", response.message, true)
                 response
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 val detail = error.message ?: error.javaClass.simpleName
                 runCatching {
@@ -168,63 +188,55 @@ class JarvisEngine(
                 answer != null
             )
             answer
-        } catch (error: Exception) {
+        } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
             repository.recordAuditEvent(taskId, "model_failed", "gemma-local", error.message ?: error.javaClass.simpleName, false)
             null
         }
         val available = llmClient.enabledCloudModels()
         val selected = if (allowCloudModels) chooseCloudModels(currentGoal, available, localAnswer == null) else emptyList()
         val cloudPrompt = listOf(
-            LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения."),
-            LlmMessage("user", currentGoal)
+            LlmMessage("system", systemPrompt + "\nВерните структурированный JSON-план. Не добавляйте историю или личные сведения.", com.example.jarvis.security.OutboundDataClass.SYSTEM_INSTRUCTION),
+            LlmMessage("user", currentGoal, com.example.jarvis.security.OutboundDataClass.TASK_TEXT)
         )
         val attemptedModels = mutableListOf<CloudModel>()
         val cloudErrors = mutableListOf<String>()
         val cloudAnswers = mutableListOf<Pair<CloudModel, String>>()
-        val primaryModels = selected.take(2)
-
-        if (primaryModels.isNotEmpty()) {
-            val primaryResults = coroutineScope {
-                primaryModels.map { model -> async {
-                    val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
-                    try {
-                        authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
-                        check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
-                        repository.recordAuditEvent(
-                            taskId, "model_invoked", moduleId,
-                            "Отправлена только текущая формулировка задачи; архив и память не передавались."
-                        )
-                        val answer = llmClient.ask(model, cloudPrompt)
-                        if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
-                        repository.recordAuditEvent(
-                            taskId, "model_response_received", moduleId,
-                            "Получен ответ облачной модели: ${answer.length} символов.",
-                            true
-                        )
-                        model to answer
-                    } catch (error: Exception) {
-                        repository.recordAuditEvent(
-                            taskId, "model_failed", moduleId,
-                            error.message ?: error.javaClass.simpleName, false
-                        )
-                        model to ("ОШИБКА: " + (error.message ?: error.javaClass.simpleName))
-                    }
-                } }.awaitAll()
-            }
-            attemptedModels.addAll(primaryModels)
-            primaryResults.forEach { (model, answer) ->
-                if (answer.startsWith("ОШИБКА:")) {
-                    cloudErrors += model.name + ": " + answer.removePrefix("ОШИБКА:").trim()
-                } else {
-                    cloudAnswers.add(model to answer)
-                }
+        // One provider at a time: coordinator chooses the first suitable provider and only
+        // falls back when it fails. This avoids duplicate requests and unnecessary API costs.
+        val primaryModels = selected.take(1)
+        for (model in primaryModels) {
+            attemptedModels += model
+            val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
+            try {
+                authority.grantToModule(moduleId, taskId, setOf(CoordinatorCapability.CLOUD_REASONING))
+                check(authority.isAllowed(moduleId, taskId, CoordinatorCapability.CLOUD_REASONING))
+                repository.recordAuditEvent(
+                    taskId, "model_invoked", moduleId,
+                    "Отправлена только текущая формулировка задачи; архив и память не передавались."
+                )
+                val answer = llmClient.ask(model, cloudPrompt, taskId, moduleId, authority)
+                if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
+                repository.recordAuditEvent(
+                    taskId, "model_response_received", moduleId,
+                    "Получен ответ облачной модели: ${answer.length} символов.",
+                    true
+                )
+                cloudAnswers.add(model to answer)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val detail = error.message ?: error.javaClass.simpleName
+                cloudErrors += model.name + ": " + detail
+                repository.recordAuditEvent(taskId, "model_failed", moduleId, detail, false)
             }
         }
 
-        // If both initial providers fail, try the remaining enabled providers one by one.
+        // Remaining enabled providers are tried sequentially only after the selected provider fails.
         // Voice input never reaches this block with allowCloudModels=true.
         if (allowCloudModels && selected.isNotEmpty() && cloudAnswers.isEmpty()) {
-            val fallbackCandidates = (selected.drop(2) + available.filterNot { it in selected }).distinct()
+            val fallbackCandidates = (selected.drop(1) + available.filterNot { it in selected }).distinct()
             for (model in fallbackCandidates) {
                 attemptedModels += model
                 val moduleId = "cloud-${model.name.lowercase(Locale.ROOT)}"
@@ -235,7 +247,7 @@ class JarvisEngine(
                         taskId, "model_invoked", moduleId,
                         "Резервная попытка: передана только текущая формулировка задачи; архив и память не передавались."
                     )
-                    val answer = llmClient.ask(model, cloudPrompt)
+                    val answer = llmClient.ask(model, cloudPrompt, taskId, moduleId, authority)
                     if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ.")
                     repository.recordAuditEvent(
                         taskId, "model_response_received", moduleId,
@@ -244,7 +256,9 @@ class JarvisEngine(
                     )
                     cloudAnswers.add(model to answer)
                     break
-                } catch (error: Exception) {
+                } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
                     val detail = error.message ?: error.javaClass.simpleName
                     cloudErrors += model.name + ": " + detail
                     repository.recordAuditEvent(taskId, "model_failed", moduleId, detail, false)
@@ -266,7 +280,7 @@ class JarvisEngine(
                     Сохраните безопасные действия только если они конкретны и соответствуют разрешённым типам.
                     Верните только JSON с полями message, actions, alternatives.
                 """.trimIndent() + "\n" + comparison
-                try { localModel.generate(judgePrompt) ?: localAnswer } catch (_: Exception) { localAnswer }
+                try { localModel.generate(judgePrompt) ?: localAnswer } catch (error: CancellationException) { throw error } catch (_: Exception) { localAnswer }
             }
             localAnswer != null -> localAnswer
             cloudAnswers.isNotEmpty() -> cloudAnswers.first().second
@@ -356,8 +370,10 @@ class JarvisEngine(
         val maxAttempts = 3
         val execution = TaskOrchestrator.execute(specs, maxAttempts = maxAttempts) { subtask, attempt ->
             val prompt = listOf(
-                LlmMessage("system", "Вы исполнитель одной подзадачи Джарвиса. Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."),
-                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}")
+                LlmMessage("system", JarvisAgentRegistry.forTask(subtask.description).let { profile ->
+                    "Вы исполнитель одной подзадачи Джарвиса. Специализация: ${profile.role}. ${profile.instruction} Выполните только указанную часть. Не выполняйте действия на устройстве. Не запрашивайте и не выдумывайте доступ к архиву или файлам. Верните конкретный результат, факты и ограничения."
+                }, com.example.jarvis.security.OutboundDataClass.SYSTEM_INSTRUCTION),
+                LlmMessage("user", "ОБЩАЯ ЦЕЛЬ: $originalGoal\nВАША ПОДЗАДАЧА: ${subtask.description}", com.example.jarvis.security.OutboundDataClass.TASK_TEXT)
             )
             // Coordinator selects a primary provider and one independent fallback.
             // A retry never reuses a failed cloud provider when another is enabled.
@@ -392,7 +408,7 @@ class JarvisEngine(
                 "Подзадача ${subtask.id}, попытка $attempt из $maxAttempts.")
             try {
                 val answer = if (model != null) {
-                    llmClient.ask(model, prompt)
+                    llmClient.ask(model, prompt, taskId, moduleId, authority)
                 } else {
                     localInferenceGate.withPermit {
                         localModel.generate(prompt.joinToString("\n") { it.content })
@@ -402,6 +418,8 @@ class JarvisEngine(
                 repository.recordAuditEvent(taskId, "subtask_completed", moduleId,
                     "Подзадача ${subtask.id} завершена.", true)
                 answer
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 repository.recordAuditEvent(taskId, "subtask_attempt_failed", moduleId,
                     "Подзадача ${subtask.id}, попытка $attempt: ${error.message ?: error.javaClass.simpleName}", false)
@@ -418,7 +436,7 @@ class JarvisEngine(
             Устраните противоречия, не выдавайте предположения за факты. Сохраните исходные безопасные действия из плана.
             Верните только JSON с полями message, actions, alternatives.
         """.trimIndent() + "\nИСХОДНАЯ ЦЕЛЬ: $originalGoal\nПЕРВИЧАЛЬНЫЙ ПЛАН: ${plan.optString("message")}\nРЕЗУЛЬТАТЫ:\n$resultsText"
-        val synthesized = try { localModel.generate(synthesisPrompt) } catch (_: Exception) { null }
+        val synthesized = try { localModel.generate(synthesisPrompt) } catch (error: CancellationException) { throw error } catch (_: Exception) { null }
         val fallback = JSONObject()
             .put("message", plan.optString("message") + "\n\nРезультаты выполнения частей:\n" + resultsText)
             .put("actions", plan.optJSONArray("actions") ?: JSONArray())
@@ -527,7 +545,9 @@ class JarvisEngine(
             val result = performApprovedAction(action)
             repository.recordAuditEvent(taskId, "action_execution_finished", "coordinator", "$actionType; actionId=$actionId; result=" + result.take(240), true)
             result
-        } catch (error: Exception) {
+        } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
             val detail = error.message ?: error.javaClass.simpleName
             repository.recordAuditEvent(taskId, "action_execution_failed", "coordinator", "$actionType; actionId=$actionId; error=" + detail.take(240), false)
             "Действие завершилось ошибкой: $detail"
@@ -577,29 +597,44 @@ class JarvisEngine(
                     "Навык «${action.name}» сохранён и отключён. Его можно проверить и включить отдельно."
                 }
                 is JarvisAction.PrepareUpgrade -> {
-                    val error = validatePatchFiles(action.patchFilesJson)
-                    if (error != null) return@withContext error
-                    repository.addUpgrade(action.title, action.description, action.patchFilesJson)
-                    "Обновление подготовлено и сохранено как заявка. Файлы приложения не изменялись и APK не устанавливался."
+                    val validation = validatePatchFiles(action.patchFilesJson)
+                    if (!validation.accepted) return@withContext validation.message
+                    val description = action.description.take(1500) + "\n\nПроверка качества:\n" + validation.message
+                    repository.addUpgrade(action.title, description, action.patchFilesJson, validation.status)
+                    "Патч сохранён как черновик со статусом ${validation.status}. ${validation.message} Файлы приложения не изменялись; для выпуска нужны проверка и успешная сборка."
                 }
             }
         }
 
-    private fun validatePatchFiles(patchFilesJson: String): String? {
-        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) return "Патч не сохранён. Размер набора превышает лимит ${MAX_PATCH_JSON_LENGTH} символов."
+    private data class PatchValidation(val accepted: Boolean, val status: String, val message: String)
+
+    private fun validatePatchFiles(patchFilesJson: String): PatchValidation {
+        if (patchFilesJson.length > MAX_PATCH_JSON_LENGTH) return PatchValidation(false, "REJECTED", "Размер набора патчей превышает лимит.")
         val files = try { JSONArray(patchFilesJson) } catch (_: Exception) {
-            return "Патч не сохранён. Формат JSON некорректен."
+            return PatchValidation(false, "REJECTED", "Формат JSON патча некорректен.")
         }
-        if (files.length() > MAX_PATCH_FILES) return "В одном обновлении допускается не более $MAX_PATCH_FILES файлов."
+        if (files.length() > MAX_PATCH_FILES) return PatchValidation(false, "REJECTED", "Превышен лимит файлов в патче.")
+        val candidates = mutableListOf<PatchCandidate>()
         for (index in 0 until files.length()) {
-            val item = files.optJSONObject(index) ?: return "Патч не сохранён. Запись №${index + 1} имеет неверный формат."
+            val item = files.optJSONObject(index) ?: return PatchValidation(false, "REJECTED", "Неверная запись патча №${index + 1}.")
             val path = item.optString("path")
             val content = item.optString("content")
-            if (!isSafeRelativePath(path)) return "Недопустимый путь файла: $path"
-            if (content.length > MAX_PATCH_CONTENT_LENGTH) return "Содержимое файла слишком большое: $path"
-            if (item.length() != 2) return "Патч может содержать только поля path и content."
+            if (item.length() != 2 || !isSafeRelativePath(path) || content.length > MAX_PATCH_CONTENT_LENGTH)
+                return PatchValidation(false, "REJECTED", "Недопустимая структура или содержимое файла: $path")
+            candidates += PatchCandidate(path, content)
         }
-        return null
+        val report = JarvisDevelopmentQualityGate.evaluate(candidates)
+        val integrity = report.checks[0]
+        if (integrity.status != com.example.jarvis.development.GateStatus.PASSED)
+            return PatchValidation(false, "REJECTED", "Этап 1 отклонил патч: " + integrity.details.joinToString("; "))
+        val compatibility = report.checks[1]
+        if (compatibility.status == com.example.jarvis.development.GateStatus.REJECTED)
+            return PatchValidation(false, "REJECTED", "Этап 2 отклонил патч: " + compatibility.details.joinToString("; "))
+        val status = if (compatibility.status == com.example.jarvis.development.GateStatus.REVIEW_REQUIRED) "REVIEW_REQUIRED" else "WAITING_FOR_CI"
+        val reportText = report.checks.joinToString("\n") { check ->
+            "Этап ${check.stage} — ${check.name}: ${check.status}. " + check.details.joinToString("; ")
+        }
+        return PatchValidation(true, status, reportText)
     }
 
     private fun isSafeRelativePath(path: String): Boolean {

@@ -283,12 +283,16 @@ class JarvisRepository(
         dao.insertSkill(SkillEntity(name = name, description = description, prompt = prompt, enabled = enabled))
     suspend fun getEnabledSkills(): List<SkillEntity> = dao.getEnabledSkills()
     suspend fun getSkillById(id: Long): SkillEntity? = dao.getSkillById(id)
+    suspend fun getSkillByName(name: String): SkillEntity? = dao.getSkillByName(name)
     suspend fun setSkillEnabled(id: Long, enabled: Boolean) = dao.setSkillEnabled(id, enabled)
     suspend fun deleteSkill(id: Long) = dao.deleteSkill(id)
 
     fun observeUpgrades(): Flow<List<UpgradeEntity>> = dao.observeUpgrades()
-    suspend fun addUpgrade(title: String, description: String, patchFilesJson: String = "[]"): Long =
-        dao.insertUpgrade(UpgradeEntity(title = title, description = description, patchFilesJson = patchFilesJson))
+    suspend fun addUpgrade(
+        title: String, description: String, patchFilesJson: String = "[]", status: String = "PENDING"
+    ): Long = dao.insertUpgrade(
+        UpgradeEntity(title = title, description = description, patchFilesJson = patchFilesJson, status = status)
+    )
     suspend fun getUpgradeById(id: Long): UpgradeEntity? = dao.getUpgradeById(id)
     suspend fun updateUpgradeStatus(id: Long, status: String) = dao.updateUpgradeStatus(id, status)
     suspend fun deleteUpgrade(id: Long) = dao.deleteUpgrade(id)

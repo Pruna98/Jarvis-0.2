@@ -4,6 +4,7 @@ package com.example.jarvis
 import android.app.Application
 import com.example.jarvis.ai.LlmClient
 import com.example.jarvis.ai.GemmaLocalModelEngine
+import com.example.jarvis.security.NetworkSecurityGateway
 import com.example.jarvis.apps.AppAccessRepository
 import com.example.jarvis.database.JarvisDatabase
 import com.example.jarvis.database.JarvisRepository
@@ -11,7 +12,6 @@ import com.example.jarvis.database.ArchiveSettingsStore
 import com.example.jarvis.core.JarvisEngine
 import com.example.jarvis.core.CoordinatorAuthority
 import com.example.jarvis.pairing.PairingManager
-import com.example.jarvis.updater.ApkInstaller
 import com.example.jarvis.updater.SelfUpgradeManager
 import com.example.jarvis.updater.UpdateVerifier
 import com.example.jarvis.voice.LocalTts
@@ -35,6 +35,9 @@ class JarvisApplication : Application() {
         private set
 
     lateinit var archiveSettings: ArchiveSettingsStore
+        private set
+
+    lateinit var networkSecurityGateway: NetworkSecurityGateway
         private set
 
     lateinit var llmClient: LlmClient
@@ -64,9 +67,6 @@ class JarvisApplication : Application() {
     lateinit var updateVerifier: UpdateVerifier
         private set
 
-    lateinit var apkInstaller: ApkInstaller
-        private set
-
     override fun onCreate() {
         super.onCreate()
 
@@ -83,8 +83,19 @@ class JarvisApplication : Application() {
             if (cutoff != null) runCatching { repository.compactArchive(cutoff) }
         }
 
-        llmClient = LlmClient(this)
-        localModel = GemmaLocalModelEngine(this)
+        networkSecurityGateway = NetworkSecurityGateway { taskId, detail, allowed ->
+            backgroundScope.launch {
+                repository.recordAuditEvent(
+                    taskId = taskId,
+                    eventType = "network_request",
+                    actor = "network-security-gateway",
+                    detail = detail,
+                    success = allowed
+                )
+            }
+        }
+        llmClient = LlmClient(this, networkSecurityGateway)
+        localModel = GemmaLocalModelEngine(this, networkSecurityGateway)
 
         appAccessRepository = AppAccessRepository(this)
 
@@ -101,7 +112,6 @@ class JarvisApplication : Application() {
 
         selfUpgradeManager = SelfUpgradeManager(repository)
         updateVerifier = UpdateVerifier(this)
-        apkInstaller = ApkInstaller(this)
 
         // If the device/app process was interrupted during night mode, resume
         // unfinished local batches on the next app process start.

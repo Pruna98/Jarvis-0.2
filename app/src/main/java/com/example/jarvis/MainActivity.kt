@@ -90,7 +90,6 @@ class MainActivity : ComponentActivity() {
     private var diagnosticsText by mutableStateOf("Диагностика ещё не запускалась.")
     private var diagnosticsRunning by mutableStateOf(false)
     private var startupVoiceCheckDone = false
-    private var callLogSyncRunning = false
     private val voicePreferences by lazy { getSharedPreferences("jarvis_voice_preferences", MODE_PRIVATE) }
 
     private val microphonePermissionLauncher =
@@ -106,21 +105,6 @@ class MainActivity : ComponentActivity() {
             notificationsGranted = granted
             auditPermissionResult(Manifest.permission.POST_NOTIFICATIONS, granted)
             setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
-        }
-
-    private val extendedPermissionsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            results.forEach { (permission, granted) -> auditPermissionResult(permission, granted) }
-            refreshReadiness()
-            syncCallLogArchive()
-            val denied = results.filterValues { granted -> !granted }.keys
-            if (denied.isNotEmpty()) {
-                chatMessages.add(ChatMessage("Джарвис", "Некоторые дополнительные разрешения не выданы: " +
-                    denied.joinToString { permission -> permission.substringAfterLast('.') } +
-                    ". Основной интерфейс остаётся доступен; соответствующие функции будут ограничены."))
-            } else {
-                chatMessages.add(ChatMessage("Джарвис", "Дополнительные разрешения получены."))
-            }
         }
 
     private val voiceResponseReceiver = object : android.content.BroadcastReceiver() {
@@ -173,7 +157,6 @@ class MainActivity : ComponentActivity() {
                     onRequestNotifications = { requestNotificationPermission() },
                     onOpenAccessibility = { openAccessibilitySettings() },
                     accessibilitySetupStep = accessibilitySetupStep,
-                    onRequestExtendedPermissions = { requestExtendedPermissions() },
                     onRequestAllFiles = { openAllFilesAccessSettings() },
                     onRefresh = { refreshReadiness() },
                     diagnosticsText = diagnosticsText,
@@ -248,7 +231,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         refreshReadiness()
-        syncCallLogArchive()
         val voiceFilter = IntentFilter().apply {
             addAction(JarvisVoiceService.ACTION_RESPONSE)
             addAction(JarvisVoiceService.ACTION_OPEN_ARCHIVE)
@@ -305,41 +287,6 @@ class MainActivity : ComponentActivity() {
                 diagnosticsText = results.joinToString("\n")
             } finally {
                 diagnosticsRunning = false
-            }
-        }
-    }
-
-    private fun syncCallLogArchive() {
-        if (callLogSyncRunning ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED
-        ) return
-        callLogSyncRunning = true
-        lifecycleScope.launch {
-            try {
-                val imported = CallLogArchiveSync(this@MainActivity, jarvis.repository).sync()
-                if (imported > 0) {
-                    jarvis.repository.recordAuditEvent(
-                        taskId = "call-log-sync-${System.currentTimeMillis()}",
-                        eventType = "CALL_LOG_ARCHIVE_SYNC_COMPLETED",
-                        actor = "Jarvis",
-                        detail = "В локальный архив добавлено записей: $imported. Содержимое звонков в журнал не записывается.",
-                        success = true
-                    )
-                    chatMessages.add(ChatMessage("Джарвис", "В локальный архив звонков добавлено записей: $imported."))
-                }
-            } catch (error: Exception) {
-                chatMessages.add(ChatMessage("Джарвис", "Не удалось обновить архив звонков: ${error.message ?: error.javaClass.simpleName}"))
-                runCatching {
-                    jarvis.repository.recordAuditEvent(
-                        taskId = "call-log-sync-error-${System.currentTimeMillis()}",
-                        eventType = "CALL_LOG_SYNC_FAILED",
-                        actor = "Jarvis",
-                        detail = error.message ?: error.javaClass.simpleName,
-                        success = false
-                    )
-                }
-            } finally {
-                callLogSyncRunning = false
             }
         }
     }
@@ -431,35 +378,6 @@ class MainActivity : ComponentActivity() {
             }
         } catch (_: Exception) {
             chatMessages.add(ChatMessage("Джарвис", "Не удалось открыть системные настройки. Откройте настройки Android вручную: Приложения → Джарвис."))
-        }
-    }
-
-    private fun requestExtendedPermissions() {
-        val permissions = mutableListOf(
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.READ_CALL_LOG,
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.READ_PHONE_NUMBERS
-        )
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions += listOf(
-                Manifest.permission.READ_MEDIA_AUDIO,
-                Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_IMAGES
-            )
-            if (Build.VERSION.SDK_INT >= 34) {
-                permissions += Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-            }
-        } else {
-            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        val missing = permissions.distinct().filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isEmpty()) {
-            chatMessages.add(ChatMessage("Джарвис", "Все запрошенные дополнительные разрешения уже выданы."))
-        } else {
-            extendedPermissionsLauncher.launch(missing.toTypedArray())
         }
     }
 
@@ -602,7 +520,6 @@ private fun JarvisDashboard(
     onRequestMic: () -> Unit,
     onRequestNotifications: () -> Unit,
     onOpenAccessibility: () -> Unit,
-    onRequestExtendedPermissions: () -> Unit,
     onRequestAllFiles: () -> Unit,
     onRefresh: () -> Unit,
     onVoiceToggle: () -> Unit,
@@ -630,7 +547,7 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
+                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend)
                 else -> AnalyticsPage(messages, onRate)
             }
@@ -674,7 +591,6 @@ private fun JarvisDashboard(
                         TextButton(onClick = onOpenAccessibility) {
                             Text(if (accessibilitySetupStep == 1) "Перейти к специальным возможностям" else "Шаг 1: настройки приложения Джарвис")
                         }
-                        TextButton(onClick = onRequestExtendedPermissions) { Text("Запросить контакты, журнал звонков и медиаданные") }
                         TextButton(onClick = onRequestAllFiles) { Text("Открыть настройку доступа ко всем файлам") }
                     }
                 },
@@ -1072,12 +988,13 @@ private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
 private fun StatusPage(
     mic: Boolean, notifications: Boolean, accessibility: Boolean, voice: Boolean, modelPerformance: String,
     refresh: () -> Unit, requestMic: () -> Unit, requestNotifications: () -> Unit, openAccessibility: () -> Unit,
-    requestExtendedPermissions: () -> Unit, requestAllFiles: () -> Unit,
+    requestAllFiles: () -> Unit,
     diagnosticsText: String, diagnosticsRunning: Boolean, onRunDiagnostics: () -> Unit
 ) {
     val context = LocalContext.current
+    val app = context.applicationContext as JarvisApplication
     val monitor = remember { DeviceStateMonitor(context) }
-    val modelStore = remember { GemmaModelStore(context) }
+    val modelStore = remember { GemmaModelStore(context, app.networkSecurityGateway) }
     val scope = rememberCoroutineScope()
     var e2bInstalled by remember { mutableStateOf(modelStore.isInstalled(GemmaVariant.E2B)) }
     var e4bInstalled by remember { mutableStateOf(modelStore.isInstalled(GemmaVariant.E4B)) }
@@ -1090,10 +1007,16 @@ private fun StatusPage(
     var showModelPerformance by remember { mutableStateOf(false) }
     var benchmarkRunning by remember { mutableStateOf(false) }
     var benchmarkText by remember { mutableStateOf("Сравнительный тест Gemma ещё не запускался.") }
-    val app = context.applicationContext as JarvisApplication
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
+    val modelSettings = remember { ModelSettingsStore(context) }
+    var openAiKeyInput by remember { mutableStateOf("") }
+    var geminiKeyInput by remember { mutableStateOf("") }
+    var groqKeyInput by remember { mutableStateOf("") }
+    var cloudConfigMessage by remember { mutableStateOf("") }
+    var cloudTestRunning by remember { mutableStateOf(false) }
+    var cloudTestResult by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -1219,6 +1142,97 @@ private fun StatusPage(
                     Text("Телефон сообщает: " + device.thermalStatus.lowercase() + ". Джарвис предупреждает о нагреве; охлаждение остаётся под вашим контролем.", color = Color(0xFFFFC08A), modifier = Modifier.padding(12.dp), fontSize = 12.sp)
                 }
             }
+            StatsPanel("Локальные языковые модели") {
+                GemmaModelCard(
+                    GemmaVariant.E2B, e2bInstalled, downloading == GemmaVariant.E2B, downloadProgress,
+                    onDownload = {
+                        if (downloading == null) scope.launch {
+                            downloading = GemmaVariant.E2B
+                            downloadMessage = "Загрузка Gemma E2B началась."
+                            try {
+                                modelStore.download(GemmaVariant.E2B) { done, total ->
+                                    scope.launch { downloadProgress = (done.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) }
+                                }
+                                e2bInstalled = true
+                                downloadMessage = "Gemma E2B загружена и проверена по SHA-256."
+                            } catch (error: Exception) {
+                                downloadMessage = "Ошибка Gemma E2B: ${error.message ?: error.javaClass.simpleName}"
+                            } finally { downloading = null; downloadProgress = 0f }
+                        }
+                    }
+                )
+                Divider(color = Cyan.copy(alpha = .2f))
+                GemmaModelCard(
+                    GemmaVariant.E4B, e4bInstalled, downloading == GemmaVariant.E4B, downloadProgress,
+                    onDownload = {
+                        if (downloading == null) scope.launch {
+                            downloading = GemmaVariant.E4B
+                            downloadMessage = "Загрузка Gemma E4B началась."
+                            try {
+                                modelStore.download(GemmaVariant.E4B) { done, total ->
+                                    scope.launch { downloadProgress = (done.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f) }
+                                }
+                                e4bInstalled = true
+                                downloadMessage = "Gemma E4B загружена и проверена по SHA-256."
+                            } catch (error: Exception) {
+                                downloadMessage = "Ошибка Gemma E4B: ${error.message ?: error.javaClass.simpleName}"
+                            } finally { downloading = null; downloadProgress = 0f }
+                        }
+                    }
+                )
+                Text("Модель загружается отдельно от APK. E2B и E4B не занимают место в установочном пакете.", color = Muted, fontSize = 9.sp)
+            }
+            StatsPanel("Облачные языковые модели") {
+                val settingsSnapshot = modelSettings.snapshot()
+                Text("API-ключи хранятся в Android Keystore. Значения ключей не отображаются и не попадают в журнал.", color = Muted, fontSize = 10.sp)
+                OutlinedTextField(
+                    value = openAiKeyInput, onValueChange = { openAiKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("OpenAI API key") }, placeholder = { Text(settingsSnapshot.openAiKeyStatus) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = geminiKeyInput, onValueChange = { geminiKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Gemini API key") }, placeholder = { Text(settingsSnapshot.geminiKeyStatus) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = groqKeyInput, onValueChange = { groqKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Groq API key") }, placeholder = { Text(settingsSnapshot.groqKeyStatus) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            if (openAiKeyInput.isNotBlank()) app.llmClient.saveOpenAiKey(openAiKeyInput)
+                            if (geminiKeyInput.isNotBlank()) app.llmClient.saveGeminiKey(geminiKeyInput)
+                            if (groqKeyInput.isNotBlank()) app.llmClient.saveGroqKey(groqKeyInput)
+                            openAiKeyInput = ""; geminiKeyInput = ""; groqKeyInput = ""
+                            paidEnabled = app.llmClient.isPaidEnabled()
+                            enabledCloud = app.llmClient.enabledCloudModels()
+                            cloudConfigMessage = "Настройки сохранены. Ключи зашифрованы Android Keystore."
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Сохранить ключи") }
+                    OutlinedButton(
+                        onClick = {
+                            if (cloudTestRunning) return@OutlinedButton
+                            scope.launch {
+                                cloudTestRunning = true
+                                cloudTestResult = "Проверка настроенных облачных моделей…"
+                                try { cloudTestResult = app.llmClient.testConnection() }
+                                finally { cloudTestRunning = false; enabledCloud = app.llmClient.enabledCloudModels() }
+                            }
+                        },
+                        modifier = Modifier.weight(1f), enabled = !cloudTestRunning
+                    ) { Text(if (cloudTestRunning) "Проверка…" else "Проверить API") }
+                }
+                if (cloudConfigMessage.isNotBlank()) Text(cloudConfigMessage, color = Muted, fontSize = 10.sp)
+                if (cloudTestResult.isNotBlank()) Text(cloudTestResult, color = Color.White, fontSize = 10.sp)
+                Text("OpenAI: ${settingsSnapshot.openAiKeyStatus} · Gemini: ${settingsSnapshot.geminiKeyStatus} · Groq: ${settingsSnapshot.groqKeyStatus}", color = Muted, fontSize = 9.sp)
+            }
             if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
@@ -1240,7 +1254,10 @@ private fun StatusPage(
     }
     if (showTestPanel) {
         AlertDialog(onDismissRequest = { showTestPanel = false }, title = { Text("Тестирование Джарвиса") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            text = { Column(
+                modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(diagnosticsText, color = Color.White)
                 Text(benchmarkText, color = Muted, fontSize = 11.sp)
             } },
