@@ -40,6 +40,7 @@ internal fun Jarvis3DScene(
     fallback: @Composable () -> Unit = {}
 ) {
     val model = rememberModelInstance(modelLoader, kind.assetPath)
+    val hudModel = rememberModelInstance(modelLoader, "models/jarvis_hud_modules.glb")
     val transition = rememberInfiniteTransition(label = "jarvis-scene")
     val rotationY = when (kind) {
         JarvisSceneKind.CORE -> transition.animateFloat(0f, 360f, infiniteRepeatable(tween(42000, easing = FastOutSlowInEasing)), label = "core-orbit").value
@@ -77,6 +78,16 @@ internal fun Jarvis3DScene(
             cameraNode = cameraNode,
             cameraManipulator = null
         ) {
+            if (kind == JarvisSceneKind.ANDROID || kind == JarvisSceneKind.ANDROID_BUST) {
+                hudModel?.let { modules ->
+                    ModelNode(
+                        modelInstance = modules,
+                        scaleToUnits = 4.2f,
+                        position = Position(z = -.55f),
+                        rotation = Rotation(y = rotationY)
+                    )
+                }
+            }
             model?.let {
                 ModelNode(
                     modelInstance = it,

@@ -1205,7 +1205,6 @@ private fun StatusPage(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
-        Jarvis3DScene(kind = JarvisSceneKind.HUD, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(top = 18.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1646,7 +1645,6 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, sc
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
-        Jarvis3DScene(kind = JarvisSceneKind.HUD, engine = sceneEngine, modelLoader = sceneModelLoader, modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 20.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)

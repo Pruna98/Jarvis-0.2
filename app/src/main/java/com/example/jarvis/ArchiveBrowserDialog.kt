@@ -440,22 +440,7 @@ private fun ArchiveModeCoreHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArchiveModeTile("☼", "День", dayCount, ArchiveGold, selectedMode == "DAY", Modifier.weight(1f), onDay)
-        Jarvis3DScene(
-            kind = JarvisSceneKind.ARCHIVE,
-            engine = sceneEngine,
-            modelLoader = sceneModelLoader,
-            modifier = Modifier.weight(.88f).fillMaxHeight(),
-            fallback = {
-                Canvas(Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val radius = size.minDimension * .27f
-                    drawCircle(Color(0xFF00CFFF).copy(alpha = .16f), radius * 1.9f, center)
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), center, radius), radius, center)
-                    drawCircle(ArchiveCyan.copy(alpha = .9f), radius * 1.25f, center, style = Stroke(1.8.dp.toPx()))
-                    drawOval(ArchiveCyan.copy(alpha = .8f), Offset(center.x - radius * 1.7f, center.y - radius * .35f), Size(radius * 3.4f, radius * .7f), style = Stroke(1.2.dp.toPx()))
-                }
-            }
-        )
+        Spacer(Modifier.weight(.88f).fillMaxHeight())
         ArchiveModeTile("☾", "Ночь", nightCount, ArchiveCyan, selectedMode == "NIGHT", Modifier.weight(1f), onNight)
     }
 }
