@@ -1417,14 +1417,14 @@ private fun BatteryMetricTile(
         border = androidx.compose.foundation.BorderStroke(1.6.dp, Color(0xFF38CFEA).copy(alpha = .9f))
     ) {
         Row(
-            Modifier.padding(12.dp).heightIn(min = 70.dp),
+            Modifier.padding(horizontal = 6.dp, vertical = 8.dp).heightIn(min = 58.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("⚡", color = if (charging) Color(0xFF42E69A) else Muted, fontSize = 25.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(percent?.let { "$it%" } ?: "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(if (charging) "Зарядка" else "Батарея", color = Muted, fontSize = 10.sp)
+            Text("⚡", color = if (charging) Color(0xFF42E69A) else Muted, fontSize = 18.sp, maxLines = 1)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(percent?.let { "$it%" } ?: "—", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(if (charging) "Зарядка" else "Батарея", color = Muted, fontSize = 8.sp, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -1465,7 +1465,7 @@ internal fun StatsPanel(title: String, modifier: Modifier = Modifier, content: @
                 .padding(horizontal = 8.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
             content()
         }
     }
@@ -1535,8 +1535,8 @@ private fun ModelStateRow(name: String, state: String) {
 @Composable
 private fun InfoLine(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = Muted, fontSize = 9.sp)
-        Text(value, color = Color.White, fontSize = 10.sp)
+        Text(label, color = Muted, fontSize = 8.sp, maxLines = 2, softWrap = true)
+        Text(value, color = Color.White, fontSize = 9.sp, maxLines = 2, softWrap = true)
     }
 }
 
