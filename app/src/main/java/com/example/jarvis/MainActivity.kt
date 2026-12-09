@@ -624,7 +624,8 @@ private fun JarvisDashboard(
 ) {
     val sceneEngine = rememberEngine()
     val sceneModelLoader = rememberModelLoader(sceneEngine)
-    val pager = rememberPagerState(initialPage = 1, pageCount = { 3 })
+    val pager = rememberPagerState(initialPage = 2, pageCount = { 4 })
+    LaunchedEffect(archiveVisible) { if (archiveVisible) pager.animateScrollToPage(0) }
     var pulse by remember { mutableFloatStateOf(0f) }
     var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
     var archiveCallTab by remember(archiveVisible) { mutableIntStateOf(0) }
@@ -639,20 +640,20 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
+                0 -> {
+                    val context = LocalContext.current
+                    ArchiveBrowserDialog(
+                        app = context.applicationContext as JarvisApplication,
+                        initialSection = "DAY",
+                        onDismiss = onArchiveDismiss,
+                        sceneEngine = sceneEngine,
+                        sceneModelLoader = sceneModelLoader
+                    )
+                }
+                1 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics, sceneEngine, sceneModelLoader)
+                2 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend, onOpenArchive, sceneEngine, sceneModelLoader)
                 else -> AnalyticsPage(messages, onRate, sceneEngine, sceneModelLoader)
             }
-        }
-        if (archiveVisible) {
-            val context = LocalContext.current
-            ArchiveBrowserDialog(
-                app = context.applicationContext as JarvisApplication,
-                initialSection = "DAY",
-                onDismiss = onArchiveDismiss,
-                sceneEngine = sceneEngine,
-                sceneModelLoader = sceneModelLoader
-            )
         }
         if (setupVisible) {
             AlertDialog(
@@ -706,21 +707,6 @@ internal fun MainPage(
                 .padding(top = if (landscape) 8.dp else 12.dp, bottom = if (landscape) 10.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "АРХИВ  ›",
-                    color = Cyan,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xB8071820))
-                        .border(1.dp, Cyan.copy(alpha = .7f), RoundedCornerShape(18.dp))
-                        .clickable(onClick = onOpenArchive)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                )
-            }
             Spacer(Modifier.weight(if (landscape) .28f else 1f))
             VoiceWaveform(pulse, voiceRunning, Modifier.width(if (landscape) 170.dp else 190.dp).height(if (landscape) 28.dp else 34.dp))
             VoiceStatusHud(voiceRunning)
