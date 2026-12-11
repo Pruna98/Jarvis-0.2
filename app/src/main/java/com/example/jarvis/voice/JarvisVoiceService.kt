@@ -101,7 +101,9 @@ class JarvisVoiceService : Service() {
                 }
             }
         }
-        return START_NOT_STICKY
+        // Let Android recreate an explicitly started foreground listener after process reclaim.
+        // A recreated service receives a null Intent and re-enters the ACTION_START branch.
+        return if (intent?.action == ACTION_START || intent == null) START_STICKY else START_NOT_STICKY
     }
 
     private fun hasMicrophonePermission(): Boolean =

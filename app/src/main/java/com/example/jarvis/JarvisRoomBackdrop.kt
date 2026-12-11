@@ -1,0 +1,77 @@
+package com.example.jarvis
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+
+/** Shared perspective room stage that visually mounts Jarvis panels into one 3D space. */
+@Composable
+internal fun JarvisRoomBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val horizon = h * .68f
+        val center = w * .5f
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF010407), Color(0xFF07141D), Color(0xFF02070B))))
+
+        val ceiling = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(w, 0f)
+            lineTo(w * .92f, horizon)
+            lineTo(w * .08f, horizon)
+            close()
+        }
+        drawPath(ceiling, Brush.verticalGradient(listOf(Color(0xFF101F28), Color(0xFF061018), Color(0xFF03090E))))
+
+        val leftWall = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(w * .08f, horizon)
+            lineTo(w * .08f, h)
+            lineTo(0f, h)
+            close()
+        }
+        val rightWall = Path().apply {
+            moveTo(w, 0f)
+            lineTo(w * .92f, horizon)
+            lineTo(w * .92f, h)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(leftWall, Brush.horizontalGradient(listOf(Color(0xFF0D1D26), Color(0xFF03090E))))
+        drawPath(rightWall, Brush.horizontalGradient(listOf(Color(0xFF03090E), Color(0xFF0D1D26))))
+
+        val floor = Path().apply {
+            moveTo(w * .08f, horizon)
+            lineTo(w * .92f, horizon)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(floor, Brush.verticalGradient(listOf(Color(0xFF07131A), Color(0xFF020609), Color.Black), startY = horizon, endY = h))
+
+        val seam = Color(0xFF22BBD2).copy(alpha = .18f)
+        drawLine(seam, Offset(0f, horizon), Offset(w, horizon), 1.2.dp.toPx())
+        drawLine(seam.copy(alpha = .3f), Offset(w * .08f, 0f), Offset(w * .08f, horizon), 1.dp.toPx())
+        drawLine(seam.copy(alpha = .3f), Offset(w * .92f, 0f), Offset(w * .92f, horizon), 1.dp.toPx())
+        for (index in -5..5) {
+            val bottomX = center + index * w * .13f
+            drawLine(seam.copy(alpha = .24f), Offset(center + index * w * .018f, horizon), Offset(bottomX, h), 1.dp.toPx())
+        }
+        for (fraction in listOf(.73f, .79f, .87f, .96f)) {
+            val y = horizon + (h - horizon) * fraction
+            val halfWidth = w * (.08f + .42f * fraction)
+            drawLine(seam.copy(alpha = .22f), Offset(center - halfWidth, y), Offset(center + halfWidth, y), 1.dp.toPx())
+        }
+
+        drawOval(Color(0xFF00DFFF).copy(alpha = .08f), Offset(center - w * .31f, h * .89f), Size(w * .62f, h * .075f))
+        drawOval(Color(0xFF30DFF1).copy(alpha = .58f), Offset(center - w * .31f, h * .9f), Size(w * .62f, h * .07f), style = Stroke(1.6.dp.toPx()))
+        drawOval(Color(0xFF30DFF1).copy(alpha = .28f), Offset(center - w * .23f, h * .915f), Size(w * .46f, h * .04f), style = Stroke(1.dp.toPx()))
+    }
+}

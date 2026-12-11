@@ -53,7 +53,7 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
     }
     val menuProgress=remember{Animatable(0f)}
     LaunchedEffect(callMenuVisible){if(callMenuVisible){menuProgress.snapTo(0f);menuProgress.animateTo(1f,tween(280))}}
-    LaunchedEffect(Unit){progress.animateTo(1f,tween(900));delay(70);arrived=true}
+    LaunchedEffect(Unit){progress.animateTo(1f,tween(1350));delay(90);arrived=true}
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF02070B))) {
         val portrait=maxHeight>maxWidth
         Canvas(Modifier.fillMaxSize()) {
@@ -110,6 +110,48 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
             drawOval(Color(0xFF0C3443), Offset(cx - w * .27f, h * .908f), Size(w * .54f, h * .042f), style = Stroke(1.4.dp.toPx()))
             drawOval(PassageCyan.copy(alpha = .45f), Offset(cx - w * .17f, h * .918f), Size(w * .34f, h * .02f), style = Stroke(1.dp.toPx()))
             drawCircle(PassageCyan.copy(alpha = .28f), w * .08f, Offset(cx, h * .93f))
+        }
+        val travelProgress = progress.value
+        if (!arrived) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val shortSide = minOf(w, h)
+                val p = travelProgress.coerceIn(0f, 1f)
+                val fade = (1f - ((p - .48f) / .52f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+                val radius = shortSide * if (p < .48f) .075f + .36f * (p / .48f) else .435f + 2.2f * ((p - .48f) / .52f)
+                val pan = ((p - .68f) / .32f).coerceIn(0f, 1f)
+                val center = Offset(w * (.5f + .12f * pan), h * (.40f - .03f * p))
+                drawRect(Color.Black.copy(alpha = .46f * (1f - p)))
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(Color(0xFFF2FFFF).copy(alpha = fade), Color(0xFF40E9FF).copy(alpha = fade), Color(0xFF075578).copy(alpha = fade), Color(0xFF020B14).copy(alpha = fade)),
+                        center = center - Offset(radius * .22f, radius * .28f),
+                        radius = radius * 1.35f
+                    ),
+                    radius,
+                    center
+                )
+                drawCircle(PassageCyan.copy(alpha = .88f * fade), radius * .985f, center, style = Stroke(1.7.dp.toPx()))
+                for (i in -2..2) {
+                    val width = radius * (1.7f - kotlin.math.abs(i) * .28f)
+                    val height = radius * (1.55f - kotlin.math.abs(i) * .22f)
+                    drawOval(
+                        PassageCyan.copy(alpha = (.36f - kotlin.math.abs(i) * .045f) * fade),
+                        Offset(center.x - width * .5f, center.y - height * .5f),
+                        Size(width, height),
+                        style = Stroke((1.1f + (2 - kotlin.math.abs(i)) * .2f).dp.toPx())
+                    )
+                    drawOval(
+                        Color(0xFF99F6FF).copy(alpha = .42f * fade),
+                        Offset(center.x - radius * .94f, center.y - radius * (i * .17f + .035f)),
+                        Size(radius * 1.88f, radius * .07f),
+                        style = Stroke(.9.dp.toPx())
+                    )
+                }
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = fade), PassageCyan.copy(alpha = .7f * fade), Color.Transparent), center, radius * .44f), radius * .44f, center)
+                drawCircle(Color.White.copy(alpha = fade), radius * .045f, center)
+            }
         }
         if(arrived) {
             Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {

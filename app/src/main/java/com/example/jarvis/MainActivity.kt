@@ -631,7 +631,7 @@ private fun JarvisDashboard(
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, voiceRunning, onSend)
+                1 -> MainPage(messages, input, onInputChange, busy, pulse, onSend)
                 else -> AnalyticsPage(messages, onRate)
             }
         }
@@ -692,39 +692,48 @@ private fun JarvisDashboard(
 @Composable
 internal fun MainPage(
     messages: List<ChatMessage>, input: String, onInputChange: (String) -> Unit,
-    busy: Boolean, pulse: Float, voiceRunning: Boolean, onSend: () -> Unit
+    busy: Boolean, pulse: Float, onSend: () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
         MainBackgroundVisual(pulse, Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize()
-                .padding(horizontal = 22.dp)
-                .padding(top = if (landscape) 8.dp else 12.dp, bottom = if (landscape) 10.dp else 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = if (landscape) 18.dp else 20.dp)
+                .padding(top = if (landscape) 6.dp else 8.dp, bottom = if (landscape) 8.dp else 12.dp),
+            horizontalAlignment = Alignment.Start
         ) {
-            Spacer(Modifier.weight(if (landscape) .28f else 1f))
-            VoiceWaveform(pulse, voiceRunning, Modifier.width(if (landscape) 170.dp else 190.dp).height(if (landscape) 28.dp else 34.dp))
-            VoiceStatusHud(voiceRunning)
-            Spacer(Modifier.weight(if (landscape) .22f else .7f))
-            if (messages.isNotEmpty() || busy) {
-                LazyColumn(
-                    Modifier.fillMaxWidth().widthIn(max = 680.dp).heightIn(max = if (landscape) 104.dp else 210.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            Spacer(Modifier.weight(if (landscape) 1.4f else 2.2f))
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)
+                    .height(if (landscape) 126.dp else 190.dp),
+                verticalArrangement = Arrangement.spacedBy(if (landscape) 6.dp else 8.dp, Alignment.Bottom),
+            ) {
+                if (messages.isEmpty()) {
+                    item {
+                        Text(
+                            "Джарвис: Я на связи. Чем могу помочь?",
+                            color = Color(0xFFF3F8FC),
+                            fontSize = if (landscape) 15.sp else 18.sp,
+                            lineHeight = if (landscape) 19.sp else 24.sp
+                        )
+                    }
+                } else {
                     items(messages) { msg ->
                         val speaker = if (msg.role == "Вы") "Ты" else msg.role
                         Text(
                             "$speaker: ${msg.content}",
                             color = Color(0xFFF3F8FC),
-                            fontSize = if (landscape) 13.sp else 15.sp,
-                            lineHeight = if (landscape) 18.sp else 21.sp
+                            fontSize = if (landscape) 15.sp else 18.sp,
+                            lineHeight = if (landscape) 19.sp else 24.sp
                         )
                     }
-                    if (busy) item { Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = 12.sp) }
                 }
-                Spacer(Modifier.height(if (landscape) 8.dp else 14.dp))
+                if (busy) item {
+                    Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = if (landscape) 12.sp else 14.sp)
+                }
             }
+            Spacer(Modifier.weight(if (landscape) .55f else .48f))
             MainCommandInput(input, onInputChange, busy, onSend, !landscape)
         }
     }
@@ -778,10 +787,13 @@ private fun MainCommandInput(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().widthIn(max = if (portrait) 680.dp else 760.dp)
-            .heightIn(min = if (portrait) 58.dp else 52.dp),
-        color = Color.Black.copy(alpha = .84f),
-        shape = RoundedCornerShape(30.dp),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Cyan)
+            .heightIn(min = if (portrait) 62.dp else 52.dp)
+            .shadow(18.dp, RoundedCornerShape(40.dp))
+            .graphicsLayer { rotationX = -1.2f; cameraDistance = 36f * density },
+        color = Color.Black.copy(alpha = .9f),
+        shape = RoundedCornerShape(40.dp),
+        shadowElevation = 18.dp,
+        border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF43F4F4))
     ) {
         Row(
             Modifier.padding(start = 16.dp, end = 7.dp, top = 4.dp, bottom = 4.dp),
@@ -796,12 +808,14 @@ private fun MainCommandInput(
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = if (portrait) 16.sp else 14.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 decorationBox = { inner ->
-                    if (input.isBlank()) Text("Введите команду...", color = Color(0xFFB8C6D0), fontSize = if (portrait) 16.sp else 14.sp)
+                    if (input.isBlank()) Text("Введите сообщение...", color = Color(0xFFD0D0D0), fontSize = if (portrait) 17.sp else 14.sp)
                     inner()
                 }
             )
-            IconButton(onClick = onSend, enabled = !busy && input.isNotBlank()) {
-                Text("➤", color = if (!busy && input.isNotBlank()) Cyan else Color(0xFF65747B), fontSize = 24.sp)
+            if (input.isNotBlank()) {
+                IconButton(onClick = onSend, enabled = !busy) {
+                    Text("➤", color = if (!busy) Cyan else Color(0xFF65747B), fontSize = 23.sp)
+                }
             }
         }
     }
@@ -1106,6 +1120,7 @@ private fun StatusPage(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
+        JarvisRoomBackdrop(Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp).padding(top = 18.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1121,6 +1136,7 @@ private fun StatusPage(
                             .clip(RoundedCornerShape(22.dp))
                             .background(Brush.verticalGradient(listOf(Color(0xFF142B38), Color(0xFF06131D), Color(0xFF02070C))))
                             .border(1.5.dp, Cyan.copy(alpha = .92f), RoundedCornerShape(22.dp))
+                            .graphicsLayer { rotationX = -1.4f; cameraDistance = 36f * density }
                             .padding(8.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1134,13 +1150,13 @@ private fun StatusPage(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Column(Modifier.weight(.92f).graphicsLayer { rotationY = -4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
-                                    MetricTile("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Батарея · Android: " + device.thermalStatus, Modifier.fillMaxWidth())
+                                    MetricTile("Температура батареи", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Тепловой статус · " + device.thermalStatus, Modifier.fillMaxWidth())
                                     MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
                                 }
                                 JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
-                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Column(Modifier.weight(.92f).graphicsLayer { rotationY = 4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     StatsPanel("Система") {
                                         ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
                                         ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
@@ -1161,8 +1177,8 @@ private fun StatusPage(
                                         }
                                     }
                                     StatsPanel("Память") {
-                                        InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                                        InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                                        InfoLine("ОЗУ занято / всего", "${(device.totalRamMb - device.availableRamMb).coerceAtLeast(0)} / ${device.totalRamMb} МБ")
+                                        InfoLine("Память занята / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", (device.totalStorageGb - device.freeStorageGb).coerceAtLeast(0.0), device.totalStorageGb))
                                     }
                                 }
                             }
@@ -1176,15 +1192,15 @@ private fun StatusPage(
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).graphicsLayer { rotationY = -4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatsPanel("Состояние устройства") {
                             BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
-                            InfoLine("Температура", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
+                            InfoLine("Температура батареи", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
                             InfoLine("Нагрузка Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
                         }
                     }
                     JarvisFigure(Modifier.weight(.9f).height(300.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).graphicsLayer { rotationY = 4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatsPanel("Система") {
                             ModelStateRow("Состояние", "Активна")
                             ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
@@ -1208,8 +1224,8 @@ private fun StatusPage(
                             }
                         }
                         StatsPanel("Память") {
-                            InfoLine("ОЗУ свободно / всего", device.availableRamMb.toString() + " / " + device.totalRamMb + " МБ")
-                            InfoLine("Хранилище свободно / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", device.freeStorageGb, device.totalStorageGb))
+                            InfoLine("ОЗУ занято / всего", "${(device.totalRamMb - device.availableRamMb).coerceAtLeast(0)} / ${device.totalRamMb} МБ")
+                            InfoLine("Память занята / всего", String.format(java.util.Locale.US, "%.1f / %.1f ГБ", (device.totalStorageGb - device.freeStorageGb).coerceAtLeast(0.0), device.totalStorageGb))
                         }
                     }
                 }
@@ -1484,6 +1500,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait = maxHeight > maxWidth
+        JarvisRoomBackdrop(Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 20.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Аналитика", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -1495,6 +1512,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                         .clip(RoundedCornerShape(22.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF102631), Color(0xFF040C13), Color.Black)))
                         .border(1.5.dp, Cyan.copy(alpha = .9f), RoundedCornerShape(22.dp))
+                        .graphicsLayer { rotationX = -1.2f; cameraDistance = 34f * density }
                         .padding(8.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1508,12 +1526,12 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(.92f).graphicsLayer { rotationY = -4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
                                 AnalyticsMiniPanel("Сильные стороны", strengths.size.toString(), "подтверждено")
                             }
                             JarvisAnalyticsBust(Modifier.weight(1.2f).fillMaxHeight())
-                            Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(.92f).graphicsLayer { rotationY = 4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
                                 AnalyticsMiniPanel("Слабые стороны", weaknesses.size.toString(), "обнаружено")
                             }
@@ -1522,22 +1540,15 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                 }
             } else {
                 Row(Modifier.fillMaxWidth().height(235.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).graphicsLayer { rotationY = -4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
                         AnalyticsListPanel("Сильные стороны", strengths)
                     }
                     JarvisCoreOrb(Modifier.weight(.85f).fillMaxHeight())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).graphicsLayer { rotationY = 4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AnalyticsListPanel("Предложения по навыкам", skills.filter { !it.enabled }.take(4).map { it.name }.ifEmpty { listOf("Пока нет предложений") })
                         AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") })
                     }
-                }
-                StatsPanel("Прогресс задач") {
-                    AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AnalyticsListPanel("Сильные стороны", strengths.ifEmpty { listOf("Данные появятся после выполнения и оценки задач") }, Modifier.weight(1f))
-                    AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") }, Modifier.weight(1f))
                 }
             }
             if (!portrait) {
