@@ -17,7 +17,37 @@
 Итого тестов: 51, падений: 0. Lint-ошибок: 0.
 
 APK: `/storage/emulated/0/AndroidHarness/Джарвис 0.5 сборка 600.apk`
-SHA-256 (начало): `7a9d3063d79d464d2927dae36ee99cd87ac3358e`
+Размер: 61 857 803 байт
+SHA-256: `0732c3edd5bb6f7aa2d7c2ef418cc518ac785deaf502a1787e63d28af38eef41`
+
+### Чистая сборка в переднем плане (подтверждено)
+
+```
+gradle :app:clean :app:assembleDebug
+GRADLE_EXIT=0
+BUILD SUCCESSFUL in 51s
+41 actionable tasks: 17 executed, 24 from cache
+> Task :app:clean
+> Task :app:assembleDebug
+```
+
+### CI (GitHub Actions)
+
+Run **619**, коммит `1ba2f4a`, ветка `main`, `conclusion: success`.
+
+### Содержимое APK (проверено)
+
+Ключевые классы присутствуют в dex:
+`MainActivity` 162, `JarvisRepository` 40, `JarvisEngine` 31, `GemmaLocalModelEngine` 21,
+`JarvisDatabase` 19, `LlmClient` 16, `JarvisVoiceService` 14, `SelfUpgradeManager` 8,
+`ArchivePassage` 23, `JarvisRoomBackdrop` 6.
+Нативная библиотека: `lib/arm64-v8a/liblitertlm_jni.so` (22 МБ) — LiteRT-LM на месте.
+
+### Ограничение текущей сессии
+
+Установка и запуск на устройстве **не выполнены**: `Shizuku: not installed`, `Privileged shell ready: false`,
+`Device Owner: NOT_INSTALLED`. Команды `pm install` / `monkey` недоступны без привилегированного транспорта.
+Требуется ручная установка владельцем либо подключение Shizuku.
 
 ## Найденные и исправленные дефекты
 
