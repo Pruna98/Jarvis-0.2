@@ -59,12 +59,17 @@ jobs:
           retention-days: 14
 
       - name: Render Compose visual previews (host-side, no emulator)
+        # Не блокирует сборку: экспериментальный плагин com.android.compose.screenshot
+        # 0.0.1-alpha16 падает на GenerateTestConfig (mergedManifest) с AGP 8.13.2.
+        continue-on-error: true
         run: gradle :app:updateDebugScreenshotTest --no-build-cache --rerun-tasks --stacktrace
 
       - name: Upload Compose visual previews
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: Jarvis-0.5-visual-previews
           path: app/src/screenshotTestDebug/reference/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14

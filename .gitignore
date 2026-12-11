@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+app/build/
+news-core/build/
+.kotlin/
+
+# Machine-specific
+local.properties
+
+# Build artifacts
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Screenshot test output
+app/src/screenshotTestDebug/

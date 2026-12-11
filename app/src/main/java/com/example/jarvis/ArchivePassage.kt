@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,6 +111,32 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
             drawOval(Color(0xFF0C3443), Offset(cx - w * .27f, h * .908f), Size(w * .54f, h * .042f), style = Stroke(1.4.dp.toPx()))
             drawOval(PassageCyan.copy(alpha = .45f), Offset(cx - w * .17f, h * .918f), Size(w * .34f, h * .02f), style = Stroke(1.dp.toPx()))
             drawCircle(PassageCyan.copy(alpha = .28f), w * .08f, Offset(cx, h * .93f))
+            // Recessed cabinet on the right wall — slightly behind the plane.
+            val cabinetRight = w * .915f
+            val cabinetTop = h * .42f
+            val cabinetBottom = h * .76f
+            val cabinetDepth = w * .045f
+            val cabinetFront = cabinetRight - cabinetDepth
+            val cabinet = Path().apply {
+                moveTo(cabinetFront, cabinetTop)
+                lineTo(cabinetRight, cabinetTop)
+                lineTo(cabinetRight, cabinetBottom)
+                lineTo(cabinetFront, cabinetBottom)
+                close()
+            }
+            drawPath(
+                cabinet,
+                Brush.horizontalGradient(listOf(Color(0xFF102B33), Color(0xFF061B24), Color(0xFF03090E)))
+            )
+            drawPath(
+                cabinet,
+                PassageCyan.copy(alpha = .6f),
+                style = Stroke(2.dp.toPx())
+            )
+            // Cabinet handles glow.
+            for (y in listOf(cabinetTop + (cabinetBottom - cabinetTop) * .35f, cabinetTop + (cabinetBottom - cabinetTop) * .65f)) {
+                drawCircle(PassageGold.copy(alpha = .85f), w * .014f, Offset(cabinetFront + w * .01f, y))
+            }
         }
         val travelProgress = progress.value
         if (!arrived) {
