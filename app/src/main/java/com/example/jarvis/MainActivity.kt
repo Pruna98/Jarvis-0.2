@@ -696,6 +696,7 @@ internal fun MainPage(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
+        JarvisRoomBackdrop(Modifier.fillMaxSize())
         MainBackgroundVisual(pulse, Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize()
@@ -831,15 +832,7 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         val shortSide = minOf(w, h)
         val cy = h * .255f
         val r = shortSide * .285f
-        drawRect(Color.Black)
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent, .52f to Color(0xFF02080D),
-                .72f to Color(0xFF07131B), 1f to Color.Black,
-                startY = h * .52f, endY = h
-            ),
-            topLeft = Offset(0f, h * .52f), size = Size(w, h * .48f)
-        )
+        // Фон комнаты рисует JarvisRoomBackdrop; здесь только ядро.
         // Atmospheric bloom behind the core.
         drawCircle(Brush.radialGradient(listOf(Color(0x9900CFFF), Color(0x33006DAD), Color.Transparent), Offset(coreX, cy), r * 2.0f), r * 2f, Offset(coreX, cy))
         // Spherical shell: dark glass body, rim light and directional specular highlight.
@@ -881,22 +874,6 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         }
         drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF19CFFF).copy(alpha = .35f), Color.Transparent), Offset(coreX, cy), r * .42f), r * .42f, Offset(coreX, cy))
         drawCircle(Color.White, r * .055f, Offset(coreX, cy))
-        // Perspective floor and horizon.
-        val horizon = h * .62f
-        drawLine(Color(0xFF0B536C).copy(alpha = .5f), Offset(0f, horizon), Offset(w, horizon), 1.dp.toPx())
-        drawLine(Color(0xFF0B536C).copy(alpha = .22f), Offset(0f, horizon + 8.dp.toPx()), Offset(w, horizon + 8.dp.toPx()), .7.dp.toPx())
-        for (i in 0..16) {
-            val x = w * i / 16f
-            drawLine(Color(0xFF123747).copy(alpha = if (i % 4 == 0) .5f else .3f),
-                Offset(cx + (x - cx) * .10f, horizon), Offset(x, h), if (i % 4 == 0) 1.1.dp.toPx() else .65.dp.toPx())
-        }
-        for (i in 1..8) {
-            val t = i / 8f
-            val y = horizon + (h - horizon) * t * t
-            drawLine(Color(0xFF123747).copy(alpha = .34f), Offset(0f, y), Offset(w, y), .7.dp.toPx())
-        }
-        drawLine(Color(0xFF00CFFF).copy(alpha = .75f), Offset(w * .06f, horizon + 16.dp.toPx()), Offset(w * .095f, horizon + 38.dp.toPx()), 2.dp.toPx())
-        drawLine(Color(0xFF00CFFF).copy(alpha = .75f), Offset(w * .94f, horizon + 16.dp.toPx()), Offset(w * .905f, horizon + 38.dp.toPx()), 2.dp.toPx())
     }
 }
 
