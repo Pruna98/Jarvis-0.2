@@ -1,13 +1,13 @@
 # Джарвис 0.5 — план завершения и контрольная точка
 
-Обновлено: 2026-12-11
+Обновлено: 2026-12-12
 
 ## Контрольная точка (что уже подтверждено фактами)
 
 | Проверка | Команда | Результат |
 |---|---|---|
-| news-core тесты | `gradle :news-core:test` | BUILD SUCCESSFUL, 37 тестов, 0 failures |
-| app unit-тесты | `gradle :app:testDebugUnitTest` | BUILD SUCCESSFUL, 14 тестов, 0 failures |
+| news-core тесты | `gradle :news-core:test --rerun-tasks` | BUILD SUCCESSFUL, 37 тестов, 0 failures |
+| app unit-тесты | `gradle :app:testDebugUnitTest --rerun-tasks` | BUILD SUCCESSFUL, 14 тестов, 0 failures |
 | Android Lint | `gradle :app:lintDebug` | BUILD SUCCESSFUL, **0 ошибок**, 53 предупреждения |
 | Компиляция превью | `gradle :app:compileDebugScreenshotTestKotlin` | BUILD SUCCESSFUL |
 | Сборка APK | `gradle :app:assembleDebug` | BUILD SUCCESSFUL |
@@ -18,18 +18,23 @@
 
 APK: `/storage/emulated/0/AndroidHarness/Джарвис 0.5 сборка 600.apk`
 Размер: 61 857 803 байт
-SHA-256: `0732c3edd5bb6f7aa2d7c2ef418cc518ac785deaf502a1787e63d28af38eef41`
+SHA-256: `a1bba2c24eeff90a9ab801db6c7761bc2160252a7d19b2b8e24c20bf21c2e1ce`
+Коммит исходников: `760f4b8` (подключение `JarvisRoomBackdrop` на главном экране).
+Предыдущий APK (`0732c3ed…`) не содержит этого изменения — считать устаревшим.
 
 ### Чистая сборка в переднем плане (подтверждено)
 
 ```
 gradle :app:clean :app:assembleDebug
 GRADLE_EXIT=0
-BUILD SUCCESSFUL in 51s
+BUILD SUCCESSFUL in 47s
 41 actionable tasks: 17 executed, 24 from cache
 > Task :app:clean
 > Task :app:assembleDebug
 ```
+Лог: `/storage/emulated/0/AndroidHarness/.harness/clean-build.log`
+
+Тесты перезапущены принудительно (`--rerun-tasks`), не из кеша: 51 выполнен, 0 падений, 0 ошибок, 0 пропусков.
 
 ### CI (GitHub Actions)
 
@@ -37,10 +42,10 @@ Run **619**, коммит `1ba2f4a`, ветка `main`, `conclusion: success`.
 
 ### Содержимое APK (проверено)
 
-Ключевые классы присутствуют в dex:
-`MainActivity` 162, `JarvisRepository` 40, `JarvisEngine` 31, `GemmaLocalModelEngine` 21,
-`JarvisDatabase` 19, `LlmClient` 16, `JarvisVoiceService` 14, `SelfUpgradeManager` 8,
-`ArchivePassage` 23, `JarvisRoomBackdrop` 6.
+Ключевые классы присутствуют в dex (вхождения имён, замер 2026-12-12):
+`MainActivity` 832, `ArchivePassage` 218, `StatusPage` 170, `AnalyticsPage` 93,
+`GemmaLocalModelEngine` 54, `JarvisVoiceService` 38, `JarvisRoomBackdrop` 34,
+`SelfUpgradeManager` 21, `JarvisAccessibilityService` 10, `MainBackgroundVisual` 10.
 Нативная библиотека: `lib/arm64-v8a/liblitertlm_jni.so` (22 МБ) — LiteRT-LM на месте.
 
 ### Ограничение текущей сессии
