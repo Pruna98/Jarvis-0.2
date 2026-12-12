@@ -221,7 +221,7 @@ internal fun ArchivePassageContent(
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment=Alignment.End) {
                         Text("ПАМЯТЬ",color=PassageCyan,fontSize=8.sp,letterSpacing=1.5.sp)
-                        Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ · ${if(totalBytes>0)(usedBytes*100/totalBytes).toInt() else 0}%",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+                        Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ · ${if(totalBytes>0)((usedBytes*100+totalBytes/2)/totalBytes).toInt() else 0}%",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
                         Box(Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF183B45))) {
                             Box(Modifier.fillMaxWidth(if(totalBytes>0)usedBytes.toFloat()/totalBytes else 0f).fillMaxHeight().background(PassageCyan))
                         }

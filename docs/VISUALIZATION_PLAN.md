@@ -94,3 +94,4 @@ E3 архив-список, E4 архив-шкаф). Одна задача = о�
 - VZ-11/VZ-12 — общие `JarvisRoomFloorGrid` и `JarvisRoomPlatformGlow` добавлены в `JarvisRoomBackdrop.kt` и применены в `ArchivePassageRoomCanvas` и `ArchiveBrowserRoomCanvas` (дубли floor/grid/ovals удалены).
 - V1/V2/V4/V5 — уже решены ранее (T-V02, T-V04, T-V05).
 - VZ-70 (частично): pixel-сравнение выполнено ImageMagick (AE/RMSE) по всем экранам с эталонами; отчёт `docs/VISUAL_COMPARISON_REPORT.md` (шкаф 24.0% diff — худший, фон 10.2% — базовая линия).
+- VZ-52…VZ-55 выполнены: селекторы даты, подписи панели, скроллбар полок, процент памяти (округление). AE шкафа 23.99% → 23.53%.
