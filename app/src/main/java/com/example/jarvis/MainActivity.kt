@@ -707,7 +707,8 @@ internal fun MainPage(
             Spacer(Modifier.weight(if (landscape) 1.4f else 2.2f))
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)
-                    .height(if (landscape) 126.dp else 190.dp),
+                    .height(if (landscape) 126.dp else 190.dp)
+                    .graphicsLayer { rotationX = -1.4f; cameraDistance = 36f * density },
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 6.dp else 8.dp, Alignment.Bottom),
             ) {
                 if (messages.isEmpty()) {

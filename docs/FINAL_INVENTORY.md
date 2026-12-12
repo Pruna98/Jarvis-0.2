@@ -18,7 +18,7 @@ AGENTS.md по коду.
 
 | # | Экран/элемент | Несоответствие | Доказательство |
 |---|---|---|---|
-| V1 | MainPage: список сообщений и поле ввода плоские 2D, без пространственной подачи | Требование: «все элементы интерфейса должны ощущаться пространственными/3D» | `MainActivity.kt` MainPage (~693–741) |
+| V1 | MainPage: плоская подача | Частично решено: список сообщений получил `graphicsLayer` rotationX=-1.4, cameraDistance=36 (как ввод и панели); полная проверка по эталону требует screenshot | `MainActivity.kt:711`; ввод `MainActivity.kt:793` |
 | V2 | Горизонты расходились (.68/.79/.83) | **Решено (T-V02)**: теперь общий `RoomHorizonFraction = .68f` в `JarvisRoomBackdrop.kt:15`, применён в `ArchivePassage.kt:64` и `ArchiveBrowserDialog.kt:193`. Остальные геометрии расходятся (см. V3). | `JarvisRoomBackdrop.kt:15,22`; `ArchivePassage.kt:64`; `ArchiveBrowserDialog.kt:193` |
 | V3 | ArchivePassage: сфера расширяется и панорамится вправо, а не «пролетает вперёд сквозь центральную сферу» | Требование перехода в архив | `ArchivePassage.kt:40`, Animatable progress |
 | V4 | Панель ArchiveSettingsPanel: кнопка «Выполнить архивацию сейчас» (compactArchive) | Требование: запуск только голосом/через чат | Реализовано открытие архива только по чату (`MainActivity.isArchiveCommand`, `MainActivity.kt:518`) и голосу (`JarvisVoiceService.ACTION_OPEN_ARCHIVE`); нет кнопки запуска архива; compactArchive — операция сжатия, не запуск. | `MainActivity.kt:518`; `MainActivity.kt:129` |
