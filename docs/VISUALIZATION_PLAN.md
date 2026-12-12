@@ -90,7 +90,7 @@ E3 архив-список, E4 архив-шкаф). Одна задача = о�
 - VZ-02, VZ-03, VZ-04 — `ArchivePassage`, `ArchiveBrowserDialog`, `ArchiveSettingsPanel` вынесены в stateless UI; превью 05 (проход), 06 (архив-список), 07 (настройки) добавлены; 8 превью рендерятся.
 - VZ-05 — превью добавлены; шаг «Render Compose visual previews» теперь блокирует сборку (continue-on-error убран).
 - VZ-10 — `RoomHorizonFraction = .68f` (T-V02).
-- VZ-50 — сфера при переводе сдвигается вправо (pan), а не «пролетает» сквозь центр.
-- VZ-11/VZ-12 — общие `JarvisRoomFloorGrid` и `JarrisRoomPlatformGlow`/`JarvisRoomPlatformGlow` добавлены в `JarvisRoomBackdrop.kt`; применены в `ArchivePassageRoomCanvas` и `ArchiveBrowserRoomCanvas` (дубли floor/grid/ovals удалены).
+- VZ-50 — сфера при переводе сдвигается вправо (pan), а не «пролетает» сквозь центр; полное соответствие V3 (сфера расширяется и панорамит вправо, шкаф углублён справа) — частьчно.
+- VZ-11/VZ-12 — общие `JarvisRoomFloorGrid` и `JarvisRoomPlatformGlow` добавлены в `JarvisRoomBackdrop.kt` и применены в `ArchivePassageRoomCanvas` и `ArchiveBrowserRoomCanvas` (дубли floor/grid/ovals удалены).
 - V1/V2/V4/V5 — уже решены ранее (T-V02, T-V04, T-V05).
 - Открыто: V3 не полностью (пролёт вперёд через сферу остаётся как есть), VZ-50 частичный, VZ-20–VZ-46 эталоны не сверены по пикселям.
