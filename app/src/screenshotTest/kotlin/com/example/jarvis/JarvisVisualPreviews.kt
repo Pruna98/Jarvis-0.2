@@ -78,17 +78,11 @@ fun JarvisStatisticsVisualScreenshot() {
                 JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     StatsPanel("Система") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Сервис", color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                            Text("Остановлен", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Интернет", color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                            Text("Нет сети", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Микрофон", color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                            Text("Нет доступа", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                        listOf("Сервис" to "Остановлен", "Интернет" to "Нет сети", "Микрофон" to "Нет доступа").forEach { (name, state) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(name, color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                Text(state, color = PreviewMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                     StatsPanel("Модели AI") {
@@ -99,16 +93,22 @@ fun JarvisStatisticsVisualScreenshot() {
                             "Groq" to "Выключен",
                             "GPT" to "Выключен"
                         ).forEach { (name, state) ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(name, color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                                Text(state, color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(name, color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                Text(state, color = PreviewMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
                             }
                         }
-                        Text("Производительность", color = PreviewCyan, fontSize = 8.sp)
+                        Text("Производительность", color = PreviewCyan, fontSize = 8.sp, maxLines = 1, softWrap = false)
                     }
                     StatsPanel("Память") {
-                        Text("ОЗУ занято / всего: —", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
-                        Text("Память занята / всего: —", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("ОЗУ занято / всего", color = PreviewMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                            Text("—", color = Color.White, fontSize = 10.sp)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Память занята / всего", color = PreviewMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
+                            Text("—", color = Color.White, fontSize = 10.sp)
+                        }
                     }
                 }
             }
