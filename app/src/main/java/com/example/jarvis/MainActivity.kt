@@ -1124,7 +1124,7 @@ private fun StatusPage(
                                 Box(Modifier.weight(1f).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Cyan, Color.Transparent))))
                             }
                             Row(
-                                Modifier.fillMaxWidth().height(580.dp),
+                                Modifier.fillMaxWidth().height(620.dp),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
