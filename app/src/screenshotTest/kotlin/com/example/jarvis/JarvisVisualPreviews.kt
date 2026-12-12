@@ -117,3 +117,14 @@ fun JarvisAnalyticsVisualScreenshot() {
         }
     }
 }
+
+@PreviewTest
+@Preview(name = "04 Фон-комната", widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun JarvisRoomBackdropVisualScreenshot() {
+    MaterialTheme {
+        Box(Modifier.fillMaxSize()) {
+            JarvisRoomBackdrop(Modifier.fillMaxSize())
+        }
+    }
+}
