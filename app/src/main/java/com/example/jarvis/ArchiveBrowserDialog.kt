@@ -387,8 +387,8 @@ internal fun ArchiveBrowserRoomCanvas(modifier: Modifier = Modifier) {
             drawLine(ArchiveGold.copy(alpha = .72f), Offset(wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
             drawLine(ArchiveCyan.copy(alpha = .72f), Offset(size.width - wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(size.width - wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
         }
-        JarvisRoomFloorGrid()
-        JarvisRoomPlatformGlow()
+        JarvisRoomFloorGrid(Modifier.fillMaxSize())
+        JarvisRoomPlatformGlow(Modifier.fillMaxSize())
 }
 
 

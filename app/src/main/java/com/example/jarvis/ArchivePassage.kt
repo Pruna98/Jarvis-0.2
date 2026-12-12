@@ -154,8 +154,8 @@ internal fun ArchivePassageRoomCanvas(modifier: Modifier = Modifier) {
                 drawCircle(PassageGold.copy(alpha = .85f), w * .014f, Offset(cabinetFront + w * .01f, y))
             }
         }
-        JarvisRoomFloorGrid()
-        JarvisRoomPlatformGlow()
+        JarvisRoomFloorGrid(Modifier.fillMaxSize())
+        JarvisRoomPlatformGlow(Modifier.fillMaxSize())
 }
 
 @Composable
