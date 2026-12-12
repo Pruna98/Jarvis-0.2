@@ -17,10 +17,11 @@
 Итого тестов: 51, падений: 0. Lint-ошибок: 0.
 
 APK: `/storage/emulated/0/AndroidHarness/Джарвис 0.5 сборка 600.apk`
-Размер: 61 857 803 байт
-SHA-256: `a1bba2c24eeff90a9ab801db6c7761bc2160252a7d19b2b8e24c20bf21c2e1ce`
-Коммит исходников: `760f4b8` (подключение `JarvisRoomBackdrop` на главном экране).
-Предыдущий APK (`0732c3ed…`) не содержит этого изменения — считать устаревшим.
+Размер: 61 890 630 байт
+SHA-256: `9f87e4c6667d4e3f40b1a73531a7dbd95f9eb8d38bb3bbd465e620d0a2f87b5f`
+Коммит исходников: `1012559` (инвентаризация, план, превью комнаты, зависимость news-core).
+Предыдущий APK на `760f4b8` — SHA-256 `a1bba2c2…` — сохранён в `BASELINE/apk/`; не текущая сборка.
+Screenshot-тесты: 5 превью, локально падают на native layoutlib (UnsatisfiedLinkError, aarch64); в CI — continue-on-error, см. COMPLETION_PLAN T-D05.
 
 ### Чистая сборка в переднем плане (подтверждено)
 
@@ -28,7 +29,7 @@ SHA-256: `a1bba2c24eeff90a9ab801db6c7761bc2160252a7d19b2b8e24c20bf21c2e1ce`
 gradle :app:clean :app:assembleDebug
 GRADLE_EXIT=0
 BUILD SUCCESSFUL in 47s
-41 actionable tasks: 17 executed, 24 from cache
+43 actionable tasks: 18 executed, 23 from cache, 2 up-to-date
 > Task :app:clean
 > Task :app:assembleDebug
 ```
@@ -75,7 +76,11 @@ Run **619**, коммит `1ba2f4a`, ветка `main`, `conclusion: success`.
 
 ## Приоритеты дальнейших работ
 
+Полный план: `docs/COMPLETION_PLAN.md`. Инвентаризация: `docs/FINAL_INVENTORY.md`.
+
 P0 (блокеры запуска) — закрыто: сборка, тесты, подпись, версия.
 P1 (стабильность) — CI зелёный; проверка на устройстве: запуск, микрофон, сервисы.
 P2 (функции) — загрузка Gemma E2B/E4B, облачные ключи, News Intelligence сетевой слой.
 P3 (неутверждённое) — Qwen3, срок хранения архива, финальный набор облачных моделей. Не решать без владельца.
+
+BASELINE: снимок `c86694e` в `/storage/emulated/0/AndroidHarness/BASELINE/` не изменён (sha256 APK `a1bba2c2…` совпадает).
