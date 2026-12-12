@@ -271,6 +271,7 @@ internal fun ArchivePassageContent(
                     }
                 }
                 Text("Выберите ячейку дня или ночи · архив звонков расположен слева",color=Color(0xFF8BAAB3),fontSize=9.sp,modifier=Modifier.padding(top=6.dp,bottom=3.dp))
+                Spacer(Modifier.weight(.18f))
             }
 }
 
