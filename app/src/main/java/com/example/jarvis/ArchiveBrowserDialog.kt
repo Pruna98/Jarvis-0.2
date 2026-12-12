@@ -362,8 +362,6 @@ ArchiveFilterTab(filter, selectedFilter == filter) { onFilterSelected(filter) }
 @Composable
 internal fun ArchiveBrowserRoomCanvas(modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
-            val horizon = size.height * RoomHorizonFraction
-            val cx = size.width * .5f
             drawRect(Brush.verticalGradient(listOf(Color(0xFF02070B), Color(0xFF06131B), Color(0xFF020609))))
             val wallDepth = minOf(size.width, size.height) * .075f
             val wallTop = size.height * .055f
@@ -388,19 +386,9 @@ internal fun ArchiveBrowserRoomCanvas(modifier: Modifier = Modifier) {
             drawPath(rightWall, ArchiveCyan.copy(alpha = .5f), style = Stroke(1.4.dp.toPx()))
             drawLine(ArchiveGold.copy(alpha = .72f), Offset(wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
             drawLine(ArchiveCyan.copy(alpha = .72f), Offset(size.width - wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(size.width - wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
-            for (i in 0..16) {
-                val x = size.width * i / 16f
-                drawLine(Color(0xFF145264).copy(alpha=.34f), Offset(cx + (x-cx)*.1f,horizon), Offset(x,size.height), .8.dp.toPx())
-            }
-            for (i in 1..7) {
-                val t=i/7f
-                val y=horizon+(size.height-horizon)*t*t
-                drawLine(Color(0xFF145264).copy(alpha=.3f),Offset(0f,y),Offset(size.width,y),.8.dp.toPx())
-            }
-            val platformWidth = minOf(size.width, size.height)
-            drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-platformWidth*.38f,size.height*.9f),Size(platformWidth*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
-            drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-platformWidth*.34f,size.height*.905f),Size(platformWidth*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
         }
+        JarvisRoomFloorGrid()
+        JarvisRoomPlatformGlow()
 }
 
 

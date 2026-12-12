@@ -91,6 +91,6 @@ E3 архив-список, E4 архив-шкаф). Одна задача = о�
 - VZ-05 — превью добавлены; шаг «Render Compose visual previews» теперь блокирует сборку (continue-on-error убран).
 - VZ-10 — `RoomHorizonFraction = .68f` (T-V02).
 - VZ-50 — сфера при переводе сдвигается вправо (pan), а не «пролетает» сквозь центр.
-- VZ-11/VZ-12 — общие `JarvisRoomFloorGrid` и `JarvisRoomPlatformGlow` добавлены в `JarvisRoomBackdrop.kt`; пока не применены во всех Canvas (заточка по времени, не блокирует сборку).
+- VZ-11/VZ-12 — общие `JarvisRoomFloorGrid` и `JarrisRoomPlatformGlow`/`JarvisRoomPlatformGlow` добавлены в `JarvisRoomBackdrop.kt`; применены в `ArchivePassageRoomCanvas` и `ArchiveBrowserRoomCanvas` (дубли floor/grid/ovals удалены).
 - V1/V2/V4/V5 — уже решены ранее (T-V02, T-V04, T-V05).
 - Открыто: V3 не полностью (пролёт вперёд через сферу остаётся как есть), VZ-50 частичный, VZ-20–VZ-46 эталоны не сверены по пикселям.
