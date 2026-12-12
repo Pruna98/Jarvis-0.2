@@ -19,7 +19,7 @@ AGENTS.md по коду.
 | # | Экран/элемент | Несоответствие | Доказательство |
 |---|---|---|---|
 | V1 | MainPage: список сообщений и поле ввода плоские 2D, без пространственной подачи | Требование: «все элементы интерфейса должны ощущаться пространственными/3D» | `MainActivity.kt` MainPage (~693–741) |
-| V2 | Горизонты расходятся: Backdrop .68h, ArchivePassage .79h, ArchiveBrowserDialog .83h | Единого 3D-пространства нет | `JarvisRoomBackdrop.kt:21` (`h * .68f`); ArchivePassage; ArchiveBrowserDialog |
+| V2 | Горизонты расходились (.68/.79/.83) | **Решено (T-V02)**: теперь общий `RoomHorizonFraction = .68f` в `JarvisRoomBackdrop.kt:15`, применён в `ArchivePassage.kt:64` и `ArchiveBrowserDialog.kt:193`. Остальные геометрии расходятся (см. V3). | `JarvisRoomBackdrop.kt:15,22`; `ArchivePassage.kt:64`; `ArchiveBrowserDialog.kt:193` |
 | V3 | ArchivePassage: сфера расширяется и панорамится вправо, а не «пролетает вперёд сквозь центральную сферу» | Требование перехода в архив | `ArchivePassage.kt:40`, Animatable progress |
 | V4 | ArchiveSettingsPanel: ручная кнопка архивации | Требование: архивация «только голосом или через чат» | `ArchiveSettingsPanel.kt:23` |
 | V5 | ArchiveSettingsPanel: нет UI шифрования/ключей архива | Шифрование архива — в требованиях | `ArchiveSettingsPanel.kt` |

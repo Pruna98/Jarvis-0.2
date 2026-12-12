@@ -18,8 +18,8 @@
 
 APK: `/storage/emulated/0/AndroidHarness/Джарвис 0.5 сборка 600.apk`
 Размер: 61 890 630 байт
-SHA-256: `9f87e4c6667d4e3f40b1a73531a7dbd95f9eb8d38bb3bbd465e620d0a2f87b5f`
-Коммит исходников: `1012559` (инвентаризация, план, превью комнаты, зависимость news-core).
+SHA-256: `f58661ecc1985e0c38b653a57f05deed9d3cbff1f78ecca0d6a46bb7a86d06b8`
+Коммит исходников: `4a58f63` (утверждены эталоны; T-V02 — единый горизонт `.68f` через `JarvisRoomBackdrop.RoomHorizonFraction`).
 Предыдущий APK на `760f4b8` — SHA-256 `a1bba2c2…` — сохранён в `BASELINE/apk/`; не текущая сборка.
 Screenshot-тесты: 5 превью, локально падают на native layoutlib (UnsatisfiedLinkError, aarch64); в CI — continue-on-error, см. COMPLETION_PLAN T-D05.
 
@@ -28,8 +28,8 @@ Screenshot-тесты: 5 превью, локально падают на native
 ```
 gradle :app:clean :app:assembleDebug
 GRADLE_EXIT=0
-BUILD SUCCESSFUL in 47s
-43 actionable tasks: 18 executed, 23 from cache, 2 up-to-date
+BUILD SUCCESSFUL in 1m 4s
+43 actionable tasks: 19 executed, 22 from cache, 2 up-to-date
 > Task :app:clean
 > Task :app:assembleDebug
 ```
