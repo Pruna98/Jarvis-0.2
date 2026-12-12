@@ -43,7 +43,7 @@ AGENTS.md по коду.
 | 4 | Архив: Room, день/ночь, GZIP-сегменты, шифрование Keystore AES/GCM | Частично | `database/*`, `core/CoordinatorAuthority.kt:97–141`, `archive/JarvisDayNightStore.kt`; непрерывная запись и транскрипция не подтверждены |
 | 4 | Срок хранения архива | Требует уточнения | `database/ArchiveSettingsStore.kt` — периоды есть, точный срок владельцем не утверждён |
 | 5 | Управление Android через AccessibilityService | Частично | `accessibility/JarvisAccessibilityService.kt`, `apps/AppAccessRepository.kt`, `core/JarvisAction.kt`; список разрешённых действий не проверен на Android 16 |
-| 6 | SelfUpgrade: prompt-skills в Room, patch-цикл | Частично | `updater/SelfUpgradeManager.kt`, `core/JarvisEngine.kt` (MAX_PATCH_*), `database/SkillEntity`; GitHub Actions-цикл из приложения не подключён |
+| 6 | SelfUpgrade: prompt-skills в Room, patch-цикл | Частично (T-S01 проверен): создать в Room с валидацией структуры (`SelfUpgradeManager.createSkill`, `JarvisEngine.kt` CreateSkill), новый навык отключён по умолчанию, включённые навыки попадают в контекст ИИ (`JarvisEngine.generateAiResponse`, `getEnabledSkills`); путь включения — `repository.setSkillEnabled`, команды включения в JarvisAction нет | `SkillEntity` (`JarvisEntities.kt:16`); `SelfUpgradeManager.kt:28-51`; `JarvisEngine.kt:122-127`; `JarvisRepository.kt:282-286` |
 | 7 | Трёхэтапная проверка кода | Частично | Документирована в BUILD_CHECKPOINT.md; автоматизация отсутствует |
 | 8 | News Intelligence: отдельная подсистема | Частично | `news-core/` — 9 файлов, 37 тестов; **приложение не зависит от news-core** (grep пуст), нет Room DB новостей, Worker, AlarmManager, NewsReportActivity; WorkManager в проекте отсутствует |
 | 9 | 3D-интерфейс | Частично | См. раздел A |
