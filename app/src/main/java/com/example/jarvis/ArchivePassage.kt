@@ -181,7 +181,7 @@ internal fun ArchivePassageTravelCanvas(progressValue: Float, modifier: Modifier
                 val fade = (1f - ((p - .48f) / .52f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
                 val radius = shortSide * if (p < .48f) .075f + .36f * (p / .48f) else .435f + 2.2f * ((p - .48f) / .52f)
                 val pan = ((p - .68f) / .32f).coerceIn(0f, 1f)
-                val center = Offset(w * (.5f + .12f * pan), h * (.40f - .03f * p))
+                val center = Offset(w * (.5f + .38f * p), h * (.40f - .02f * p))
                 drawRect(Color.Black.copy(alpha = .46f * (1f - p)))
                 drawCircle(
                     Brush.radialGradient(
