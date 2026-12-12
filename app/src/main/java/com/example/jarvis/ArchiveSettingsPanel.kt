@@ -26,9 +26,11 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
     var stats by remember { mutableStateOf<Pair<Int, Long>>(0 to 0L) }
     var status by remember { mutableStateOf("Старые записи сжимаются, но не удаляются.") }
     var busy by remember { mutableStateOf(false) }
+    var encryptionStatus by remember { mutableStateOf("Проверка ключа архива…") }
 
     LaunchedEffect(Unit) {
         stats = withContext(Dispatchers.IO) { app.repository.getCompressedArchiveStats() }
+        encryptionStatus = withContext(Dispatchers.IO) { app.coordinatorAuthority.archiveKeyStatus() }
     }
 
     Surface(
@@ -57,6 +59,9 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
                 }
             }
             Text("Сжатых сегментов: ${stats.first} · Размер: ${stats.second / 1024} КБ", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
+            Text("ШИФРОВАНИЕ АРХИВА", color = Color(0xFF55E6F2), style = MaterialTheme.typography.titleSmall)
+            Text(encryptionStatus, color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
+            Text("Ключами управляет координатор; значение ключа не отображается и не экспортируется.", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             Text(status, color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             TextButton(
                 enabled = !busy && period != ArchiveSettingsStore.ActivePeriod.PERMANENT,

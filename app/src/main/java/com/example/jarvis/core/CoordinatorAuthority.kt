@@ -39,6 +39,14 @@ class CoordinatorAuthority(context: Context) {
     internal fun encryptArchiveBytes(value: ByteArray): ByteArray = archiveKeyStore.encryptBytes(value)
     internal fun decryptArchiveBytes(value: ByteArray): ByteArray = archiveKeyStore.decryptBytes(value)
 
+    /** Key presence only; key material is never exposed. */
+    fun archiveKeyStatus(): String = try {
+        if (archiveKeyStore.keyPresent()) "Ключ архива создан: Android Keystore, AES-256-GCM, не экспортируется."
+        else "Ключ архива отсутствует: будет создан при первой шифруемой записи."
+    } catch (_: Exception) {
+        "Статус ключа архива недоступен."
+    }
+
     private val grants = ConcurrentHashMap<String, ModuleGrant>()
 
     fun beginTask(taskId: String) {
@@ -91,6 +99,11 @@ class CoordinatorAuthority(context: Context) {
  */
 private class CoordinatorArchiveKeyStore(context: Context) {
     private val keyAlias = "jarvis_archive_master_v1"
+    fun keyPresent(): Boolean {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return store.containsAlias(keyAlias)
+    }
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }
