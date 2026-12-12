@@ -116,9 +116,14 @@ fun JarvisAnalyticsVisualScreenshot() {
                     AnalyticsMiniPanel("Слабые стороны", "1", "обнаружено")
                 }
             }
-            StatsPanel("Прогресс задач") {
-                Text("Пока нет завершённых сценариев", color = Color.White)
-                Text("Прогресс появится после первых выполненных задач", color = PreviewMuted)
+            StatsPanel("Оценка задачи") {
+                Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    (1..5).forEach { score ->
+                        Text("★".repeat(score), color = PreviewCyan, fontSize = 12.sp)
+                    }
+                }
+                Text("Средняя оценка: пока нет данных · Завершено: 0 · Ошибок: 0", color = PreviewMuted, fontSize = 10.sp)
             }
         }
     }
