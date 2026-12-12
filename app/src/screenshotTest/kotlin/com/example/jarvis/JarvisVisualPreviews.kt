@@ -67,7 +67,7 @@ fun JarvisStatisticsVisualScreenshot() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Статистика", color = Color.White, fontSize = 29.sp)
                 Spacer(Modifier.weight(1f))
-                Text("● Система стабильна", color = Color(0xFF42E69A), fontSize = 11.sp)
+                Text("● Система стабильна", color = Color(0xFF42E69A), fontSize = 10.sp, maxLines = 1, softWrap = false)
             }
             Row(Modifier.fillMaxWidth().height(420.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -79,16 +79,16 @@ fun JarvisStatisticsVisualScreenshot() {
                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     StatsPanel("Система") {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Сервис", color = PreviewMuted, fontSize = 11.sp)
-                            Text("Остановлен", color = Color.White, fontSize = 11.sp)
+                            Text("Сервис", color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            Text("Остановлен", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Интернет", color = PreviewMuted, fontSize = 11.sp)
-                            Text("Нет сети", color = Color.White, fontSize = 11.sp)
+                            Text("Интернет", color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            Text("Нет сети", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Микрофон", color = PreviewMuted, fontSize = 11.sp)
-                            Text("Нет доступа", color = Color.White, fontSize = 11.sp)
+                            Text("Микрофон", color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                            Text("Нет доступа", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
                         }
                     }
                     StatsPanel("Модели AI") {
@@ -100,22 +100,22 @@ fun JarvisStatisticsVisualScreenshot() {
                             "GPT" to "Выключен"
                         ).forEach { (name, state) ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(name, color = Color.White, fontSize = 11.sp)
-                                Text(state, color = PreviewMuted, fontSize = 11.sp)
+                                Text(name, color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                                Text(state, color = PreviewMuted, fontSize = 10.sp, maxLines = 1, softWrap = false)
                             }
                         }
                         Text("Производительность", color = PreviewCyan, fontSize = 8.sp)
                     }
                     StatsPanel("Память") {
-                        Text("ОЗУ занято / всего: —", color = Color.White, fontSize = 11.sp)
-                        Text("Память занята / всего: —", color = Color.White, fontSize = 11.sp)
+                        Text("ОЗУ занято / всего: —", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                        Text("Память занята / всего: —", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatsPanel("СЕТЬ", Modifier.weight(1f)) { Text("НЕТ СЕТИ", color = Color.White, fontSize = 11.sp) }
-                StatsPanel("ГОЛОС", Modifier.weight(1f)) { Text("ОСТАНОВЛЕН", color = Color.White, fontSize = 11.sp) }
-                StatsPanel("ДОСТУП", Modifier.weight(1f)) { Text("ОТКЛЮЧЁН", color = Color.White, fontSize = 11.sp) }
+                StatsPanel("СЕТЬ", Modifier.weight(1f)) { Text("НЕТ СЕТИ", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false) }
+                StatsPanel("ГОЛОС", Modifier.weight(1f)) { Text("ОСТАНОВЛЕН", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false) }
+                StatsPanel("ДОСТУП", Modifier.weight(1f)) { Text("ОТКЛЮЧЁН", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -144,7 +144,7 @@ fun JarvisAnalyticsVisualScreenshot() {
                 }
             }
             StatsPanel("Оценка задачи") {
-                Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 11.sp)
+                Text("Оцените последнюю выполненную задачу. Оценка сохраняется локально.", color = Color.White, fontSize = 10.sp, maxLines = 1, softWrap = false)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     (1..5).forEach { score ->
                         Text("★".repeat(score), color = PreviewCyan, fontSize = 12.sp)
