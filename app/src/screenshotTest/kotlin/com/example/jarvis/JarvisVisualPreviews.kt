@@ -148,6 +148,7 @@ fun ArchivePassageVisualScreenshot() {
                 usedBytes = 312_000_000_000L,
                 totalBytes = 512_000_000_000L,
                 portrait = true,
+                selectedDate = LocalDate.of(2026, 12, 5),
                 onDay = {}, onNight = {}, onCallsMenu = {}, onDismiss = {}
             )
         }

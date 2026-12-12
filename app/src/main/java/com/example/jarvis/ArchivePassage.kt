@@ -28,9 +28,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
+import java.util.Locale
 
 private val PassageCyan=Color(0xFF55E6F2)
 private val PassageGold=Color(0xFFFFB33D)
@@ -44,6 +46,7 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
     var callMenuVisible by remember{mutableStateOf(false)}
     var dayDates by remember{mutableStateOf<List<String>>(emptyList())}
     var nightDates by remember{mutableStateOf<List<String>>(emptyList())}
+    var selectedDate by remember{mutableStateOf(LocalDate.now())}
     LaunchedEffect(app) {
         val fmt=DateTimeFormatter.ofPattern("dd.MM.yyyy")
         val data=runCatching { withContext(Dispatchers.IO) {
@@ -71,6 +74,8 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 usedBytes=usedBytes,
                 totalBytes=totalBytes,
                 portrait=portrait,
+                selectedDate=selectedDate,
+                onSelectDate={selectedDate=it},
                 onDay=onDay,
                 onNight=onNight,
                 onCallsMenu={callMenuVisible=true},
@@ -203,6 +208,8 @@ internal fun ArchivePassageContent(
     usedBytes: Long,
     totalBytes: Long,
     portrait: Boolean,
+    selectedDate: LocalDate = LocalDate.now(),
+    onSelectDate: (LocalDate) -> Unit = {},
     onDay: () -> Unit,
     onNight: () -> Unit,
     onCallsMenu: () -> Unit,
@@ -214,7 +221,7 @@ internal fun ArchivePassageContent(
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment=Alignment.End) {
                         Text("ПАМЯТЬ",color=PassageCyan,fontSize=8.sp,letterSpacing=1.5.sp)
-                        Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+                        Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ · ${if(totalBytes>0)(usedBytes*100/totalBytes).toInt() else 0}%",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
                         Box(Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF183B45))) {
                             Box(Modifier.fillMaxWidth(if(totalBytes>0)usedBytes.toFloat()/totalBytes else 0f).fillMaxHeight().background(PassageCyan))
                         }
@@ -226,14 +233,24 @@ internal fun ArchivePassageContent(
                     PassageModeTab("☾","НОЧЬ",PassageCyan,Modifier.weight(1f),onNight)
                 }
                 Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth().height(40.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    PassageDateSelector(selectedDate.dayOfMonth.toString(), Modifier.weight(.9f), {onSelectDate(selectedDate.minusDays(1))}, {onSelectDate(selectedDate.plusDays(1))})
+                    PassageDateSelector(selectedDate.format(DateTimeFormatter.ofPattern("LLLL", Locale("ru"))).replaceFirstChar { it.titlecase(Locale("ru")) }, Modifier.weight(1.5f), {onSelectDate(selectedDate.minusMonths(1))}, {onSelectDate(selectedDate.plusMonths(1))})
+                    PassageDateSelector(selectedDate.year.toString(), Modifier.weight(1f), {onSelectDate(selectedDate.minusYears(1))}, {onSelectDate(selectedDate.plusYears(1))})
+                }
+                Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Column(Modifier.width(if(portrait)54.dp else 72.dp).fillMaxHeight(.78f).shadow(18.dp,RoundedCornerShape(10.dp))
+                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight(.78f).shadow(18.dp,RoundedCornerShape(10.dp))
                         .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
                         .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                        listOf("▦","♙","☆").forEachIndexed{index,symbol->
+                        listOf("▦" to "По дате","♙" to "По контакту","☆" to "Важное").forEachIndexed{index,(symbol,label)->
                             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical=3.dp).shadow(5.dp,RoundedCornerShape(5.dp))
                                 .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
-                                Text(symbol,color=if(index==2)PassageGold else PassageCyan,fontSize=18.sp)
+                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                    Text(symbol,color=if(index==2)PassageGold else PassageCyan,fontSize=14.sp)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(label,color=if(index==2)PassageGold else PassageCyan,fontSize=7.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                }
                             }
                         }
                     }
@@ -248,6 +265,9 @@ internal fun ArchivePassageContent(
                             Box(Modifier.fillMaxWidth().height(8.dp).shadow(9.dp)
                                 .background(Brush.verticalGradient(listOf(Color(0xFFFFE9B1),if(shelf%2==0)PassageGold else PassageCyan,Color(0xFF202C31)))))
                         }
+                    }
+                    Box(Modifier.width(10.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFF0B1C24)).border(1.dp,PassageCyan.copy(alpha=.6f),RoundedCornerShape(5.dp))) {
+                        Box(Modifier.fillMaxWidth().height(90.dp).background(PassageCyan.copy(alpha=.85f),RoundedCornerShape(5.dp)).align(Alignment.TopCenter))
                     }
                 }
                 Text("Выберите ячейку дня или ночи · архив звонков расположен слева",color=Color(0xFF8BAAB3),fontSize=9.sp,modifier=Modifier.padding(top=6.dp,bottom=3.dp))
@@ -283,6 +303,20 @@ private fun PassageModeTab(icon:String,label:String,accent:Color,modifier:Modifi
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
         Text(icon,color=accent,fontSize=22.sp);Spacer(Modifier.width(8.dp))
         Text(label,color=accent,fontSize=14.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+    }
+}
+
+@Composable
+private fun PassageDateSelector(value:String,modifier:Modifier,onDecrease:()->Unit,onIncrease:()->Unit){
+    Row(modifier.shadow(9.dp,RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+        .background(Brush.verticalGradient(listOf(Color(0xFF536B75),Color(0xFF091820),Color(0xFF172A33))))
+        .border(1.dp,PassageCyan.copy(alpha=.7f),RoundedCornerShape(8.dp)).padding(horizontal=4.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+        Text("‹",color=PassageCyan,fontSize=16.sp,modifier=Modifier.clickable(onClick=onDecrease).padding(horizontal=6.dp,vertical=8.dp))
+        Spacer(Modifier.weight(1f))
+        Text(value,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1)
+        Spacer(Modifier.weight(1f))
+        Text("›",color=PassageCyan,fontSize=16.sp,modifier=Modifier.clickable(onClick=onIncrease).padding(horizontal=6.dp,vertical=8.dp))
     }
 }
 
