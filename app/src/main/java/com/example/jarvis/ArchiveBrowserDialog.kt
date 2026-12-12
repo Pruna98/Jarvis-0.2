@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.jarvis.database.ArchiveEntryEntity
+import com.example.jarvis.device.DeviceSnapshot
 import com.example.jarvis.device.DeviceStateMonitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -188,7 +189,178 @@ internal fun ArchiveBrowserDialog(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(ArchiveBackground)) {
         val landscape = maxWidth > maxHeight
-        val compact = false
+        ArchiveBrowserRoomCanvas(Modifier.fillMaxSize())
+        ArchiveBrowserContent(
+            landscape = landscape,
+            storage = storage,
+            usedPercent = usedPercent,
+            selectedDate = selectedDate,
+            dateFormatter = dateFormatter,
+            selectedFilter = selectedFilter,
+            audioEntry = audioEntry,
+            playingId = playingId,
+            isPlaying = isPlaying,
+            playerDurationMs = playerDurationMs,
+            selectedEntry = selectedEntry,
+            loading = loading,
+            error = error,
+            visibleEntries = visibleEntries,
+            onDay = { selectedMode = "DAY"; selectedFilter = "Все" },
+            onNight = { selectedMode = "NIGHT"; selectedFilter = "Все" },
+            onPreviousDay = { selectedDate = selectedDate.minusDays(1) },
+            onNextDay = { selectedDate = selectedDate.plusDays(1) },
+            onOpenCalendar = { calendarOpen = true },
+            onPlayAudio = { audioEntry?.let { playEntry(it) } },
+            onFilterSelected = { filter -> selectedFilter = filter; if (filter == "Все") selectedMode = "ALL" },
+            onSelectEntry = { selectedEntryId = it },
+            onFavorite = { toggleImportant(it) },
+            onPlayEntry = { playEntry(it) },
+            onDismiss = onDismiss
+        )
+    }
+
+    if (calendarOpen) {
+        ArchiveDatePickerDialog(
+            selectedDate = selectedDate,
+            onSelect = { selectedDate = it; calendarOpen = false },
+            onDismiss = { calendarOpen = false }
+        )
+    }
+}
+
+@Composable
+internal fun ArchiveBrowserContent(
+    landscape: Boolean,
+    storage: DeviceSnapshot,
+    usedPercent: Int,
+    selectedDate: LocalDate,
+    dateFormatter: DateTimeFormatter,
+    selectedFilter: String,
+    audioEntry: ArchiveEntryEntity?,
+    playingId: Long?,
+    isPlaying: Boolean,
+    playerDurationMs: Int,
+    selectedEntry: ArchiveEntryEntity?,
+    loading: Boolean,
+    error: String?,
+    visibleEntries: List<ArchiveEntryEntity>,
+    onDay: () -> Unit,
+    onNight: () -> Unit,
+    onPreviousDay: () -> Unit,
+    onNextDay: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onPlayAudio: () -> Unit,
+    onFilterSelected: (String) -> Unit,
+    onSelectEntry: (Long) -> Unit,
+    onFavorite: (ArchiveEntryEntity) -> Unit,
+    onPlayEntry: (ArchiveEntryEntity) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val compact = false
+        val archiveContentModifier = if (landscape) {
+            Modifier.fillMaxWidth().height(820.dp).verticalScroll(rememberScrollState())
+        } else {
+            Modifier.fillMaxSize()
+        }
+        Column(
+            archiveContentModifier.padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 43.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("▱", color = ArchiveCyan, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("АРХИВ", color = Color.White, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("ПАМЯТЬ", color = ArchiveMuted, fontSize = 8.sp, letterSpacing = 1.sp)
+                    Text(
+                        String.format(Locale("ru"), "%.1f / %.1f ГБ", storage.totalStorageGb - storage.freeStorageGb, storage.totalStorageGb),
+                        color = Color.White, fontSize = 10.sp
+                    )
+                    Box(Modifier.width(112.dp).height(5.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF173642))) {
+                        Box(Modifier.fillMaxWidth(usedPercent / 100f).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFBDFBFF), ArchiveCyan))))
+                    }
+                }
+                Text("×", color = ArchiveCyan, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 10.dp))
+            }
+
+            ArchiveShelf(
+                date = selectedDate,
+                selected = true,
+                onDay = onDay,
+                onNight = onNight
+            )
+
+            Row(
+                Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).shadow(9.dp, RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF24434F), Color(0xFF071923), Color(0xFF030A10))))
+                    .border(1.dp, ArchiveCyan.copy(alpha=.72f), RoundedCornerShape(11.dp)).padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("‹", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable(onClick = onPreviousDay).padding(horizontal = 8.dp))
+                Text("▣  " + selectedDate.format(dateFormatter), color = Color.White, fontSize = if (compact) 11.sp else 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onOpenCalendar))
+                Text("›", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable(onClick = onNextDay).padding(horizontal = 8.dp))
+            }
+
+            ArchiveAudioPlayer(
+                title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
+                durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
+                playing = isPlaying && playingId == audioEntry?.id,
+                enabled = audioEntry != null,
+                onPlay = onPlayAudio,
+                compact = compact
+            )
+
+            ArchiveTranscriptPanel(selectedEntry, compact)
+
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
+ArchiveFilterTab(filter, selectedFilter == filter) { onFilterSelected(filter) }
+                }
+            }
+
+            Box(
+                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)).shadow(16.dp, RoundedCornerShape(15.dp))
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
+                    .border(1.2.dp, ArchiveCyan.copy(alpha=.75f), RoundedCornerShape(15.dp))
+                    .padding(8.dp)
+            ) {
+                when {
+                    loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
+                    error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
+                    visibleEntries.isEmpty() -> ArchiveEmptyState(
+                        "Записей за выбранную дату нет",
+                        "Здесь будут разговоры, звонки, заметки и системные логи"
+                    )
+                    else -> LazyColumn(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(visibleEntries, key = { it.id }) { entry ->
+                            ArchiveEntryCard(
+                                entry = entry,
+                                playing = playingId == entry.id && isPlaying,
+                                selected = selectedEntry?.id == entry.id,
+                                onSelect = { onSelectEntry(entry.id) },
+                                onFavorite = { onFavorite(entry) },
+                                onPlay = { onPlayEntry(entry) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+@Composable
+internal fun ArchiveBrowserRoomCanvas(modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val horizon = size.height * RoomHorizonFraction
             val cx = size.width * .5f
@@ -229,121 +401,8 @@ internal fun ArchiveBrowserDialog(
             drawOval(ArchiveCyan.copy(alpha=.18f),Offset(cx-platformWidth*.38f,size.height*.9f),Size(platformWidth*.76f,size.height*.07f),style=Stroke(5.dp.toPx()))
             drawOval(ArchiveCyan.copy(alpha=.8f),Offset(cx-platformWidth*.34f,size.height*.905f),Size(platformWidth*.68f,size.height*.06f),style=Stroke(1.7.dp.toPx()))
         }
-        val archiveContentModifier = if (landscape) {
-            Modifier.fillMaxWidth().height(820.dp).verticalScroll(rememberScrollState())
-        } else {
-            Modifier.fillMaxSize()
-        }
-        Column(
-            archiveContentModifier.padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Row(Modifier.fillMaxWidth().height(if (compact) 34.dp else 43.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("▱", color = ArchiveCyan, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("АРХИВ", color = Color.White, fontSize = if (compact) 19.sp else 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
-                Spacer(Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("ПАМЯТЬ", color = ArchiveMuted, fontSize = 8.sp, letterSpacing = 1.sp)
-                    Text(
-                        String.format(Locale("ru"), "%.1f / %.1f ГБ", storage.totalStorageGb - storage.freeStorageGb, storage.totalStorageGb),
-                        color = Color.White, fontSize = 10.sp
-                    )
-                    Box(Modifier.width(112.dp).height(5.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF173642))) {
-                        Box(Modifier.fillMaxWidth(usedPercent / 100f).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFBDFBFF), ArchiveCyan))))
-                    }
-                }
-                Text("×", color = ArchiveCyan, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onDismiss).padding(start = 10.dp))
-            }
-
-            ArchiveShelf(
-                date = selectedDate,
-                selected = true,
-                onDay = { selectedMode = "DAY"; selectedFilter = "Все" },
-                onNight = { selectedMode = "NIGHT"; selectedFilter = "Все" }
-            )
-
-            Row(
-                Modifier.fillMaxWidth().height(if (compact) 34.dp else 42.dp).shadow(9.dp, RoundedCornerShape(11.dp))
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF24434F), Color(0xFF071923), Color(0xFF030A10))))
-                    .border(1.dp, ArchiveCyan.copy(alpha=.72f), RoundedCornerShape(11.dp)).padding(horizontal = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("‹", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.minusDays(1) }.padding(horizontal = 8.dp))
-                Text("▣  " + selectedDate.format(dateFormatter), color = Color.White, fontSize = if (compact) 11.sp else 13.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { calendarOpen = true })
-                Text("›", color = ArchiveCyan, fontSize = if (compact) 23.sp else 29.sp, modifier = Modifier.clickable { selectedDate = selectedDate.plusDays(1) }.padding(horizontal = 8.dp))
-            }
-
-            ArchiveAudioPlayer(
-                title = audioEntry?.title ?: "Нет аудиозаписи за выбранную дату",
-                durationMs = if (playingId == audioEntry?.id) playerDurationMs else 0,
-                playing = isPlaying && playingId == audioEntry?.id,
-                enabled = audioEntry != null,
-                onPlay = { audioEntry?.let { playEntry(it) } },
-                compact = compact
-            )
-
-            ArchiveTranscriptPanel(selectedEntry, compact)
-
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                listOf("Все", "Разговоры", "Звонки", "Заметки", "Логи", "Важное").forEach { filter ->
-                    ArchiveFilterTab(filter, selectedFilter == filter) {
-                        selectedFilter = filter
-                        if (filter == "Все") selectedMode = "ALL"
-                    }
-                }
-            }
-
-            Box(
-                Modifier.fillMaxWidth().then(if (landscape) Modifier.height(360.dp) else Modifier.weight(1f)).shadow(16.dp, RoundedCornerShape(15.dp))
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF142E39), Color(0xFF06141D), Color(0xE802090F))))
-                    .border(1.2.dp, ArchiveCyan.copy(alpha=.75f), RoundedCornerShape(15.dp))
-                    .padding(8.dp)
-            ) {
-                when {
-                    loading -> Text("Загрузка архива…", color = ArchiveMuted, modifier = Modifier.align(Alignment.Center))
-                    error != null -> Text(error ?: "", color = ArchiveGold, modifier = Modifier.align(Alignment.Center))
-                    visibleEntries.isEmpty() -> ArchiveEmptyState(
-                        "Записей за выбранную дату нет",
-                        "Здесь будут разговоры, звонки, заметки и системные логи"
-                    )
-                    else -> LazyColumn(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(visibleEntries, key = { it.id }) { entry ->
-                            ArchiveEntryCard(
-                                entry = entry,
-                                playing = playingId == entry.id && isPlaying,
-                                selected = selectedEntry?.id == entry.id,
-                                onSelect = { selectedEntryId = entry.id },
-                                onFavorite = { toggleImportant(entry) },
-                                onPlay = { playEntry(entry) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (calendarOpen) {
-        ArchiveDatePickerDialog(
-            selectedDate = selectedDate,
-            onSelect = { selectedDate = it; calendarOpen = false },
-            onDismiss = { calendarOpen = false }
-        )
-    }
-
-
 }
+
 
 @Composable
 private fun DatePartSelector(value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {

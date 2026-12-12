@@ -33,6 +33,45 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
         encryptionStatus = withContext(Dispatchers.IO) { app.coordinatorAuthority.archiveKeyStatus() }
     }
 
+    ArchiveSettingsPanelContent(
+        period = period,
+        compressedSegments = stats.first,
+        compressedSizeKb = stats.second / 1024,
+        status = status,
+        busy = busy,
+        encryptionStatus = encryptionStatus,
+        onPeriodSelected = { option ->
+            period = option
+            app.archiveSettings.setActivePeriod(option)
+            status = "Общий период архива: ${option.title.lowercase()}."
+        },
+        onCompactNow = {
+            busy = true
+            scope.launch {
+                try {
+                    val cutoff = app.archiveSettings.getCompressionCutoff()
+                    val moved = if (cutoff == null) 0 else withContext(Dispatchers.IO) { app.repository.compactArchive(cutoff) }
+                    stats = withContext(Dispatchers.IO) { app.repository.getCompressedArchiveStats() }
+                    status = "Перенесено в сжатый архив: $moved записей. Исходное содержимое сохранено."
+                } catch (error: Exception) {
+                    status = "Ошибка архивации: ${error.message ?: "неизвестная ошибка"}"
+                } finally { busy = false }
+            }
+        }
+    )
+}
+
+@Composable
+internal fun ArchiveSettingsPanelContent(
+    period: ArchiveSettingsStore.ActivePeriod,
+    compressedSegments: Int,
+    compressedSizeKb: Long,
+    status: String,
+    busy: Boolean,
+    encryptionStatus: String,
+    onPeriodSelected: (ArchiveSettingsStore.ActivePeriod) -> Unit,
+    onCompactNow: () -> Unit
+) {
     Surface(
         color = Color(0xB80A1B2A),
         shape = RoundedCornerShape(16.dp),
@@ -45,11 +84,7 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { option ->
                         OutlinedButton(
-                            onClick = {
-                                period = option
-                                app.archiveSettings.setActivePeriod(option)
-                                status = "Общий период архива: ${option.title.lowercase()}."
-                            },
+                            onClick = { onPeriodSelected(option) },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(if (period == option) "✓ ${option.title}" else option.title)
@@ -58,26 +93,14 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
                     if (row.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 }
             }
-            Text("Сжатых сегментов: ${stats.first} · Размер: ${stats.second / 1024} КБ", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
+            Text("Сжатых сегментов: $compressedSegments · Размер: $compressedSizeKb КБ", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             Text("ШИФРОВАНИЕ АРХИВА", color = Color(0xFF55E6F2), style = MaterialTheme.typography.titleSmall)
             Text(encryptionStatus, color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             Text("Ключами управляет координатор; значение ключа не отображается и не экспортируется.", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             Text(status, color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             TextButton(
                 enabled = !busy && period != ArchiveSettingsStore.ActivePeriod.PERMANENT,
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        try {
-                            val cutoff = app.archiveSettings.getCompressionCutoff()
-                            val moved = if (cutoff == null) 0 else withContext(Dispatchers.IO) { app.repository.compactArchive(cutoff) }
-                            stats = withContext(Dispatchers.IO) { app.repository.getCompressedArchiveStats() }
-                            status = "Перенесено в сжатый архив: $moved записей. Исходное содержимое сохранено."
-                        } catch (error: Exception) {
-                            status = "Ошибка архивации: ${error.message ?: "неизвестная ошибка"}"
-                        } finally { busy = false }
-                    }
-                }
+                onClick = onCompactNow
             ) { Text(if (busy) "Архивация…" else "Выполнить архивацию сейчас", color = Color(0xFF55E6F2)) }
         }
     }

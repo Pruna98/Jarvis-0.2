@@ -36,6 +36,7 @@ private val PassageCyan=Color(0xFF55E6F2)
 private val PassageGold=Color(0xFFFFB33D)
 private val PassageSteel=Color(0xFF294653)
 
+
 @Composable
 internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Unit,onCalls:(Int)->Unit,onDismiss:()->Unit) {
     val progress=remember{Animatable(0f)}
@@ -57,6 +58,36 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
     LaunchedEffect(Unit){progress.animateTo(1f,tween(1350));delay(90);arrived=true}
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF02070B))) {
         val portrait=maxHeight>maxWidth
+        ArchivePassageRoomCanvas(Modifier.fillMaxSize())
+        if (!arrived) {
+            ArchivePassageTravelCanvas(progress.value, Modifier.fillMaxSize())
+        }
+        if(arrived) {
+            val totalBytes=app.applicationContext.filesDir.totalSpace
+            val usedBytes=(totalBytes-app.applicationContext.filesDir.usableSpace).coerceAtLeast(0L)
+            ArchivePassageContent(
+                dayDates=dayDates,
+                nightDates=nightDates,
+                usedBytes=usedBytes,
+                totalBytes=totalBytes,
+                portrait=portrait,
+                onDay=onDay,
+                onNight=onNight,
+                onCallsMenu={callMenuVisible=true},
+                onDismiss=onDismiss
+            )
+        } else Text("ПЕРЕХОД В АРХИВ",color=PassageCyan.copy(alpha=1f-progress.value),fontSize=10.sp,letterSpacing=3.sp,
+            modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=48.dp))
+        if(callMenuVisible) ArchiveCallsMenu(
+            menuProgressValue=menuProgress.value,
+            onSelect={onCalls(it)},
+            onDismissMenu={callMenuVisible=false}
+        )
+    }
+}
+
+@Composable
+internal fun ArchivePassageRoomCanvas(modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -138,13 +169,15 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 drawCircle(PassageGold.copy(alpha = .85f), w * .014f, Offset(cabinetFront + w * .01f, y))
             }
         }
-        val travelProgress = progress.value
-        if (!arrived) {
+}
+
+@Composable
+internal fun ArchivePassageTravelCanvas(progressValue: Float, modifier: Modifier = Modifier) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val shortSide = minOf(w, h)
-                val p = travelProgress.coerceIn(0f, 1f)
+                val p = progressValue.coerceIn(0f, 1f)
                 val fade = (1f - ((p - .48f) / .52f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
                 val radius = shortSide * if (p < .48f) .075f + .36f * (p / .48f) else .435f + 2.2f * ((p - .48f) / .52f)
                 val pan = ((p - .68f) / .32f).coerceIn(0f, 1f)
@@ -179,20 +212,29 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = fade), PassageCyan.copy(alpha = .7f * fade), Color.Transparent), center, radius * .44f), radius * .44f, center)
                 drawCircle(Color.White.copy(alpha = fade), radius * .045f, center)
             }
-        }
-        if(arrived) {
+}
+
+@Composable
+internal fun ArchivePassageContent(
+    dayDates: List<String>,
+    nightDates: List<String>,
+    usedBytes: Long,
+    totalBytes: Long,
+    portrait: Boolean,
+    onDay: () -> Unit,
+    onNight: () -> Unit,
+    onCallsMenu: () -> Unit,
+    onDismiss: () -> Unit
+) {
             Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text("АРХИВ",color=Color(0xFFE9FCFF),fontSize=25.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp)
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment=Alignment.End) {
                         Text("ПАМЯТЬ",color=PassageCyan,fontSize=8.sp,letterSpacing=1.5.sp)
-                        val total=app.applicationContext.filesDir.totalSpace
-                        val free=app.applicationContext.filesDir.usableSpace
-                        val used=(total-free).coerceAtLeast(0L)
-                        Text("${used/1_000_000_000} / ${total/1_000_000_000} ГБ",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+                        Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
                         Box(Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF183B45))) {
-                            Box(Modifier.fillMaxWidth(if(total>0)used.toFloat()/total else 0f).fillMaxHeight().background(PassageCyan))
+                            Box(Modifier.fillMaxWidth(if(totalBytes>0)usedBytes.toFloat()/totalBytes else 0f).fillMaxHeight().background(PassageCyan))
                         }
                     }
                     Text("×",color=PassageCyan,fontSize=27.sp,modifier=Modifier.clickable(onClick=onDismiss).padding(start=10.dp))
@@ -205,7 +247,7 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                     Column(Modifier.width(if(portrait)54.dp else 72.dp).fillMaxHeight(.78f).shadow(18.dp,RoundedCornerShape(10.dp))
                         .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
-                        .clickable{callMenuVisible=true}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                         listOf("▦","♙","☆").forEachIndexed{index,symbol->
                             Box(Modifier.fillMaxWidth().weight(1f).padding(vertical=3.dp).shadow(5.dp,RoundedCornerShape(5.dp))
                                 .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
@@ -228,10 +270,12 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 }
                 Text("Выберите ячейку дня или ночи · архив звонков расположен слева",color=Color(0xFF8BAAB3),fontSize=9.sp,modifier=Modifier.padding(top=6.dp,bottom=3.dp))
             }
-        } else Text("ПЕРЕХОД В АРХИВ",color=PassageCyan.copy(alpha=1f-progress.value),fontSize=10.sp,letterSpacing=3.sp,
-            modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=48.dp))
-        if(callMenuVisible) Box(Modifier.fillMaxSize().background(Color(0xCC01070B)).clickable{callMenuVisible=false},contentAlignment=Alignment.Center){
-            Column(Modifier.fillMaxWidth(.88f).alpha(menuProgress.value).scale(.94f+.06f*menuProgress.value).shadow(26.dp,RoundedCornerShape(16.dp))
+}
+
+@Composable
+internal fun ArchiveCallsMenu(menuProgressValue: Float, onSelect: (Int) -> Unit, onDismissMenu: () -> Unit) {
+        Box(Modifier.fillMaxSize().background(Color(0xCC01070B)).clickable{onDismissMenu()},contentAlignment=Alignment.Center){
+            Column(Modifier.fillMaxWidth(.88f).alpha(menuProgressValue).scale(.94f+.06f*menuProgressValue).shadow(26.dp,RoundedCornerShape(16.dp))
                 .clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xFF304B56),Color(0xFF081820),Color(0xFF03090D)))).padding(18.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text("АРХИВ ЗВОНКОВ",color=PassageCyan,fontSize=13.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
@@ -239,15 +283,14 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                     listOf("По датам","По контактам","Важное").forEachIndexed{index,label->
                         Box(Modifier.weight(1f).shadow(9.dp,RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
                             .background(Brush.verticalGradient(listOf(Color(0xFF35535F),Color(0xFF0B1C25))))
-                            .clickable{callMenuVisible=false;onCalls(index)}.padding(horizontal=4.dp,vertical=14.dp),contentAlignment=Alignment.Center){
+                            .clickable{onDismissMenu();onSelect(index)}.padding(horizontal=4.dp,vertical=14.dp),contentAlignment=Alignment.Center){
                             Text(label,color=if(index==2)PassageGold else PassageCyan,fontSize=9.sp)
                         }
                     }
                 }
-                Text("Закрыть",color=PassageCyan,modifier=Modifier.align(Alignment.End).clickable{callMenuVisible=false}.padding(8.dp))
+                Text("Закрыть",color=PassageCyan,modifier=Modifier.align(Alignment.End).clickable{onDismissMenu()}.padding(8.dp))
             }
         }
-    }
 }
 
 @Composable

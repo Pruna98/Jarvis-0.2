@@ -12,6 +12,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.tools.screenshot.PreviewTest
+import com.example.jarvis.database.ArchiveEntryEntity
+import com.example.jarvis.database.ArchiveSettingsStore
+import com.example.jarvis.device.DeviceSnapshot
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val PreviewCyan = Color(0xFF55E6F2)
 private val PreviewMuted = Color(0xFF8BAAB3)
@@ -125,6 +131,84 @@ fun JarvisRoomBackdropVisualScreenshot() {
     MaterialTheme {
         Box(Modifier.fillMaxSize()) {
             JarvisRoomBackdrop(Modifier.fillMaxSize())
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "05 Архив-шкаф (финальное состояние)", widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun ArchivePassageVisualScreenshot() {
+    MaterialTheme {
+        Box(Modifier.fillMaxSize()) {
+            ArchivePassageRoomCanvas(Modifier.fillMaxSize())
+            ArchivePassageContent(
+                dayDates = listOf("05.12.2026", "04.12.2026", "03.12.2026"),
+                nightDates = listOf("05.12.2026", "04.12.2026", "03.12.2026"),
+                usedBytes = 312_000_000_000L,
+                totalBytes = 512_000_000_000L,
+                portrait = true,
+                onDay = {}, onNight = {}, onCallsMenu = {}, onDismiss = {}
+            )
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "06 Архив · список записей", widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun ArchiveBrowserVisualScreenshot() {
+    val entries = listOf(
+        ArchiveEntryEntity(id = 1, category = "DAY", title = "Разговор с Джарвисом", content = "Пример расшифровки разговора.", createdAt = 1_765_000_000_000L),
+        ArchiveEntryEntity(id = 2, category = "CALL", title = "Телефонный разговор", content = "Пример расшифровки звонка.", createdAt = 1_765_100_000_000L)
+    )
+    MaterialTheme {
+        Box(Modifier.fillMaxSize()) {
+            ArchiveBrowserRoomCanvas(Modifier.fillMaxSize())
+            ArchiveBrowserContent(
+                landscape = false,
+                storage = DeviceSnapshot(
+                    processCpuPercent = null, availableRamMb = 0, totalRamMb = 0,
+                    freeStorageGb = 200.0, totalStorageGb = 512.0,
+                    batteryPercent = null, charging = false, batteryTemperatureC = null,
+                    thermalStatus = "", internetConnected = false
+                ),
+                usedPercent = 61,
+                selectedDate = LocalDate.of(2026, 12, 5),
+                dateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ru")),
+                selectedFilter = "Все",
+                audioEntry = entries.first(),
+                playingId = null,
+                isPlaying = false,
+                playerDurationMs = 0,
+                selectedEntry = entries.first(),
+                loading = false,
+                error = null,
+                visibleEntries = entries,
+                onDay = {}, onNight = {}, onPreviousDay = {}, onNextDay = {},
+                onOpenCalendar = {}, onPlayAudio = {}, onFilterSelected = {},
+                onSelectEntry = {}, onFavorite = {}, onPlayEntry = {}, onDismiss = {}
+            )
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "07 Архив · настройки и шифрование", widthDp = 393, heightDp = 500, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun ArchiveSettingsPanelVisualScreenshot() {
+    MaterialTheme {
+        Box(Modifier.fillMaxSize().background(Color.Black).padding(12.dp)) {
+            ArchiveSettingsPanelContent(
+                period = ArchiveSettingsStore.ActivePeriod.SIX_MONTHS,
+                compressedSegments = 3,
+                compressedSizeKb = 128,
+                status = "Старые записи сжимаются, но не удаляются.",
+                busy = false,
+                encryptionStatus = "Ключ архива готов (Keystore).",
+                onPeriodSelected = {},
+                onCompactNow = {}
+            )
         }
     }
 }
