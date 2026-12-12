@@ -69,7 +69,7 @@ fun JarvisStatisticsVisualScreenshot() {
                 Spacer(Modifier.weight(1f))
                 Text("● Система стабильна", color = Color(0xFF42E69A), fontSize = 10.sp, maxLines = 1, softWrap = false)
             }
-            Row(Modifier.fillMaxWidth().height(420.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().height(500.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     MetricTile("Батарея", "—", "Нет данных", Modifier.weight(1f))
                     MetricTile("Температура батареи", "—", "Тепловой статус · —", Modifier.weight(1f))
