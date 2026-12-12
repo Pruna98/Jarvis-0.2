@@ -69,26 +69,53 @@ fun JarvisStatisticsVisualScreenshot() {
                 Spacer(Modifier.weight(1f))
                 Text("● Система стабильна", color = Color(0xFF42E69A), fontSize = 11.sp)
             }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().height(420.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    MetricTile("Температура", "36.1 °C", "Батарея · Android: Норма", Modifier.weight(1f))
-                    MetricTile("Нагрузка", "28 %", "Процесс Джарвиса", Modifier.weight(1f))
-                    StatsPanel("Память", Modifier.weight(1f)) {
-                        Text("ОЗУ свободно / всего", color = PreviewMuted)
-                        Text("3480 / 11170 МБ", color = Color.White)
-                    }
+                    MetricTile("Батарея", "—", "Нет данных", Modifier.weight(1f))
+                    MetricTile("Температура батареи", "—", "Тепловой статус · —", Modifier.weight(1f))
+                    MetricTile("Нагрузка", "—", "Процесс Джарвиса", Modifier.weight(1f))
                 }
                 JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
                 Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    StatsPanel("Модели AI", Modifier.weight(1.4f)) {
-                        listOf("Gemma E2B", "Gemma E4B", "Gemini", "Groq", "GPT").forEach {
-                            Text(it, color = Color.White, fontSize = 11.sp)
-                            Text("Не установлена / Выключена", color = PreviewMuted, fontSize = 9.sp)
+                    StatsPanel("Система") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Сервис", color = PreviewMuted, fontSize = 11.sp)
+                            Text("Остановлен", color = Color.White, fontSize = 11.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Интернет", color = PreviewMuted, fontSize = 11.sp)
+                            Text("Нет сети", color = Color.White, fontSize = 11.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Микрофон", color = PreviewMuted, fontSize = 11.sp)
+                            Text("Нет доступа", color = Color.White, fontSize = 11.sp)
                         }
                     }
-                    StatsPanel("Архив", Modifier.weight(.7f)) { Text("Локальный архив", color = Color.White) }
-                    StatsPanel("Система", Modifier.weight(.7f)) { Text("Активна", color = PreviewCyan) }
+                    StatsPanel("Модели AI") {
+                        listOf(
+                            "Gemma E2B" to "Не установлена",
+                            "Gemma E4B" to "Не установлена",
+                            "Gemini" to "Выключена",
+                            "Groq" to "Выключен",
+                            "GPT" to "Выключен"
+                        ).forEach { (name, state) ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(name, color = Color.White, fontSize = 11.sp)
+                                Text(state, color = PreviewMuted, fontSize = 11.sp)
+                            }
+                        }
+                        Text("Производительность", color = PreviewCyan, fontSize = 8.sp)
+                    }
+                    StatsPanel("Память") {
+                        Text("ОЗУ занято / всего: —", color = Color.White, fontSize = 11.sp)
+                        Text("Память занята / всего: —", color = Color.White, fontSize = 11.sp)
+                    }
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatsPanel("СЕТЬ", Modifier.weight(1f)) { Text("НЕТ СЕТИ", color = Color.White, fontSize = 11.sp) }
+                StatsPanel("ГОЛОС", Modifier.weight(1f)) { Text("ОСТАНОВЛЕН", color = Color.White, fontSize = 11.sp) }
+                StatsPanel("ДОСТУП", Modifier.weight(1f)) { Text("ОТКЛЮЧЁН", color = Color.White, fontSize = 11.sp) }
             }
         }
     }
