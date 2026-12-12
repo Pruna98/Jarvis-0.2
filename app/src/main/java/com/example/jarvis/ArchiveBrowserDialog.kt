@@ -190,7 +190,7 @@ internal fun ArchiveBrowserDialog(
         val landscape = maxWidth > maxHeight
         val compact = false
         Canvas(Modifier.fillMaxSize()) {
-            val horizon = size.height * .83f
+            val horizon = size.height * RoomHorizonFraction
             val cx = size.width * .5f
             drawRect(Brush.verticalGradient(listOf(Color(0xFF02070B), Color(0xFF06131B), Color(0xFF020609))))
             val wallDepth = minOf(size.width, size.height) * .075f

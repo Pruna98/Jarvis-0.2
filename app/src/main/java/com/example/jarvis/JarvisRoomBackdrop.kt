@@ -12,12 +12,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 /** Shared perspective room stage that visually mounts Jarvis panels into one 3D space. */
+internal const val RoomHorizonFraction = .68f
+
 @Composable
 internal fun JarvisRoomBackdrop(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val horizon = h * .68f
+        val horizon = h * RoomHorizonFraction
         val center = w * .5f
         drawRect(Brush.verticalGradient(listOf(Color(0xFF010407), Color(0xFF07141D), Color(0xFF02070B))))
 

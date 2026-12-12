@@ -61,7 +61,7 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
             val w = size.width
             val h = size.height
             val cx = w * .5f
-            val horizon = h * .79f
+            val horizon = h * RoomHorizonFraction
             val outer = androidx.compose.ui.graphics.Path().apply {
                 moveTo(w * .12f, h * .075f); lineTo(w * .88f, h * .075f)
                 lineTo(w * .96f, h * .77f); lineTo(w * .04f, h * .77f); close()
@@ -72,6 +72,25 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
             }
             drawRect(Brush.verticalGradient(listOf(Color(0xFF020509), Color(0xFF10232D), Color(0xFF02070B))))
             drawCircle(Brush.radialGradient(listOf(Color(0x3300DFFF), Color.Transparent), Offset(cx, h * .43f), w * .72f), w * .72f, Offset(cx, h * .43f))
+            // Recessed floor with vanishing-point grid.
+            val floor = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, horizon); lineTo(w, horizon); lineTo(w, h); lineTo(0f, h); close()
+            }
+            drawPath(floor, Brush.verticalGradient(listOf(Color(0xFF07131A), Color(0xFF020609))))
+            for (i in 0..16) {
+                val x = w * i / 16f
+                drawLine(PassageSteel.copy(alpha = .42f), Offset(cx + (x - cx) * .08f, horizon), Offset(x, h), if (i % 4 == 0) 1.1.dp.toPx() else .65.dp.toPx())
+            }
+            for (i in 1..8) {
+                val t = i / 8f
+                val y = horizon + (h - horizon) * t * t
+                drawLine(PassageSteel.copy(alpha = .34f), Offset(0f, y), Offset(w, y), .8.dp.toPx())
+            }
+            drawOval(PassageCyan.copy(alpha = .12f), Offset(cx - w * .39f, h * .89f), Size(w * .78f, h * .075f))
+            drawOval(PassageCyan.copy(alpha = .9f), Offset(cx - w * .36f, h * .895f), Size(w * .72f, h * .07f), style = Stroke(2.5.dp.toPx()))
+            drawOval(Color(0xFF0C3443), Offset(cx - w * .27f, h * .908f), Size(w * .54f, h * .042f), style = Stroke(1.4.dp.toPx()))
+            drawOval(PassageCyan.copy(alpha = .45f), Offset(cx - w * .17f, h * .918f), Size(w * .34f, h * .02f), style = Stroke(1.dp.toPx()))
+            drawCircle(PassageCyan.copy(alpha = .28f), w * .08f, Offset(cx, h * .93f))
             drawPath(outer, Brush.verticalGradient(listOf(Color(0xFF53636B), Color(0xFF162831), Color(0xFF050C12))))
             drawPath(outer, Color(0xFF37DDF2).copy(alpha = .8f), style = Stroke(1.3.dp.toPx()))
             drawPath(inner, Brush.verticalGradient(listOf(Color(0xFF06131B), Color(0xFF02080D), Color(0xFF101D24))))
@@ -92,25 +111,6 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
             drawRoundRect(PassageCyan.copy(alpha = .75f), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
             drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF46565D), Color(0xFF07131B))), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
             drawRoundRect(PassageCyan.copy(alpha = .65f), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
-            // Recessed floor with vanishing-point grid.
-            val floor = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f, horizon); lineTo(w, horizon); lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(floor, Brush.verticalGradient(listOf(Color(0xFF07131A), Color(0xFF020609))))
-            for (i in 0..16) {
-                val x = w * i / 16f
-                drawLine(PassageSteel.copy(alpha = .42f), Offset(cx + (x - cx) * .08f, horizon), Offset(x, h), if (i % 4 == 0) 1.1.dp.toPx() else .65.dp.toPx())
-            }
-            for (i in 1..8) {
-                val t = i / 8f
-                val y = horizon + (h - horizon) * t * t
-                drawLine(PassageSteel.copy(alpha = .34f), Offset(0f, y), Offset(w, y), .8.dp.toPx())
-            }
-            drawOval(PassageCyan.copy(alpha = .12f), Offset(cx - w * .39f, h * .89f), Size(w * .78f, h * .075f))
-            drawOval(PassageCyan.copy(alpha = .9f), Offset(cx - w * .36f, h * .895f), Size(w * .72f, h * .07f), style = Stroke(2.5.dp.toPx()))
-            drawOval(Color(0xFF0C3443), Offset(cx - w * .27f, h * .908f), Size(w * .54f, h * .042f), style = Stroke(1.4.dp.toPx()))
-            drawOval(PassageCyan.copy(alpha = .45f), Offset(cx - w * .17f, h * .918f), Size(w * .34f, h * .02f), style = Stroke(1.dp.toPx()))
-            drawCircle(PassageCyan.copy(alpha = .28f), w * .08f, Offset(cx, h * .93f))
             // Recessed cabinet on the right wall — slightly behind the plane.
             val cabinetRight = w * .915f
             val cabinetTop = h * .42f
