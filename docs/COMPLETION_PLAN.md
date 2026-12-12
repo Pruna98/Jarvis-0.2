@@ -60,5 +60,8 @@
 - 2026-12-12: T-N01 выполнено — `implementation(project(":news-core"))` в `app/build.gradle.kts`; классы FactAdmissionGate/RssFeedParser/CanonicalUrl присутствуют в dex нового APK. Подключение только на уровне зависимости, без DB/Worker/UI (T-N02–T-N04 открыты).
 - 2026-12-12: D01 выполнено — владелец утвердил эталоны; создан `docs/REFERENCE_ETALONS.md` (5 png: главный, аналитика ×2, архив-список, архив-шкаф). JPG от 2026-12-11 в эталоны не включены.
 - 2026-12-12: T-F01/T-F02 на этом состоянии — тесты 51/51 (news-core 37, app 14, `--rerun-tasks`), чистая сборка BUILD SUCCESSFUL. Screenshot-тесты: 5 падений по причине выше, не по коду экранов.
+- 2026-12-12: T-V02 выполнено — `RoomHorizonFraction = .68f` в `JarvisRoomBackdrop.kt:15`, применён в `ArchivePassage.kt:64`, `ArchiveBrowserDialog.kt:193`; floor в ArchivePassage перемещён раньше рамки; компиляция и тесты зелёные, APK пересобрано (SHA-256 `f58661ec…`).
+- 2026-12-12: T-V04 проверен — архив открывается только по чату (`MainActivity.isArchiveCommand`, `MainActivity.kt:518`) и голосу (`JarvisVoiceService.ACTION_OPEN_ARCHIVE`, `MainActivity.kt:129`); кнопки запуска архива нет.
+- 2026-12-12: T-V05 открыт — отсутствует UI шифрования/ключей архива.
 - Далее — по порядку: T-V01, T-D05 (диагностика), T-N01, затем тесты/сборка (T-F01–T-F04).
 - Задачи, требующие устройства и решений владельца (D01, D02, T-M01–T-M03, T-A01, T-B01), не объявляются выполненными без фактов.
