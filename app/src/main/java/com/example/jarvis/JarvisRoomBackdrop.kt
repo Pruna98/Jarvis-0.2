@@ -118,3 +118,54 @@ internal fun JarvisRoomPlatformGlow(modifier: Modifier = Modifier) {
         drawOval(Color(0xFF30DFF1).copy(alpha = .28f), Offset(w * .5f - w * .23f, h * .915f), Size(w * .46f, h * .04f), style = Stroke(1.dp.toPx()))
     }
 }
+
+/**
+ * Фон главного экрана под эталон 5513: чёрное пространство, тёмный перспективный
+ * пол с панелями от горизонта .635h и две тонкие циановые щели света у краёв пола.
+ * Комната без видимых вертикальных стен (в отличие от JarvisRoomBackdrop).
+ */
+@Composable
+internal fun MainScreenBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * .5f
+        val horizon = h * .635f
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF010409), Color(0xFF000000))))
+        // Тёмный пол ниже горизонта.
+        drawRect(
+            Brush.verticalGradient(listOf(Color(0xFF06121D), Color(0xFF02070C), Color(0xFF000000))),
+            topLeft = Offset(0f, horizon),
+            size = Size(w, h - horizon)
+        )
+        // Отражение свечения сферы на полу.
+        val glowCy = horizon + (h - horizon) * .30f
+        drawOval(
+            Brush.radialGradient(
+                listOf(Color(0xFF0A3552).copy(alpha = .50f), Color.Transparent),
+                Offset(cx, glowCy), w * .46f
+            ),
+            Offset(cx - w * .46f, glowCy - w * .15f),
+            Size(w * .92f, w * .30f)
+        )
+        val seam = Color(0xFF2A4E63).copy(alpha = .42f)
+        val seamSoft = Color(0xFF2A4E63).copy(alpha = .26f)
+        // Продольные швы панелей пола.
+        for (i in -4..4) {
+            val xTop = cx + i * w * .085f
+            val xBottom = cx + i * w * .20f
+            drawLine(if (i == 0) seamSoft else seam, Offset(xTop, horizon), Offset(xBottom, h), .8.dp.toPx())
+        }
+        // Поперечные швы.
+        listOf(.14f, .32f, .54f, .78f).forEach { fraction ->
+            val y = horizon + (h - horizon) * fraction
+            val half = w * (.34f + .30f * fraction)
+            drawLine(seamSoft, Offset(cx - half, y), Offset(cx + half, y), .8.dp.toPx())
+        }
+        drawLine(Color(0xFF1E4256).copy(alpha = .45f), Offset(0f, horizon), Offset(w, horizon), .8.dp.toPx())
+        // Тонкие щели света у краёв пола.
+        val slit = Color(0xFF35E0F2).copy(alpha = .85f)
+        drawLine(slit, Offset(w * .045f, horizon + h * .012f), Offset(w * .075f, horizon + h * .003f), 2.dp.toPx())
+        drawLine(slit, Offset(w * .955f, horizon + h * .012f), Offset(w * .925f, horizon + h * .003f), 2.dp.toPx())
+    }
+}
