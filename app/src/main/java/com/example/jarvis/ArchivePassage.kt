@@ -347,6 +347,10 @@ private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->
         .border(1.5.dp,accent,RoundedCornerShape(7.dp)).clickable(onClick=onClick).padding(5.dp)){
       Column(Modifier.weight(1f).fillMaxHeight(),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
+        Box(Modifier.fillMaxWidth(.94f).height(16.dp).graphicsLayer{rotationX=-58f;cameraDistance=8f*density}
+            .clip(RoundedCornerShape(3.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFC7D2D4),Color(0xFF71828A),Color(0xFF3E515B))))
+            .border(.7.dp,Color.White.copy(alpha=.5f),RoundedCornerShape(3.dp)))
         Box(Modifier.fillMaxWidth().height(20.dp).shadow(6.dp,RoundedCornerShape(3.dp))
             .clip(RoundedCornerShape(3.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFFB9C2C4),Color(0xFF5A6A71),Color(0xFF26333A))))
