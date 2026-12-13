@@ -24,12 +24,14 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
     val scope = rememberCoroutineScope()
     var period by remember { mutableStateOf(app.archiveSettings.getActivePeriod()) }
     var stats by remember { mutableStateOf<Pair<Int, Long>>(0 to 0L) }
+    var totalEntries by remember { mutableStateOf(0) }
     var status by remember { mutableStateOf("Старые записи сжимаются, но не удаляются.") }
     var busy by remember { mutableStateOf(false) }
     var encryptionStatus by remember { mutableStateOf("Проверка ключа архива…") }
 
     LaunchedEffect(Unit) {
         stats = withContext(Dispatchers.IO) { app.repository.getCompressedArchiveStats() }
+        totalEntries = withContext(Dispatchers.IO) { app.repository.getArchiveEntryCount() }
         encryptionStatus = withContext(Dispatchers.IO) { app.coordinatorAuthority.archiveKeyStatus() }
     }
 
@@ -37,6 +39,7 @@ internal fun ArchiveSettingsPanel(app: JarvisApplication) {
         period = period,
         compressedSegments = stats.first,
         compressedSizeKb = stats.second / 1024,
+        totalEntries = totalEntries,
         status = status,
         busy = busy,
         encryptionStatus = encryptionStatus,
@@ -66,6 +69,7 @@ internal fun ArchiveSettingsPanelContent(
     period: ArchiveSettingsStore.ActivePeriod,
     compressedSegments: Int,
     compressedSizeKb: Long,
+    totalEntries: Int = 0,
     status: String,
     busy: Boolean,
     encryptionStatus: String,
@@ -93,7 +97,7 @@ internal fun ArchiveSettingsPanelContent(
                     if (row.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 }
             }
-            Text("Сжатых сегментов: $compressedSegments · Размер: $compressedSizeKb КБ", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
+            Text("Записей в архиве: $totalEntries · Сжатых сегментов: $compressedSegments · Размер: $compressedSizeKb КБ", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             Text("ШИФРОВАНИЕ АРХИВА", color = Color(0xFF55E6F2), style = MaterialTheme.typography.titleSmall)
             Text(encryptionStatus, color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)
             Text("Ключами управляет координатор; значение ключа не отображается и не экспортируется.", color = Color(0xFF8BAAB3), style = MaterialTheme.typography.bodySmall)

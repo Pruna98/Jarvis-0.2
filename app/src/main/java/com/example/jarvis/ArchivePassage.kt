@@ -47,15 +47,33 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
     var callMenuVisible by remember{mutableStateOf(false)}
     var dayDates by remember{mutableStateOf<List<String>>(emptyList())}
     var nightDates by remember{mutableStateOf<List<String>>(emptyList())}
+    var dayCounts by remember{mutableStateOf<Map<String,Int>>(emptyMap())}
+    var nightCounts by remember{mutableStateOf<Map<String,Int>>(emptyMap())}
+    var callCount by remember{mutableIntStateOf(0)}
+    var contactCount by remember{mutableIntStateOf(0)}
+    var importantCount by remember{mutableIntStateOf(0)}
     var selectedDate by remember{mutableStateOf(LocalDate.now())}
     LaunchedEffect(app) {
         val fmt=DateTimeFormatter.ofPattern("dd.MM.yyyy")
+        fun dateOf(ts: Long)=fmt.format(Date(ts).toInstant().atZone(ZoneId.systemDefault()))
         val data=runCatching { withContext(Dispatchers.IO) {
-            val d=app.repository.getArchiveByCategory("DAY",30).map{fmt.format(Date(it.createdAt).toInstant().atZone(ZoneId.systemDefault()))}.distinct().take(6)
-            val n=app.repository.getArchiveByCategory("NIGHT",30).map{fmt.format(Date(it.createdAt).toInstant().atZone(ZoneId.systemDefault()))}.distinct().take(6)
-            d to n
+            listOf(
+                app.repository.getArchiveByCategory("DAY",500),
+                app.repository.getArchiveByCategory("NIGHT",500),
+                app.repository.getArchiveByCategory("CALL",500),
+                app.repository.getImportantArchive(500)
+            )
         }}.getOrNull()
-        dayDates=data?.first.orEmpty(); nightDates=data?.second.orEmpty()
+        if(data!=null){
+            val d=data[0]; val n=data[1]; val c=data[2]; val imp=data[3]
+            dayDates=d.map{dateOf(it.createdAt)}.distinct().take(6)
+            nightDates=n.map{dateOf(it.createdAt)}.distinct().take(6)
+            dayCounts=d.groupingBy{dateOf(it.createdAt)}.eachCount()
+            nightCounts=n.groupingBy{dateOf(it.createdAt)}.eachCount()
+            callCount=c.size
+            contactCount=c.map{it.contactName.orEmpty().trim()}.filter{it.isNotBlank()}.distinct().size
+            importantCount=imp.size
+        }
     }
     val menuProgress=remember{Animatable(0f)}
     LaunchedEffect(callMenuVisible){if(callMenuVisible){menuProgress.snapTo(0f);menuProgress.animateTo(1f,tween(280))}}
@@ -74,6 +92,11 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 nightDates=nightDates,
                 usedBytes=usedBytes,
                 totalBytes=totalBytes,
+                dayCounts=dayCounts,
+                nightCounts=nightCounts,
+                callCount=callCount,
+                contactCount=contactCount,
+                importantCount=importantCount,
                 portrait=portrait,
                 selectedDate=selectedDate,
                 onSelectDate={selectedDate=it},
@@ -87,7 +110,8 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
         if(callMenuVisible) ArchiveCallsMenu(
             menuProgressValue=menuProgress.value,
             onSelect={onCalls(it)},
-            onDismissMenu={callMenuVisible=false}
+            onDismissMenu={callMenuVisible=false},
+            callCount=callCount
         )
     }
 }
@@ -213,6 +237,11 @@ internal fun ArchivePassageContent(
     nightDates: List<String>,
     usedBytes: Long,
     totalBytes: Long,
+    dayCounts: Map<String,Int> = emptyMap(),
+    nightCounts: Map<String,Int> = emptyMap(),
+    callCount: Int = 0,
+    contactCount: Int = 0,
+    importantCount: Int = 0,
     portrait: Boolean,
     selectedDate: LocalDate = LocalDate.now(),
     onSelectDate: (LocalDate) -> Unit = {},
@@ -260,13 +289,14 @@ internal fun ArchivePassageContent(
                         Column(Modifier.fillMaxWidth().weight(.52f).shadow(18.dp,RoundedCornerShape(10.dp))
                             .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
                             .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                            listOf("▦" to "По дате","♙" to "По контакту","☆" to "Важное").forEachIndexed{index,(symbol,label)->
+                            listOf(Triple("▦","По дате",callCount),Triple("♙","По контакту",contactCount),Triple("☆","Важное",importantCount)).forEachIndexed{index,(symbol,label,count)->
                                 Box(Modifier.fillMaxWidth().weight(1f).padding(vertical=3.dp).shadow(5.dp,RoundedCornerShape(5.dp))
                                     .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
                                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                         Text(symbol,color=if(index==2)PassageGold else PassageCyan,fontSize=14.sp)
                                         Spacer(Modifier.height(2.dp))
                                         Text(label,color=if(index==2)PassageGold else PassageCyan,fontSize=7.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                        if(count>0) Text(count.toString(),color=if(index==2)PassageGold else PassageCyan,fontSize=8.sp,fontWeight=FontWeight.Bold)
                                     }
                                 }
                             }
@@ -285,8 +315,8 @@ internal fun ArchivePassageContent(
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         repeat(3){shelf->
                             Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                PassageCrate(dayDates.getOrNull(shelf),true,Modifier.weight(1f).fillMaxHeight()){onDay()}
-                                PassageCrate(nightDates.getOrNull(shelf),false,Modifier.weight(1f).fillMaxHeight()){onNight()}
+                                PassageCrate(dayDates.getOrNull(shelf),true,Modifier.weight(1f).fillMaxHeight(),count=dayCounts[dayDates.getOrNull(shelf)]){onDay()}
+                                PassageCrate(nightDates.getOrNull(shelf),false,Modifier.weight(1f).fillMaxHeight(),count=nightCounts[nightDates.getOrNull(shelf)]){onNight()}
                             }
                             Box(Modifier.fillMaxWidth().height(22.dp),contentAlignment=Alignment.Center) {
                                 Box(Modifier.fillMaxWidth().height(9.dp).shadow(9.dp)
@@ -300,7 +330,7 @@ internal fun ArchivePassageContent(
                         }
                     }
                     Box(Modifier.width(10.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFF0B1C24)).border(1.dp,PassageCyan.copy(alpha=.6f),RoundedCornerShape(5.dp))) {
-                        Box(Modifier.fillMaxWidth().height(90.dp).background(PassageCyan.copy(alpha=.85f),RoundedCornerShape(5.dp)).align(Alignment.TopCenter))
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(if(totalBytes>0)(usedBytes.toFloat()/totalBytes).coerceIn(.08f,1f) else .08f).background(PassageCyan.copy(alpha=.85f),RoundedCornerShape(5.dp)).align(Alignment.TopCenter))
                     }
                 }
                 Text("Выберите ячейку дня или ночи · архив звонков расположен слева",color=Color(0xFF8BAAB3),fontSize=9.sp,modifier=Modifier.padding(top=6.dp,bottom=3.dp))
@@ -309,7 +339,7 @@ internal fun ArchivePassageContent(
 }
 
 @Composable
-internal fun ArchiveCallsMenu(menuProgressValue: Float, onSelect: (Int) -> Unit, onDismissMenu: () -> Unit) {
+internal fun ArchiveCallsMenu(menuProgressValue: Float, onSelect: (Int) -> Unit, onDismissMenu: () -> Unit, callCount: Int = 0) {
         Box(Modifier.fillMaxSize().background(Color(0xCC01070B)).clickable{onDismissMenu()},contentAlignment=Alignment.Center){
             Column(Modifier.fillMaxWidth(.88f).alpha(menuProgressValue).scale(.94f+.06f*menuProgressValue).shadow(26.dp,RoundedCornerShape(16.dp))
                 .clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xFF304B56),Color(0xFF081820),Color(0xFF03090D)))).padding(18.dp),
@@ -324,6 +354,7 @@ internal fun ArchiveCallsMenu(menuProgressValue: Float, onSelect: (Int) -> Unit,
                         }
                     }
                 }
+                if(callCount>0) Text("Звонков в архиве: $callCount",color=Color(0xFF8BAAB3),fontSize=11.sp)
                 Text("Закрыть",color=PassageCyan,modifier=Modifier.align(Alignment.End).clickable{onDismissMenu()}.padding(8.dp))
             }
         }
@@ -355,7 +386,7 @@ private fun PassageDateSelector(value:String,modifier:Modifier,onDecrease:()->Un
 }
 
 @Composable
-private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->Unit){
+private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,count:Int?=null,onClick:()->Unit){
     val accent=if(day)PassageGold else PassageCyan
     Row(modifier.shadow(18.dp,RoundedCornerShape(7.dp)).clip(RoundedCornerShape(7.dp))
         .background(Brush.verticalGradient(listOf(Color(0xFF7E8B8F),Color(0xFF2E3E46),Color(0xFF0A151B))))
@@ -376,6 +407,8 @@ private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->
         }
         Spacer(Modifier.height(8.dp))
         Text(if(day)"☼" else "☾",color=accent,fontSize=30.sp)
+        if(count!=null) Text("$count зап.",color=accent,fontSize=8.sp,fontWeight=FontWeight.Bold)
+        else if(date!=null) Text(date,color=accent,fontSize=7.sp)
       }
       Box(Modifier.width(9.dp).fillMaxHeight().clip(RoundedCornerShape(3.dp))
           .background(Brush.horizontalGradient(listOf(Color(0xFF3E515B),Color(0xFF0B151B)))))

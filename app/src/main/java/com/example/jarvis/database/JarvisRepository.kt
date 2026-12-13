@@ -226,6 +226,9 @@ class JarvisRepository(
         return segments.size to segments.sumOf { it.compressedBytes }
     }
 
+    /** Фактическое число записей: активные в БД плюс записи в сжатом хранилище. */
+    suspend fun getArchiveEntryCount(): Int = dao.getArchiveEntryCount() + readCompressedArchive().size
+
     private suspend fun readCompressedArchive(): List<ArchiveEntryEntity> =
         dao.getArchiveSegments().flatMap { segment ->
             decodeArchiveEntries(gunzip(coordinator.decryptArchiveBytes(segment.compressedPayload)))

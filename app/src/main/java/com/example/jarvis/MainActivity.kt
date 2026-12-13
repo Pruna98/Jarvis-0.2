@@ -61,6 +61,7 @@ import com.example.jarvis.archive.CallLogArchiveSync
 import com.example.jarvis.ai.GemmaModelStore
 import com.example.jarvis.ai.GemmaBenchmarkRunner
 import com.example.jarvis.ai.GemmaVariant
+import com.example.jarvis.ai.GemmaFileInspection
 import com.example.jarvis.ai.CloudModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -632,7 +633,11 @@ private fun JarvisDashboard(
             when (page) {
                 0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
                 1 -> MainPage(messages, input, onInputChange, busy, pulse, onSend)
-                else -> AnalyticsPage(messages, onRate)
+                else -> AnalyticsPage(messages, onRate, missingPermissions = buildList {
+                    if (!micGranted) add("Микрофон")
+                    if (!notificationsGranted) add("Уведомления")
+                    if (!accessibilityGranted) add("Спец. возможности")
+                })
             }
         }
         if (archiveVisible) {
@@ -1086,13 +1091,42 @@ private fun StatusPage(
     val benchmarkRunner = remember { GemmaBenchmarkRunner(context, app.localModel) }
     var paidEnabled by remember { mutableStateOf(app.llmClient.isPaidEnabled()) }
     var enabledCloud by remember { mutableStateOf(app.llmClient.enabledCloudModels()) }
+    var e2bInspection by remember { mutableStateOf(modelStore.inspect(GemmaVariant.E2B)) }
+    var e4bInspection by remember { mutableStateOf(modelStore.inspect(GemmaVariant.E4B)) }
+    var lastSnapshotText by remember { mutableStateOf("—") }
+    fun refreshModelInspections() {
+        e2bInspection = modelStore.inspect(GemmaVariant.E2B)
+        e4bInspection = modelStore.inspect(GemmaVariant.E4B)
+        e2bInstalled = e2bInspection.isVerified
+        e4bInstalled = e4bInspection.isVerified
+    }
+    fun startModelDownload(variant: GemmaVariant) {
+        if (downloading != null) return
+        scope.launch {
+            downloading = variant
+            downloadMessage = "Загрузка ${variant.title}…"
+            try {
+                modelStore.download(variant) { downloaded, total ->
+                    downloadProgress = if (total > 0) downloaded.toFloat() / total else 0f
+                }
+                downloadMessage = "${variant.title}: загрузка завершена, файл проверен по размеру и SHA-256."
+            } catch (error: Exception) {
+                downloadMessage = "${variant.title}: ошибка загрузки — ${error.message ?: error.javaClass.simpleName}"
+            } finally {
+                downloading = null
+                refreshModelInspections()
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(8_000)
             device = monitor.snapshot()
             paidEnabled = app.llmClient.isPaidEnabled()
             enabledCloud = app.llmClient.enabledCloudModels()
+            refreshModelInspections()
+            lastSnapshotText = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("ru")).format(java.util.Date())
+            delay(8_000)
         }
     }
 
@@ -1139,10 +1173,12 @@ private fun StatusPage(
                                         ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
                                         ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
                                         ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
+                                        ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
+                                        ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                                     }
                                     StatsPanel("Модели AI") {
-                                        ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
-                                        ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                                        GemmaModelCard(GemmaVariant.E2B, e2bInspection, e2bInstalled, downloading == GemmaVariant.E2B, if (downloading == GemmaVariant.E2B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E2B) }
+                                        GemmaModelCard(GemmaVariant.E4B, e4bInspection, e4bInstalled, downloading == GemmaVariant.E4B, if (downloading == GemmaVariant.E4B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E4B) }
                                         ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
                                         ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
                                         ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
@@ -1180,7 +1216,7 @@ private fun StatusPage(
                     JarvisFigure(Modifier.weight(.9f).height(300.dp))
                     Column(Modifier.weight(1f).graphicsLayer { rotationY = 4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatsPanel("Система") {
-                            ModelStateRow("Состояние", "Активна")
+                            ModelStateRow("Снимок устройства", lastSnapshotText)
                             ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
                             ModelStateRow("Голосовой сервис", if (voice) "Работает" else "Остановлен")
                             ModelStateRow("Микрофон", if (mic) "Доступен" else "Нет доступа")
@@ -1188,8 +1224,8 @@ private fun StatusPage(
                             ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                         }
                         StatsPanel("Модели AI") {
-                            ModelStateRow("Gemma E2B", if (e2bInstalled) "Установлена" else "Не установлена")
-                            ModelStateRow("Gemma E4B", if (e4bInstalled) "Установлена" else "Не установлена")
+                            GemmaModelCard(GemmaVariant.E2B, e2bInspection, e2bInstalled, downloading == GemmaVariant.E2B, if (downloading == GemmaVariant.E2B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E2B) }
+                            GemmaModelCard(GemmaVariant.E4B, e4bInspection, e4bInstalled, downloading == GemmaVariant.E4B, if (downloading == GemmaVariant.E4B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E4B) }
                             ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
                             ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
                             ModelStateRow("GPT", if (paidEnabled && CloudModel.GPT in enabledCloud) "Включён" else "Выключен")
@@ -1216,7 +1252,7 @@ private fun StatusPage(
             if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Обновление показателей каждые 8 секунд", color = Muted, fontSize = 10.sp)
-                TextButton(onClick = { device = monitor.snapshot(); paidEnabled = app.llmClient.isPaidEnabled(); enabledCloud = app.llmClient.enabledCloudModels(); refresh() }) { Text("Обновить", color = Cyan) }
+                TextButton(onClick = { device = monitor.snapshot(); paidEnabled = app.llmClient.isPaidEnabled(); enabledCloud = app.llmClient.enabledCloudModels(); refreshModelInspections(); lastSnapshotText = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("ru")).format(java.util.Date()); refresh() }) { Text("Обновить", color = Cyan) }
             }
             OutlinedButton(onClick = { showTestPanel = true; onRunDiagnostics() }, modifier = Modifier.fillMaxWidth(), enabled = !diagnosticsRunning) {
                 Text(if (diagnosticsRunning) "Проверка…" else "Тест", color = Cyan)
@@ -1357,19 +1393,21 @@ private fun HudStatusTile(title: String, value: String, ok: Boolean, modifier: M
 @Composable
 private fun GemmaModelCard(
     variant: GemmaVariant,
+    inspection: GemmaFileInspection,
     installed: Boolean,
     downloading: Boolean,
     progress: Float,
     onDownload: () -> Unit
 ) {
+    fun gb(bytes: Long): String = String.format(java.util.Locale.US, "%.2f", bytes / 1_000_000_000.0)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(variant.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         Text(
             when {
                 downloading -> "Загрузка: ${(progress * 100).toInt()}%"
-                installed -> "Установлена · файл проверен"
-                variant == GemmaVariant.E4B -> "3,66 ГБ · минимум 12 ГБ RAM; запуск зависит от свободной памяти"
-                else -> "2,59 ГБ · компактная модель"
+                installed -> "Установлена · файл ${gb(inspection.actualBytes)} ГБ · SHA-256 подтверждён"
+                inspection.exists -> "Файл есть: ${gb(inspection.actualBytes)} из ${gb(inspection.expectedBytes)} ГБ · проверка не пройдена"
+                else -> "Файл отсутствует · требуется ${gb(inspection.expectedBytes)} ГБ"
             },
             color = Muted,
             fontSize = 9.sp
@@ -1378,10 +1416,10 @@ private fun GemmaModelCard(
             LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth(), color = Cyan)
         } else if (!installed) {
             TextButton(onClick = onDownload, contentPadding = PaddingValues(0.dp)) {
-                Text("Загрузить модель", color = Cyan, fontSize = 10.sp)
+                Text(if (inspection.exists) "Загрузить заново" else "Загрузить модель", color = Cyan, fontSize = 10.sp)
             }
         } else {
-            Text("Готова к запуску по запросу", color = Color(0xFF42E69A), fontSize = 9.sp)
+            Text("Контрольная сумма совпадает", color = Color(0xFF42E69A), fontSize = 9.sp)
         }
     }
 }
@@ -1426,7 +1464,7 @@ private fun ReadinessLine(title: String, ready: Boolean) {
 }
 
 @Composable
-private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
+private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, missingPermissions: List<String> = emptyList()) {
     val context = LocalContext.current
     val app = context.applicationContext as JarvisApplication
     var experiences by remember { mutableStateOf(emptyList<com.example.jarvis.database.ScenarioExperienceEntity>()) }
@@ -1449,11 +1487,14 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
         if (enabledSkills > 0) add("Активных навыков: " + enabledSkills)
         if (audits.any { it.eventType == "model_selection" }) add("Координатор фиксирует выбор моделей")
         if (successful > 0) add("Успешно завершённых сценариев: " + successful)
+        if (rated.isNotEmpty()) add("Оценено сценариев: " + rated.size + " · средняя оценка " + String.format(java.util.Locale.US, "%.1f/5", rated.map { it.userRating }.average()))
     }
     val weaknesses = buildList {
         val unresolved = experiences.count { !it.successful && it.userRating == 0 }
         if (unresolved > 0) add("Сценарии без успешного завершения и оценки: " + unresolved)
         if (failed > 0) add("События с ошибками: " + failed)
+        val lowRated = experiences.count { it.userRating in 1..2 }
+        if (lowRated > 0) add("Сценарии с низкой оценкой (1–2): " + lowRated)
         if (rated.isEmpty()) add("Пока нет пользовательских оценок")
     }
     val recentRatings = rated.take(5)
@@ -1537,7 +1578,8 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                         Text(it.description, color = Muted, fontSize = 10.sp)
                     }
                     Divider(color = Cyan.copy(alpha = .25f))
-                    Text("Предложений по разрешениям: нет данных.", color = Muted, fontSize = 11.sp)
+                    if (missingPermissions.isEmpty()) Text("Предложения по разрешениям: основные разрешения уже выданы (микрофон, уведомления, спец. возможности).", color = Muted, fontSize = 11.sp)
+                    else Text("Предложения по разрешениям: выдайте — " + missingPermissions.joinToString(", ") + ". Без них соответствующие функции недоступны.", color = Muted, fontSize = 11.sp)
                 }
             }
             StatsPanel("Оценка задачи") {

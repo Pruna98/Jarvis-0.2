@@ -140,4 +140,7 @@ interface JarvisDao {
 
     @Query("SELECT COUNT(*) FROM archive_segments")
     suspend fun getArchiveSegmentCount(): Int
+
+    @Query("SELECT COUNT(*) FROM archive_entries")
+    suspend fun getArchiveEntryCount(): Int
 }
