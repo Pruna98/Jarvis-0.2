@@ -1517,7 +1517,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit) {
                     }
                 }
             } else {
-                Row(Modifier.fillMaxWidth().height(235.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(290.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).graphicsLayer { rotationY = -4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
                         AnalyticsListPanel("Сильные стороны", strengths)

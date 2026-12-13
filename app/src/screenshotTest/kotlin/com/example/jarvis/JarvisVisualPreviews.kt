@@ -259,7 +259,7 @@ fun JarvisAnalyticsLandscapeVisualScreenshot() {
             Text("Качество работы и развитие Джарвиса", color = PreviewMuted, fontSize = 12.sp)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 JarvisRoomBackdrop(Modifier.fillMaxSize())
-                Row(Modifier.fillMaxWidth().height(235.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(290.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AnalyticsProgressPanel(
                             days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").map { Triple(it, 0, 0) },
