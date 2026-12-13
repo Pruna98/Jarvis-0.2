@@ -39,7 +39,7 @@ BUILD SUCCESSFUL in 1m
 
 ### CI (GitHub Actions)
 
-Run **669** (id `49091892039`), коммит `3bf129b`, ветка `main`, `conclusion: success`. Для кода VZ-51: run **668** (id `49090937730`), коммит `a49dd8b`, `conclusion: success`.
+Run **671** (id `49106265861`), коммит `a517259`, ветка `main`, `conclusion: success`. Для кода VZ-51: run **669** (id `49091892039`), коммит `3bf129b`, ветка `main`, `conclusion: success`; run **668** (id `49090937730`), коммит `a49dd8b`, `conclusion: success`.
 
 ### Содержимое APK (проверено)
 
