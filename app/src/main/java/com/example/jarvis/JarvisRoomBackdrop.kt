@@ -1,8 +1,11 @@
 package com.example.jarvis
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -158,4 +161,15 @@ internal fun MainScreenBackdrop(modifier: Modifier = Modifier) {
         drawLine(slit, Offset(w * .045f, horizon + h * .012f), Offset(w * .075f, horizon + h * .003f), 2.dp.toPx())
         drawLine(slit, Offset(w * .955f, horizon + h * .012f), Offset(w * .925f, horizon + h * .003f), 2.dp.toPx())
     }
+}
+
+/** Единое ядро Джарвиса на всех экранах: supplied картинка (drawable-nodpi/jarvis_core). */
+@Composable
+internal fun JarvisCoreImage(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.jarvis_core),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+    )
 }

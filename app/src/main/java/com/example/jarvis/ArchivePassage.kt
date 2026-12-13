@@ -83,6 +83,15 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
         ArchivePassageRoomCanvas(Modifier.fillMaxSize())
         if (!arrived) {
             ArchivePassageTravelCanvas(progress.value, Modifier.fillMaxSize())
+            JarvisCoreImage(
+                Modifier.size(minOf(maxWidth, maxHeight) * .55f).align(Alignment.Center)
+                    .graphicsLayer {
+                        val scale = .3f + progress.value * 1.1f
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - progress.value * .3f
+                    }
+            )
         }
         if(arrived) {
             val totalBytes=app.applicationContext.filesDir.totalSpace

@@ -830,111 +830,26 @@ private fun MainCommandInput(
 
 @Composable
 private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w * .5f
-        val shortSide = minOf(w, h)
-        val cy = h * .255f
-        val r = shortSide * .255f
-        val center = Offset(cx, cy)
-        fun ring(angle: Float, rx: Float, ry: Float) {
-            rotate(angle, center) {
-                drawOval(Color(0xFF2ECBFF).copy(alpha = .28f), Offset(cx - rx, cy - ry), Size(rx * 2f, ry * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
-                drawOval(Color(0xFFD9FBFF).copy(alpha = .95f), Offset(cx - rx, cy - ry), Size(rx * 2f, ry * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-            }
+    BoxWithConstraints(modifier) {
+        val shortSide = minOf(maxWidth, maxHeight)
+        val coreSize = shortSide * .54f
+        val centerY = maxHeight * .255f
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height * .255f)
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0x5500BFFF), Color(0x220064B4), Color.Transparent), c, shortSide.toPx() * .45f),
+                shortSide.toPx() * .45f, c
+            )
         }
-        fun frontArc(from: Offset, control: Offset, to: Offset) {
-            val path = androidx.compose.ui.graphics.Path()
-            path.moveTo(from.x, from.y)
-            path.quadraticBezierTo(control.x, control.y, to.x, to.y)
-            drawPath(path, Color(0xFF2ECBFF).copy(alpha = .22f), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-            drawPath(path, Color(0xFFEAFDFF).copy(alpha = .95f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
-        }
-        // Атмосферное свечение за сферой.
-        drawCircle(Brush.radialGradient(listOf(Color(0x6600BFFF), Color(0x220064B4), Color.Transparent), center, r * 1.7f), r * 1.7f, center)
-        // Два тонких орбитальных кольца за сферой (эталон 5513).
-        ring(-7f + pulse * .6f, r * 1.26f, r * .30f)
-        ring(-57f + pulse * .6f, r * 1.18f, r * .30f)
-        // Тело сферы: электрически-синий градиент со смещённым источником света.
-        drawCircle(
-            Brush.radialGradient(
-                0f to Color(0xFF062F5C), .38f to Color(0xFF041E3C),
-                .72f to Color(0xFF020C1A), 1f to Color(0xFF01050B),
-                center = Offset(cx - r * .30f, cy - r * .34f), radius = r * 1.25f
-            ), r, center
-        )
-        // Электрические пятна у обода (обрезаны кругом сферы).
-        val spotsClip = androidx.compose.ui.graphics.Path().apply {
-            addOval(androidx.compose.ui.geometry.Rect(Offset(cx - r, cy - r), Size(r * 2f, r * 2f)))
-        }
-        drawContext.canvas.save()
-        drawContext.canvas.clipPath(spotsClip)
-        listOf(
-            Offset(cx - r * .72f, cy - r * .55f), Offset(cx - r * .88f, cy + r * .05f),
-            Offset(cx - r * .25f, cy + r * .82f), Offset(cx + r * .62f, cy + r * .62f),
-            Offset(cx + r * .80f, cy - r * .30f)
-        ).forEach { spot ->
-            drawCircle(Brush.radialGradient(listOf(Color(0xAA00B7FF), Color.Transparent), spot, r * .34f), r * .34f, spot)
-        }
-        drawContext.canvas.restore()
-        // Шестиугольная сетка поверхности; заливка и яркость зависят от света.
-        val hexSize = r * .11f
-        val lightX = cx - r * .38f
-        val lightY = cy - r * .42f
-        for (row in -9..9) for (col in -9..9) {
-            val x = cx + col * hexSize * 1.72f + (if (row % 2 == 0) 0f else hexSize * .86f)
-            val y = cy + row * hexSize * 1.5f
-            val dx = (x - cx) / r
-            val dy = (y - cy) / r
-            val d2 = dx * dx + dy * dy
-            if (d2 < .85f) {
-                val path = androidx.compose.ui.graphics.Path()
-                repeat(6) { i ->
-                    val a = Math.PI / 3.0 * i - Math.PI / 6.0
-                    val px = x + (kotlin.math.cos(a) * hexSize).toFloat()
-                    val py = y + (kotlin.math.sin(a) * hexSize).toFloat()
-                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        JarvisCoreImage(
+            Modifier.size(coreSize).align(Alignment.TopCenter)
+                .offset(y = centerY - coreSize / 2f)
+                .graphicsLayer {
+                    val scale = 1f + kotlin.math.sin(pulse) * .012f
+                    scaleX = scale
+                    scaleY = scale
                 }
-                path.close()
-                val ldx = (x - lightX) / r
-                val ldy = (y - lightY) / r
-                val ld2 = ldx * ldx + ldy * ldy
-                val fillAlpha = ((1f - ld2) * .16f).coerceIn(0f, .16f)
-                drawPath(path, Color(0xFF1E9BFF).copy(alpha = fillAlpha))
-                val alpha = (.60f - ld2 * .35f).coerceIn(.15f, .60f)
-                drawPath(path, Color(0xFF6FD8FF).copy(alpha = alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
-            }
-        }
-        // Светящийся обод и белая дуга блика сверху-слева.
-        drawCircle(Color(0xFF27BFFF).copy(alpha = .28f), r * 1.01f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx()))
-        drawCircle(Color(0xFF4FD2FF).copy(alpha = .95f), r * .99f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(3.4.dp.toPx()))
-        drawArc(Color(0xFFEAFBFF).copy(alpha = .9f), -165f, 95f, false, Offset(cx - r, cy - r), Size(r * 2f, r * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-        drawArc(Color(0xFF00BFFF).copy(alpha = .85f), 25f, 130f, false, Offset(cx - r, cy - r), Size(r * 2f, r * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-        // Передние дуги колец проходят через центральную вспышку (эталон 5513).
-        frontArc(Offset(cx - r * 1.26f, cy + r * .15f), center, Offset(cx + r * 1.26f, cy - r * .15f))
-        val axisX = kotlin.math.cos(Math.toRadians(-57.0)).toFloat()
-        val axisY = kotlin.math.sin(Math.toRadians(-57.0)).toFloat()
-        frontArc(
-            Offset(center.x - axisX * r * 1.18f, center.y - axisY * r * 1.18f),
-            Offset(center.x + axisY * r * .20f, center.y - axisX * r * .20f),
-            Offset(center.x + axisX * r * 1.18f, center.y + axisY * r * 1.18f)
         )
-        // Звёздная вспышка в центре.
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF00CFFF).copy(alpha = .65f), Color.Transparent), center, r * .34f), r * .34f, center)
-        rotate(pulse * 8f, center) {
-            for (i in 0 until 12) {
-                val a = Math.PI / 6.0 * i
-                val len = r * (if (i % 2 == 0) .20f else .13f)
-                val sx = cx + (kotlin.math.cos(a) * r * .03f).toFloat()
-                val sy = cy + (kotlin.math.sin(a) * r * .03f).toFloat()
-                val ex = cx + (kotlin.math.cos(a) * len).toFloat()
-                val ey = cy + (kotlin.math.sin(a) * len).toFloat()
-                drawLine(Color.White.copy(alpha = if (i % 2 == 0) .75f else .4f), Offset(sx, sy), Offset(ex, ey), 1.4.dp.toPx())
-            }
-        }
-        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDF4FF), Color.Transparent), center, r * .16f), r * .16f, center)
-        drawCircle(Color.White, r * .045f, center)
     }
 }
 
@@ -947,153 +862,37 @@ internal fun JarvisFigure(modifier: Modifier = Modifier) {
         label = "rotation-y"
     )
     val pulse by transition.animateFloat(
-        initialValue = .96f, targetValue = 1.04f,
+        initialValue = .97f, targetValue = 1.03f,
         animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "head-pulse"
     )
-    Canvas(modifier.graphicsLayer {
-        rotationY = rotation
-        cameraDistance = 24f * density
-    }) {
-        val cx = size.width / 2f
-        val unit = minOf(size.width / 130f, size.height / 270f)
-        val top = size.height * .045f
-        val glow = Color(0xFF28DFFF)
-        val headCenter = Offset(cx, top + 31f * unit)
-        val headR = 28f * unit * pulse
-
-        // Ground halo and platform.
-        drawCircle(Color(0xFF00CFFF).copy(alpha = .07f), size.minDimension * .34f, Offset(cx, size.height * .78f))
-        drawOval(glow.copy(alpha = .16f), Offset(cx - 65f * unit, top + 249f * unit), Size(130f * unit, 20f * unit))
-        drawOval(glow.copy(alpha = .85f), Offset(cx - 62f * unit, top + 246f * unit), Size(124f * unit, 13f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-
-        // Luminous spherical head: honeycomb shell, orbital rings and central light.
-        drawCircle(Color(0xFF006E9D).copy(alpha = .28f), headR * 2.25f, headCenter)
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF537F91), Color(0xFF102E42), Color(0xFF020A13)), Offset(headCenter.x - headR * .28f, headCenter.y - headR * .3f), headR * 1.25f),
-            radius = headR, center = headCenter
+    Box(modifier, contentAlignment = Alignment.Center) {
+        JarvisCoreImage(
+            Modifier.fillMaxSize().graphicsLayer {
+                rotationY = rotation
+                cameraDistance = 24f * density
+                scaleX = pulse
+                scaleY = pulse
+            }
         )
-        drawCircle(glow.copy(alpha=.85f), headR, headCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(1.3.dp.toPx()))
-        val hex = 5.2f * unit
-        for (row in -4..4) for (col in -4..4) {
-            val x = headCenter.x + col * hex * 1.72f + (if (row % 2 == 0) 0f else hex * .86f)
-            val y = headCenter.y + row * hex * 1.5f
-            val dx = x - headCenter.x
-            val dy = y - headCenter.y
-            if (dx * dx + dy * dy < headR * headR * .78f) {
-                val path = androidx.compose.ui.graphics.Path()
-                repeat(6) { i ->
-                    val a = Math.PI / 3.0 * i - Math.PI / 6.0
-                    val px = x + (kotlin.math.cos(a) * hex).toFloat()
-                    val py = y + (kotlin.math.sin(a) * hex).toFloat()
-                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                }
-                path.close()
-                drawPath(path, Color(0xFF8AF6FF).copy(alpha = .55f), style = androidx.compose.ui.graphics.drawscope.Stroke(.7.dp.toPx()))
-            }
-        }
-        listOf(-22f, 62f).forEachIndexed { index, angle ->
-            rotate(angle + rotation * (if (index == 0) .08f else -.05f), headCenter) {
-                drawOval(glow.copy(alpha = .9f), Offset(headCenter.x - headR * 1.62f, headCenter.y - headR * .38f),
-                    Size(headR * 3.24f, headR * .76f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-            }
-        }
-        drawCircle(Color.White, headR * .17f, headCenter)
-        drawCircle(Color(0xFFB8FAFF).copy(alpha = .75f), headR * .34f, headCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-
-        // Neck, armored shoulders and torso are drawn in front of the head's lower edge.
-        drawRoundRect(Color(0xFF0A2638), Offset(cx - 9f * unit, top + 54f * unit), Size(18f * unit, 18f * unit), androidx.compose.ui.geometry.CornerRadius(4f * unit))
-        val torso = androidx.compose.ui.graphics.Path().apply {
-            moveTo(cx - 12f * unit, top + 66f * unit)
-            lineTo(cx - 42f * unit, top + 79f * unit)
-            lineTo(cx - 34f * unit, top + 145f * unit)
-            lineTo(cx - 20f * unit, top + 166f * unit)
-            lineTo(cx + 20f * unit, top + 166f * unit)
-            lineTo(cx + 34f * unit, top + 145f * unit)
-            lineTo(cx + 42f * unit, top + 79f * unit)
-            lineTo(cx + 12f * unit, top + 66f * unit)
-            close()
-        }
-        drawPath(torso, Brush.linearGradient(listOf(Color(0xFF9ABBC4), Color(0xFF31596A), Color(0xFF0B2434), Color(0xFF020A12)), Offset(cx - 48f * unit, top + 68f * unit), Offset(cx + 48f * unit, top + 168f * unit)))
-        drawPath(torso, glow.copy(alpha = .95f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx()))
-        val leftArmor = androidx.compose.ui.graphics.Path().apply {
-            moveTo(cx - 11f * unit, top + 76f * unit); lineTo(cx - 36f * unit, top + 84f * unit)
-            lineTo(cx - 29f * unit, top + 116f * unit); lineTo(cx - 5f * unit, top + 128f * unit); close()
-        }
-        val rightArmor = androidx.compose.ui.graphics.Path().apply {
-            moveTo(cx + 11f * unit, top + 76f * unit); lineTo(cx + 36f * unit, top + 84f * unit)
-            lineTo(cx + 29f * unit, top + 116f * unit); lineTo(cx + 5f * unit, top + 128f * unit); close()
-        }
-        drawPath(leftArmor, Brush.linearGradient(listOf(Color(0xFFB6DCE2), Color(0xFF315C6B), Color(0xFF071722)), Offset(cx-38f*unit,top+80f*unit),Offset(cx-4f*unit,top+130f*unit)))
-        drawPath(rightArmor, Brush.linearGradient(listOf(Color(0xFFB6DCE2), Color(0xFF315C6B), Color(0xFF071722)), Offset(cx+4f*unit,top+80f*unit),Offset(cx+38f*unit,top+130f*unit)))
-        drawCircle(Color(0xFFBDFBFF), 4.5f * unit, Offset(cx, top + 111f * unit))
-        drawCircle(glow.copy(alpha=.8f), 9f * unit, Offset(cx, top + 111f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.1.dp.toPx()))
-        drawLine(glow.copy(alpha = .75f), Offset(cx, top + 72f * unit), Offset(cx, top + 157f * unit), 1.5.dp.toPx())
-        drawLine(glow.copy(alpha = .55f), Offset(cx - 30f * unit, top + 103f * unit), Offset(cx + 30f * unit, top + 103f * unit), 1.dp.toPx())
-        drawLine(glow.copy(alpha = .5f), Offset(cx - 22f * unit, top + 133f * unit), Offset(cx + 22f * unit, top + 133f * unit), 1.dp.toPx())
-
-        // Arms with shoulder plates.
-        drawLine(Color(0xFF5C8794), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 15f * unit)
-        drawLine(Color(0xFF5C8794), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 15f * unit)
-        drawLine(Color(0xFF0A2535), Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 10f * unit)
-        drawLine(Color(0xFF0A2535), Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 10f * unit)
-        drawLine(glow, Offset(cx - 36f * unit, top + 82f * unit), Offset(cx - 54f * unit, top + 139f * unit), 1.dp.toPx())
-        drawLine(glow, Offset(cx + 36f * unit, top + 82f * unit), Offset(cx + 54f * unit, top + 139f * unit), 1.dp.toPx())
-        drawCircle(glow, 3f * unit, Offset(cx - 54f * unit, top + 139f * unit))
-        drawCircle(glow, 3f * unit, Offset(cx + 54f * unit, top + 139f * unit))
-
-        // Legs and illuminated feet.
-        drawLine(Color(0xFF597D8A), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 18f * unit)
-        drawLine(Color(0xFF597D8A), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 18f * unit)
-        drawLine(Color(0xFF081C2A), Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 12f * unit)
-        drawLine(Color(0xFF081C2A), Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 12f * unit)
-        drawLine(glow, Offset(cx - 16f * unit, top + 158f * unit), Offset(cx - 22f * unit, top + 239f * unit), 1.dp.toPx())
-        drawLine(glow, Offset(cx + 16f * unit, top + 158f * unit), Offset(cx + 22f * unit, top + 239f * unit), 1.dp.toPx())
-        drawOval(Color(0xFF0B2A3D), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
-        drawOval(Color(0xFF0B2A3D), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit))
-        drawOval(glow.copy(alpha = .75f), Offset(cx - 38f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-        drawOval(glow.copy(alpha = .75f), Offset(cx + 5f * unit, top + 235f * unit), Size(33f * unit, 12f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
     }
 }
+
 @Composable
 internal fun JarvisCoreOrb(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "core-pulse")
-    val pulse by transition.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "pulse")
-    Canvas(modifier) {
-        val c = Offset(size.width / 2f, size.height * .48f)
-        val r = size.minDimension * .29f * pulse
-        drawCircle(Color(0xFF00CFFF).copy(alpha = .09f), r * 1.95f, c)
-        drawCircle(Brush.radialGradient(
-            0f to Color(0xFF0A4565), .55f to Color(0xFF061B2C), .86f to Color(0xFF020912), 1f to Color(0xFF00070C),
-            center = Offset(c.x - r * .25f, c.y - r * .3f), radius = r * 1.18f
-        ), r, c)
-        drawCircle(Cyan.copy(alpha = .95f), r * .99f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        drawCircle(Color(0xFFBDFBFF).copy(alpha = .42f), r * .92f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
-        val hex = r * .105f
-        for (row in -9..9) for (col in -9..9) {
-            val x = c.x + col * hex * 1.72f + (if (row % 2 == 0) 0f else hex * .86f)
-            val y = c.y + row * hex * 1.5f
-            val dx = (x - c.x) / r; val dy = (y - c.y) / r
-            if (dx * dx + dy * dy < .9f) {
-                val path = androidx.compose.ui.graphics.Path()
-                repeat(6) { i ->
-                    val a = Math.PI / 3.0 * i - Math.PI / 6.0
-                    val px = x + (kotlin.math.cos(a) * hex).toFloat()
-                    val py = y + (kotlin.math.sin(a) * hex).toFloat()
-                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                }
-                path.close()
-                drawPath(path, Color(0xFF7AEFFF).copy(alpha = .42f), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+    val transition = rememberInfiniteTransition(label = "core-orb-pulse")
+    val pulse by transition.animateFloat(
+        initialValue = .97f, targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+        label = "orb-pulse"
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        JarvisCoreImage(
+            Modifier.fillMaxSize().graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
             }
-        }
-        listOf(-24f, 65f, 0f).forEachIndexed { i, angle ->
-            rotate(angle, c) {
-                drawOval(Color(0xFF54E9FF).copy(alpha = .13f), Offset(c.x - r * 1.62f, c.y - r * .34f), Size(r * 3.24f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
-                drawOval(Cyan.copy(alpha = .9f), Offset(c.x - r * 1.62f, c.y - r * .34f), Size(r * 3.24f, r * .68f), style = androidx.compose.ui.graphics.drawscope.Stroke((1.4f + i * .35f).dp.toPx()))
-            }
-        }
-        drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDFBFF), Color(0xFF00BFFF).copy(alpha = .25f), Color.Transparent), c, r * .42f), r * .42f, c)
-        drawCircle(Color.White, r * .065f, c)
+        )
     }
 }
 
