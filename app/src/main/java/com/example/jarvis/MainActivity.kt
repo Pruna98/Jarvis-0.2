@@ -1487,45 +1487,16 @@ internal fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
 @Composable
 internal fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "analytics-bust")
-    val pulse by transition.animateFloat(.96f, 1.04f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "bust-pulse")
-    Canvas(modifier) {
-        val cx = size.width * .5f
-        val top = size.height * .08f
-        val unit = size.minDimension / 250f
-        val cyan = Color(0xFF3DE5FF)
-        val head = Offset(cx, top + 43f * unit)
-        val hr = 35f * unit * pulse
-        drawCircle(Color(0xFF00BFFF).copy(alpha=.13f), hr*2.7f, head)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF527E8C), Color(0xFF122B3B), Color(0xFF020911)), Offset(head.x-hr*.25f,head.y-hr*.3f),hr*1.35f),hr*1.12f,head)
-        drawCircle(cyan.copy(alpha=.75f),hr*1.12f,head,style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
-        // Helmet brow and faceplate.
-        drawArc(Color(0xFF9AF7FF), 205f, 130f, false, Offset(cx-hr*.83f,head.y-hr*.8f), Size(hr*1.66f,hr*1.55f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF04101A),Color(0xFF2C6678),Color(0xFF06131E))),Offset(cx-hr*.58f,head.y-hr*.02f),Size(hr*1.16f,hr*.48f),androidx.compose.ui.geometry.CornerRadius(7f*unit))
-        drawRoundRect(cyan.copy(alpha=.95f),Offset(cx-hr*.42f,head.y+hr*.12f),Size(hr*.26f,2.4f*unit),androidx.compose.ui.geometry.CornerRadius(2f*unit))
-        drawRoundRect(cyan.copy(alpha=.95f),Offset(cx+hr*.16f,head.y+hr*.12f),Size(hr*.26f,2.4f*unit),androidx.compose.ui.geometry.CornerRadius(2f*unit))
-        // Neck and armored chest.
-        drawRoundRect(Color(0xFF173B4C),Offset(cx-10f*unit,head.y+hr*.85f),Size(20f*unit,23f*unit),androidx.compose.ui.geometry.CornerRadius(4f*unit))
-        val chest=androidx.compose.ui.graphics.Path().apply{
-            moveTo(cx-10f*unit,head.y+hr*1.18f);lineTo(cx-48f*unit,head.y+hr*1.52f)
-            lineTo(cx-78f*unit,head.y+hr*2.75f);lineTo(cx-65f*unit,size.height)
-            lineTo(cx+65f*unit,size.height);lineTo(cx+78f*unit,head.y+hr*2.75f)
-            lineTo(cx+48f*unit,head.y+hr*1.52f);lineTo(cx+10f*unit,head.y+hr*1.18f);close()
-        }
-        drawPath(chest,Brush.linearGradient(listOf(Color(0xFF8DAFB8),Color(0xFF183C4E),Color(0xFF030B14)),Offset(cx-size.width*.45f,0f),Offset(cx+size.width*.45f,size.height)))
-        drawPath(chest,cyan.copy(alpha=.85f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-        val left=androidx.compose.ui.graphics.Path().apply{moveTo(cx-9f*unit,head.y+hr*1.2f);lineTo(cx-43f*unit,head.y+hr*1.55f);lineTo(cx-30f*unit,head.y+hr*2.3f);lineTo(cx-5f*unit,head.y+hr*2.12f);close()}
-        val right=androidx.compose.ui.graphics.Path().apply{moveTo(cx+9f*unit,head.y+hr*1.2f);lineTo(cx+43f*unit,head.y+hr*1.55f);lineTo(cx+30f*unit,head.y+hr*2.3f);lineTo(cx+5f*unit,head.y+hr*2.12f);close()}
-        drawPath(left,Brush.linearGradient(listOf(Color(0xFFB6DCE2),Color(0xFF214C5D),Color(0xFF06111A))))
-        drawPath(right,Brush.linearGradient(listOf(Color(0xFFB6DCE2),Color(0xFF214C5D),Color(0xFF06111A))))
-        drawCircle(Color(0xFFBDFBFF),4f*unit,Offset(cx,head.y+hr*1.8f))
-        drawCircle(Color(0xFF00DFFF).copy(alpha=.7f),11f*unit,Offset(cx,head.y+hr*1.8f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
-        drawLine(cyan.copy(alpha=.6f),Offset(cx,head.y+hr*2.35f),Offset(cx,size.height),1.dp.toPx())
-        // Orbit halo behind shoulders.
-        drawOval(cyan.copy(alpha=.16f),Offset(cx-size.width*.48f,size.height*.68f),Size(size.width*.96f,size.height*.32f),style=androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx()))
-        drawOval(cyan.copy(alpha=.85f),Offset(cx-size.width*.48f,size.height*.68f),Size(size.width*.96f,size.height*.32f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+    val pulse by transition.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "bust-pulse")
+    Box(modifier, contentAlignment = Alignment.Center) {
+        JarvisCoreImage(
+            Modifier.fillMaxSize().graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
+            }
+        )
     }
 }
-
 @Composable
 internal fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: Int, successful: Int) {
     StatsPanel("Прогресс задач") {
