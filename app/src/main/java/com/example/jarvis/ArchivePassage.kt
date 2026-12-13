@@ -108,6 +108,11 @@ internal fun ArchivePassageRoomCanvas(modifier: Modifier = Modifier) {
             }
             drawRect(Brush.verticalGradient(listOf(Color(0xFF020509), Color(0xFF10232D), Color(0xFF02070B))))
             drawCircle(Brush.radialGradient(listOf(Color(0x3300DFFF), Color.Transparent), Offset(cx, h * .43f), w * .72f), w * .72f, Offset(cx, h * .43f))
+            // Portal rings on the left wall, partially offscreen (etalon).
+            val portalCenter = Offset(-w * .06f, h * .30f)
+            listOf(.16f to .30f, .24f to .20f, .32f to .12f).forEach { (radiusFraction, ringAlpha) ->
+                drawCircle(PassageCyan.copy(alpha = ringAlpha), w * radiusFraction, portalCenter, style = Stroke(2.dp.toPx()))
+            }
             drawPath(outer, Brush.verticalGradient(listOf(Color(0xFF53636B), Color(0xFF162831), Color(0xFF050C12))))
             drawPath(outer, Color(0xFF37DDF2).copy(alpha = .8f), style = Stroke(1.3.dp.toPx()))
             drawPath(inner, Brush.verticalGradient(listOf(Color(0xFF06131B), Color(0xFF02080D), Color(0xFF101D24))))
@@ -265,7 +270,7 @@ internal fun ArchivePassageContent(
                             Box(Modifier.fillMaxWidth().weight(1f).padding(4.dp).border(.7.dp,PassageCyan.copy(alpha=.35f),RoundedCornerShape(4.dp)))
                         }
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer{rotationY=-4f;cameraDistance=34f*density}.shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight(.80f).graphicsLayer{rotationY=-4f;cameraDistance=34f*density}.shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF46545B),Color(0xFF14242E),Color(0xFF03090E)))).padding(7.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         repeat(3){shelf->
