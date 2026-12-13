@@ -221,15 +221,25 @@ internal fun ArchivePassageContent(
     onCallsMenu: () -> Unit,
     onDismiss: () -> Unit
 ) {
-            Column(Modifier.fillMaxSize().padding(horizontal=10.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().padding(horizontal=24.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text("АРХИВ",color=Color(0xFFE9FCFF),fontSize=25.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp)
                     Spacer(Modifier.weight(1f))
-                    Column(horizontalAlignment=Alignment.End) {
-                        Text("ПАМЯТЬ",color=PassageCyan,fontSize=8.sp,letterSpacing=1.5.sp)
-                        Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ · ${if(totalBytes>0)((usedBytes*100+totalBytes/2)/totalBytes).toInt() else 0}%",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
-                        Box(Modifier.width(100.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF183B45))) {
-                            Box(Modifier.fillMaxWidth(if(totalBytes>0)usedBytes.toFloat()/totalBytes else 0f).fillMaxHeight().background(PassageCyan))
+                    Row(Modifier.shadow(10.dp,RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF07151C).copy(alpha=.88f))
+                        .border(1.dp,PassageCyan.copy(alpha=.55f),RoundedCornerShape(10.dp)).padding(horizontal=8.dp,vertical=5.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Column(horizontalAlignment=Alignment.End) {
+                            Text("ПАМЯТЬ",color=PassageCyan,fontSize=8.sp,letterSpacing=1.5.sp)
+                            Text("${usedBytes/1_000_000_000} / ${totalBytes/1_000_000_000} ГБ",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)
+                            Box(Modifier.width(84.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF183B45))) {
+                                Box(Modifier.fillMaxWidth(if(totalBytes>0)usedBytes.toFloat()/totalBytes else 0f).fillMaxHeight().background(PassageCyan))
+                            }
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0B2B36))
+                            .border(1.dp,PassageCyan.copy(alpha=.7f),RoundedCornerShape(8.dp)).padding(horizontal=6.dp,vertical=3.dp)) {
+                            Text("${if(totalBytes>0)((usedBytes*100+totalBytes/2)/totalBytes).toInt() else 0}%",color=PassageCyan,fontSize=10.sp,fontWeight=FontWeight.Bold)
                         }
                     }
                     Text("×",color=PassageCyan,fontSize=27.sp,modifier=Modifier.clickable(onClick=onDismiss).padding(start=10.dp))
