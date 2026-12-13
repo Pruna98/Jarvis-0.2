@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -240,7 +241,7 @@ internal fun ArchivePassageContent(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight().graphicsLayer{rotationY=4f;cameraDistance=34f*density},verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.fillMaxWidth().weight(.52f).shadow(18.dp,RoundedCornerShape(10.dp))
                             .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
                             .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -264,7 +265,7 @@ internal fun ArchivePassageContent(
                             Box(Modifier.fillMaxWidth().weight(1f).padding(4.dp).border(.7.dp,PassageCyan.copy(alpha=.35f),RoundedCornerShape(4.dp)))
                         }
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight().shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer{rotationY=-4f;cameraDistance=34f*density}.shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF46545B),Color(0xFF14242E),Color(0xFF03090E)))).padding(7.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         repeat(3){shelf->
