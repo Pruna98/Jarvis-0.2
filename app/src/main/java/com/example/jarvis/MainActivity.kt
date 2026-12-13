@@ -709,7 +709,7 @@ internal fun MainPage(
                 .padding(top = if (landscape) 6.dp else 8.dp, bottom = if (landscape) 8.dp else 12.dp),
             horizontalAlignment = Alignment.Start
         ) {
-            Spacer(Modifier.weight(if (landscape) 1.6f else 2.45f))
+            Spacer(Modifier.weight(if (landscape) 1.6f else 2.1f))
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp).padding(start = if (landscape) 2.dp else 7.dp)
                     .height(if (landscape) 126.dp else 190.dp)
@@ -722,7 +722,7 @@ internal fun MainPage(
                             "Джарвис: Я на связи. Чем могу помочь?",
                             color = Color(0xFFF3F8FC),
                             fontSize = if (landscape) 13.sp else 14.sp,
-                            lineHeight = if (landscape) 17.sp else 19.sp
+                            lineHeight = if (landscape) 17.sp else 21.sp
                         )
                     }
                 } else {
@@ -732,7 +732,7 @@ internal fun MainPage(
                             "$speaker: ${msg.content}",
                             color = Color(0xFFF3F8FC),
                             fontSize = if (landscape) 13.sp else 14.sp,
-                            lineHeight = if (landscape) 17.sp else 19.sp
+                            lineHeight = if (landscape) 17.sp else 21.sp
                         )
                     }
                 }
@@ -740,7 +740,7 @@ internal fun MainPage(
                     Text("Джарвис обрабатывает запрос…", color = Cyan, fontSize = if (landscape) 12.sp else 14.sp)
                 }
             }
-            Spacer(Modifier.weight(if (landscape) .5f else .38f))
+            Spacer(Modifier.weight(if (landscape) .5f else .5f))
             MainCommandInput(input, onInputChange, busy, onSend, !landscape)
         }
     }
@@ -854,17 +854,22 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         // Атмосферное свечение за сферой.
         drawCircle(Brush.radialGradient(listOf(Color(0x6600BFFF), Color(0x220064B4), Color.Transparent), center, r * 1.7f), r * 1.7f, center)
         // Два тонких орбитальных кольца за сферой (эталон 5513).
-        ring(-7f + pulse * .6f, r * 1.38f, r * .30f)
-        ring(57f + pulse * .6f, r * 1.30f, r * .30f)
+        ring(-7f + pulse * .6f, r * 1.26f, r * .30f)
+        ring(-57f + pulse * .6f, r * 1.18f, r * .30f)
         // Тело сферы: электрически-синий градиент со смещённым источником света.
         drawCircle(
             Brush.radialGradient(
-                0f to Color(0xFF0D5AA6), .38f to Color(0xFF07305C),
-                .72f to Color(0xFF03182F), 1f to Color(0xFF01070F),
+                0f to Color(0xFF083E73), .38f to Color(0xFF041E3C),
+                .72f to Color(0xFF020C1A), 1f to Color(0xFF01050B),
                 center = Offset(cx - r * .30f, cy - r * .34f), radius = r * 1.25f
             ), r, center
         )
-        // Электрические пятна у обода.
+        // Электрические пятна у обода (обрезаны кругом сферы).
+        val spotsClip = androidx.compose.ui.graphics.Path().apply {
+            addOval(androidx.compose.ui.geometry.Rect(Offset(cx - r, cy - r), Size(r * 2f, r * 2f)))
+        }
+        drawContext.canvas.save()
+        drawContext.canvas.clipPath(spotsClip)
         listOf(
             Offset(cx - r * .72f, cy - r * .55f), Offset(cx - r * .88f, cy + r * .05f),
             Offset(cx - r * .25f, cy + r * .82f), Offset(cx + r * .62f, cy + r * .62f),
@@ -872,8 +877,9 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         ).forEach { spot ->
             drawCircle(Brush.radialGradient(listOf(Color(0xAA00B7FF), Color.Transparent), spot, r * .34f), r * .34f, spot)
         }
+        drawContext.canvas.restore()
         // Шестиугольная сетка поверхности; заливка и яркость зависят от света.
-        val hexSize = r * .118f
+        val hexSize = r * .11f
         val lightX = cx - r * .38f
         val lightY = cy - r * .42f
         for (row in -9..9) for (col in -9..9) {
@@ -882,7 +888,7 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
             val dx = (x - cx) / r
             val dy = (y - cy) / r
             val d2 = dx * dx + dy * dy
-            if (d2 < .92f) {
+            if (d2 < .85f) {
                 val path = androidx.compose.ui.graphics.Path()
                 repeat(6) { i ->
                     val a = Math.PI / 3.0 * i - Math.PI / 6.0
@@ -894,36 +900,37 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
                 val ldx = (x - lightX) / r
                 val ldy = (y - lightY) / r
                 val ld2 = ldx * ldx + ldy * ldy
-                val fillAlpha = ((1f - ld2) * .30f).coerceIn(0f, .30f)
+                val fillAlpha = ((1f - ld2) * .16f).coerceIn(0f, .16f)
                 drawPath(path, Color(0xFF1E9BFF).copy(alpha = fillAlpha))
-                val alpha = (.72f - d2 * .42f).coerceIn(.22f, .72f)
+                val alpha = (.55f - d2 * .30f).coerceIn(.18f, .55f)
                 drawPath(path, Color(0xFF6FD8FF).copy(alpha = alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
             }
         }
         // Светящийся обод и белая дуга блика сверху-слева.
-        drawCircle(Color(0xFF27BFFF).copy(alpha = .35f), r * 1.01f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx()))
-        drawCircle(Color(0xFF4FD2FF).copy(alpha = .95f), r * .99f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.6.dp.toPx()))
+        drawCircle(Color(0xFF27BFFF).copy(alpha = .28f), r * 1.01f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx()))
+        drawCircle(Color(0xFF4FD2FF).copy(alpha = .95f), r * .99f, center, style = androidx.compose.ui.graphics.drawscope.Stroke(3.4.dp.toPx()))
         drawArc(Color(0xFFEAFBFF).copy(alpha = .9f), -165f, 95f, false, Offset(cx - r, cy - r), Size(r * 2f, r * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+        drawArc(Color(0xFF00BFFF).copy(alpha = .85f), 25f, 130f, false, Offset(cx - r, cy - r), Size(r * 2f, r * 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
         // Передние дуги колец проходят через центральную вспышку (эталон 5513).
-        frontArc(Offset(cx - r * 1.38f, cy + r * .17f), center, Offset(cx + r * 1.38f, cy - r * .17f))
+        frontArc(Offset(cx - r * 1.26f, cy + r * .15f), center, Offset(cx + r * 1.26f, cy - r * .15f))
         val axisX = kotlin.math.cos(Math.toRadians(-57.0)).toFloat()
         val axisY = kotlin.math.sin(Math.toRadians(-57.0)).toFloat()
         frontArc(
-            Offset(center.x - axisX * r * 1.30f, center.y - axisY * r * 1.30f),
+            Offset(center.x - axisX * r * 1.18f, center.y - axisY * r * 1.18f),
             Offset(center.x + axisY * r * .20f, center.y - axisX * r * .20f),
-            Offset(center.x + axisX * r * 1.30f, center.y + axisY * r * 1.30f)
+            Offset(center.x + axisX * r * 1.18f, center.y + axisY * r * 1.18f)
         )
         // Звёздная вспышка в центре.
         drawCircle(Brush.radialGradient(listOf(Color(0xFF00CFFF).copy(alpha = .65f), Color.Transparent), center, r * .34f), r * .34f, center)
         rotate(pulse * 8f, center) {
             for (i in 0 until 12) {
                 val a = Math.PI / 6.0 * i
-                val len = r * (if (i % 2 == 0) .34f else .22f)
-                val sx = cx + (kotlin.math.cos(a) * r * .05f).toFloat()
-                val sy = cy + (kotlin.math.sin(a) * r * .05f).toFloat()
+                val len = r * (if (i % 2 == 0) .20f else .13f)
+                val sx = cx + (kotlin.math.cos(a) * r * .03f).toFloat()
+                val sy = cy + (kotlin.math.sin(a) * r * .03f).toFloat()
                 val ex = cx + (kotlin.math.cos(a) * len).toFloat()
                 val ey = cy + (kotlin.math.sin(a) * len).toFloat()
-                drawLine(Color.White.copy(alpha = if (i % 2 == 0) .9f else .5f), Offset(sx, sy), Offset(ex, ey), 1.4.dp.toPx())
+                drawLine(Color.White.copy(alpha = if (i % 2 == 0) .75f else .4f), Offset(sx, sy), Offset(ex, ey), 1.4.dp.toPx())
             }
         }
         drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFBDF4FF), Color.Transparent), center, r * .16f), r * .16f, center)

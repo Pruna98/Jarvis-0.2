@@ -142,14 +142,14 @@ internal fun MainScreenBackdrop(modifier: Modifier = Modifier) {
         val glowCy = horizon + (h - horizon) * .30f
         drawOval(
             Brush.radialGradient(
-                listOf(Color(0xFF0A3552).copy(alpha = .50f), Color.Transparent),
-                Offset(cx, glowCy), w * .46f
+                listOf(Color(0xFF0A3552).copy(alpha = .16f), Color.Transparent),
+                Offset(cx, glowCy), w * .62f
             ),
             Offset(cx - w * .46f, glowCy - w * .15f),
             Size(w * .92f, w * .30f)
         )
-        val seam = Color(0xFF2A4E63).copy(alpha = .42f)
-        val seamSoft = Color(0xFF2A4E63).copy(alpha = .26f)
+        val seam = Color(0xFF2A4E63).copy(alpha = .22f)
+        val seamSoft = Color(0xFF2A4E63).copy(alpha = .13f)
         // Продольные швы панелей пола.
         for (i in -4..4) {
             val xTop = cx + i * w * .085f
@@ -164,7 +164,7 @@ internal fun MainScreenBackdrop(modifier: Modifier = Modifier) {
         }
         drawLine(Color(0xFF1E4256).copy(alpha = .45f), Offset(0f, horizon), Offset(w, horizon), .8.dp.toPx())
         // Тонкие щели света у краёв пола.
-        val slit = Color(0xFF35E0F2).copy(alpha = .85f)
+        val slit = Color(0xFF35E0F2).copy(alpha = .60f)
         drawLine(slit, Offset(w * .045f, horizon + h * .012f), Offset(w * .075f, horizon + h * .003f), 2.dp.toPx())
         drawLine(slit, Offset(w * .955f, horizon + h * .012f), Offset(w * .925f, horizon + h * .003f), 2.dp.toPx())
     }
