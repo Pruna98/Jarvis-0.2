@@ -265,7 +265,7 @@ internal fun ArchivePassageContent(
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF68757A),Color(0xFF1A2B33),Color(0xFF03090E)))).padding(7.dp),
+                        .background(Brush.verticalGradient(listOf(Color(0xFF46545B),Color(0xFF14242E),Color(0xFF03090E)))).padding(7.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         repeat(3){shelf->
                             Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -341,9 +341,10 @@ private fun PassageDateSelector(value:String,modifier:Modifier,onDecrease:()->Un
 @Composable
 private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->Unit){
     val accent=if(day)PassageGold else PassageCyan
-    Column(modifier.shadow(18.dp,RoundedCornerShape(7.dp)).clip(RoundedCornerShape(7.dp))
+    Row(modifier.shadow(18.dp,RoundedCornerShape(7.dp)).clip(RoundedCornerShape(7.dp))
         .background(Brush.verticalGradient(listOf(Color(0xFF7E8B8F),Color(0xFF2E3E46),Color(0xFF0A151B))))
-        .border(1.5.dp,accent,RoundedCornerShape(7.dp)).clickable(onClick=onClick).padding(5.dp),
+        .border(1.5.dp,accent,RoundedCornerShape(7.dp)).clickable(onClick=onClick).padding(5.dp)){
+      Column(Modifier.weight(1f).fillMaxHeight(),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
         Box(Modifier.fillMaxWidth().height(20.dp).shadow(6.dp,RoundedCornerShape(3.dp))
             .clip(RoundedCornerShape(3.dp))
@@ -355,5 +356,8 @@ private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->
         }
         Spacer(Modifier.height(8.dp))
         Text(if(day)"☼" else "☾",color=accent,fontSize=30.sp)
+      }
+      Box(Modifier.width(9.dp).fillMaxHeight().clip(RoundedCornerShape(3.dp))
+          .background(Brush.horizontalGradient(listOf(Color(0xFF3E515B),Color(0xFF0B151B)))))
     }
 }
