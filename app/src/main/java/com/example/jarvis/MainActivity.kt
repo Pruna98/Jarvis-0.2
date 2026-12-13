@@ -848,8 +848,8 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
             val path = androidx.compose.ui.graphics.Path()
             path.moveTo(from.x, from.y)
             path.quadraticBezierTo(control.x, control.y, to.x, to.y)
-            drawPath(path, Color(0xFF2ECBFF).copy(alpha = .30f), style = androidx.compose.ui.graphics.drawscope.Stroke(4.5.dp.toPx()))
-            drawPath(path, Color(0xFFEAFDFF).copy(alpha = .95f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.7.dp.toPx()))
+            drawPath(path, Color(0xFF2ECBFF).copy(alpha = .22f), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+            drawPath(path, Color(0xFFEAFDFF).copy(alpha = .95f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
         }
         // Атмосферное свечение за сферой.
         drawCircle(Brush.radialGradient(listOf(Color(0x6600BFFF), Color(0x220064B4), Color.Transparent), center, r * 1.7f), r * 1.7f, center)
@@ -859,7 +859,7 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         // Тело сферы: электрически-синий градиент со смещённым источником света.
         drawCircle(
             Brush.radialGradient(
-                0f to Color(0xFF083E73), .38f to Color(0xFF041E3C),
+                0f to Color(0xFF062F5C), .38f to Color(0xFF041E3C),
                 .72f to Color(0xFF020C1A), 1f to Color(0xFF01050B),
                 center = Offset(cx - r * .30f, cy - r * .34f), radius = r * 1.25f
             ), r, center
@@ -902,8 +902,8 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
                 val ld2 = ldx * ldx + ldy * ldy
                 val fillAlpha = ((1f - ld2) * .16f).coerceIn(0f, .16f)
                 drawPath(path, Color(0xFF1E9BFF).copy(alpha = fillAlpha))
-                val alpha = (.55f - d2 * .30f).coerceIn(.18f, .55f)
-                drawPath(path, Color(0xFF6FD8FF).copy(alpha = alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                val alpha = (.60f - ld2 * .35f).coerceIn(.15f, .60f)
+                drawPath(path, Color(0xFF6FD8FF).copy(alpha = alpha), style = androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
             }
         }
         // Светящийся обод и белая дуга блика сверху-слева.

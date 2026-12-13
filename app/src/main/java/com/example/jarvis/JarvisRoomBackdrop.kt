@@ -138,16 +138,6 @@ internal fun MainScreenBackdrop(modifier: Modifier = Modifier) {
             topLeft = Offset(0f, horizon),
             size = Size(w, h - horizon)
         )
-        // Отражение свечения сферы на полу.
-        val glowCy = horizon + (h - horizon) * .30f
-        drawOval(
-            Brush.radialGradient(
-                listOf(Color(0xFF0A3552).copy(alpha = .16f), Color.Transparent),
-                Offset(cx, glowCy), w * .62f
-            ),
-            Offset(cx - w * .46f, glowCy - w * .15f),
-            Size(w * .92f, w * .30f)
-        )
         val seam = Color(0xFF2A4E63).copy(alpha = .22f)
         val seamSoft = Color(0xFF2A4E63).copy(alpha = .13f)
         // Продольные швы панелей пола.
