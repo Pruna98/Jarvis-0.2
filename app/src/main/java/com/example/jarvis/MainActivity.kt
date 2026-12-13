@@ -837,8 +837,8 @@ private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height * .255f)
             drawCircle(
-                Brush.radialGradient(listOf(Color(0x5500BFFF), Color(0x220064B4), Color.Transparent), c, shortSide.toPx() * .45f),
-                shortSide.toPx() * .45f, c
+                Brush.radialGradient(listOf(Color(0x5500BFFF), Color(0x220064B4), Color.Transparent), c, shortSide.toPx() * .27f),
+                shortSide.toPx() * .27f, c
             )
         }
         JarvisCoreImage(
