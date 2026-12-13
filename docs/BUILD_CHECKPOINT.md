@@ -18,7 +18,7 @@
 
 APK: `/storage/emulated/0/AndroidHarness/Джарвис 0.5 сборка 600.apk`
 Размер: 61 890 630 байт
-SHA-256: `b64605087ae521fd3f8ab956ff0e04ba9ead687d8bb039d4f4b4cee959104229`
+SHA-256: `14248d1feaaad4523bbe8fef3e8f5e3979da805e26a0a1b15dd6323a6f44ae9e`
 Коммит исходников: `811a861` + T-V05 (блок шифрования в ArchiveSettingsPanel; статус ключа из координатора, без значений).
 Предыдущий APK на `760f4b8` — SHA-256 `a1bba2c2…` — сохранён в `BASELINE/apk/`; не текущая сборка.
 Screenshot-тесты: 5 превью, локально падают на native layoutlib (UnsatisfiedLinkError, aarch64); в CI — continue-on-error, см. COMPLETION_PLAN T-D05.

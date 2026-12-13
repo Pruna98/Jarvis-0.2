@@ -272,8 +272,15 @@ internal fun ArchivePassageContent(
                                 PassageCrate(dayDates.getOrNull(shelf),true,Modifier.weight(1f).fillMaxHeight()){onDay()}
                                 PassageCrate(nightDates.getOrNull(shelf),false,Modifier.weight(1f).fillMaxHeight()){onNight()}
                             }
-                            Box(Modifier.fillMaxWidth().height(8.dp).shadow(9.dp)
-                                .background(Brush.verticalGradient(listOf(Color(0xFFFFE9B1),if(shelf%2==0)PassageGold else PassageCyan,Color(0xFF202C31)))))
+                            Box(Modifier.fillMaxWidth().height(22.dp),contentAlignment=Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().height(9.dp).shadow(9.dp)
+                                    .background(Brush.verticalGradient(listOf(Color(0xFFB9C2C4),Color(0xFF3E515B),Color(0xFF111E26)))))
+                                Box(Modifier.shadow(6.dp,RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp))
+                                    .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(4.dp))
+                                    .border(1.dp,Color.White.copy(alpha=.55f),RoundedCornerShape(4.dp)).padding(horizontal=14.dp,vertical=3.dp)) {
+                                    Text(dayDates.getOrNull(shelf) ?: nightDates.getOrNull(shelf) ?: "—",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                     Box(Modifier.width(10.dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFF0B1C24)).border(1.dp,PassageCyan.copy(alpha=.6f),RoundedCornerShape(5.dp))) {
@@ -335,16 +342,18 @@ private fun PassageDateSelector(value:String,modifier:Modifier,onDecrease:()->Un
 private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,onClick:()->Unit){
     val accent=if(day)PassageGold else PassageCyan
     Column(modifier.shadow(18.dp,RoundedCornerShape(7.dp)).clip(RoundedCornerShape(7.dp))
-        .background(Brush.verticalGradient(listOf(Color(0xFF9AA2A3),Color(0xFF45545B),Color(0xFF0A151B))))
+        .background(Brush.verticalGradient(listOf(Color(0xFF7E8B8F),Color(0xFF2E3E46),Color(0xFF0A151B))))
         .border(1.5.dp,accent,RoundedCornerShape(7.dp)).clickable(onClick=onClick).padding(5.dp),
-        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        Box(Modifier.fillMaxWidth(.56f).height(7.dp).shadow(6.dp,RoundedCornerShape(2.dp))
-            .background(Brush.verticalGradient(listOf(Color.White,accent,Color(0xFF26333A))),RoundedCornerShape(2.dp))
-            .border(.7.dp,Color.White.copy(alpha=.5f),RoundedCornerShape(2.dp)))
-        Spacer(Modifier.height(5.dp))
-        Text(if(day)"☼" else "☾",color=accent,fontSize=if(date==null)22.sp else 28.sp)
-        if(date!=null)Text(date,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold)
-        Spacer(Modifier.height(5.dp))
-        Box(Modifier.fillMaxWidth().height(3.dp).shadow(4.dp).background(accent.copy(alpha=.8f)))
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
+        Box(Modifier.fillMaxWidth().height(20.dp).shadow(6.dp,RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(3.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFB9C2C4),Color(0xFF5A6A71),Color(0xFF26333A))))
+            .border(.7.dp,Color.White.copy(alpha=.55f),RoundedCornerShape(3.dp)),contentAlignment=Alignment.Center){
+            Box(Modifier.width(20.dp).height(11.dp).shadow(4.dp,RoundedCornerShape(2.dp))
+                .background(Brush.verticalGradient(listOf(Color.White,accent,Color(0xFF26333A))),RoundedCornerShape(2.dp))
+                .border(.7.dp,Color.White.copy(alpha=.6f),RoundedCornerShape(2.dp)))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(if(day)"☼" else "☾",color=accent,fontSize=30.sp)
     }
 }
