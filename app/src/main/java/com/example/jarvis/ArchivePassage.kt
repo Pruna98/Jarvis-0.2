@@ -240,18 +240,28 @@ internal fun ArchivePassageContent(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight(.78f).shadow(18.dp,RoundedCornerShape(10.dp))
-                        .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
-                        .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                        listOf("▦" to "По дате","♙" to "По контакту","☆" to "Важное").forEachIndexed{index,(symbol,label)->
-                            Box(Modifier.fillMaxWidth().weight(1f).padding(vertical=3.dp).shadow(5.dp,RoundedCornerShape(5.dp))
-                                .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
-                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                                    Text(symbol,color=if(index==2)PassageGold else PassageCyan,fontSize=14.sp)
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(label,color=if(index==2)PassageGold else PassageCyan,fontSize=7.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.fillMaxWidth().weight(.52f).shadow(18.dp,RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
+                            .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                            listOf("▦" to "По дате","♙" to "По контакту","☆" to "Важное").forEachIndexed{index,(symbol,label)->
+                                Box(Modifier.fillMaxWidth().weight(1f).padding(vertical=3.dp).shadow(5.dp,RoundedCornerShape(5.dp))
+                                    .background(Brush.verticalGradient(listOf(Color(0xFF294653),Color(0xFF07151C))),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
+                                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                        Text(symbol,color=if(index==2)PassageGold else PassageCyan,fontSize=14.sp)
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(label,color=if(index==2)PassageGold else PassageCyan,fontSize=7.sp,maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
                                 }
                             }
+                        }
+                        Column(Modifier.fillMaxWidth().weight(.40f).shadow(16.dp,RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF5B6B72),Color(0xFF16262F),Color(0xFF050C12))))
+                            .border(1.dp,PassageCyan.copy(alpha=.45f),RoundedCornerShape(8.dp))) {
+                            Box(Modifier.fillMaxWidth().height(20.dp).background(Brush.verticalGradient(listOf(Color(0xFF9AA2A3),Color(0xFF45545B),Color(0xFF26333A)))))
+                            Box(Modifier.fillMaxWidth().weight(1f).padding(4.dp).border(.7.dp,PassageCyan.copy(alpha=.35f),RoundedCornerShape(4.dp)))
+                            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF02070B)))
+                            Box(Modifier.fillMaxWidth().weight(1f).padding(4.dp).border(.7.dp,PassageCyan.copy(alpha=.35f),RoundedCornerShape(4.dp)))
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
