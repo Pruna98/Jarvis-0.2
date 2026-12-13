@@ -1,6 +1,6 @@
 # Сравнение рендеров с эталонами (VZ-70, частичная приёмка)
 
-Дата: 2026-12-12. Инструмент: ImageMagick 7.1.2-37 (`compare -metric AE/RMSE`).
+Дата: 2026-12-13. Инструмент: ImageMagick 7.1.2-37 (`compare -metric AE/RMSE`).
 Запуск с `LD_LIBRARY_PATH=$PREFIX/lib`: иначе линкер подхватывает JDK `libzip.so`
 и `compare` падает с `cannot locate symbol "zip_open"`.
 

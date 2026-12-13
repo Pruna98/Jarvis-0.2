@@ -1,6 +1,6 @@
 # Джарвис 0.5 — план завершения и контрольная точка
 
-Обновлено: 2026-12-12
+Обновлено: 2026-12-13
 
 ## Контрольная точка (что уже подтверждено фактами)
 
@@ -11,15 +11,15 @@
 | Android Lint | `gradle :app:lintDebug` | BUILD SUCCESSFUL, **0 ошибок**, 53 предупреждения |
 | Компиляция превью | `gradle :app:compileDebugScreenshotTestKotlin` | BUILD SUCCESSFUL |
 | Сборка APK | `gradle :app:assembleDebug` | BUILD SUCCESSFUL |
-| Подпись APK | `apksigner verify` | CN=Android Debug, валидна |
+| Подпись APK | `apksigner verify -v` | V2 scheme verified, 1 signer (CN=Android Debug), проверено 2026-12-13 |
 | Манифест | `aapt2 dump xmltree` | versionCode=600, versionName="0.5 (сборка 600)" |
 
 Итого тестов: 51, падений: 0. Lint-ошибок: 0.
 
 APK: `/storage/emulated/0/AndroidHarness/Джарвис 0.5 сборка 600.apk`
-Размер: 61 890 630 байт
+Размер: 61 923 398 байт
 SHA-256: `0a65e3b56ebcb53d678a45afdaab8790f5615e9387886e0dbaea03d6efa62c7d`
-Коммит исходников: `811a861` + T-V05 (блок шифрования в ArchiveSettingsPanel; статус ключа из координатора, без значений).
+Коммит исходников: `a49dd8b` + VZ-51 (рамка памяти с бейджем процента, отступ контента 10dp -> 24dp; AE 456788 (19.79%)); `3bf129b` — запись AE в `VISUAL_COMPARISON_REPORT.md`.
 Предыдущий APK на `760f4b8` — SHA-256 `a1bba2c2…` — сохранён в `BASELINE/apk/`; не текущая сборка.
 Screenshot-тесты: 5 превью, локально падают на native layoutlib (UnsatisfiedLinkError, aarch64); в CI — continue-on-error, см. COMPLETION_PLAN T-D05.
 
@@ -39,7 +39,7 @@ BUILD SUCCESSFUL in 1m
 
 ### CI (GitHub Actions)
 
-Run **619**, коммит `1ba2f4a`, ветка `main`, `conclusion: success`.
+Run **669** (id `49091892039`), коммит `3bf129b`, ветка `main`, `conclusion: success`. Для кода VZ-51: run **668** (id `49090937730`), коммит `a49dd8b`, `conclusion: success`.
 
 ### Содержимое APK (проверено)
 
