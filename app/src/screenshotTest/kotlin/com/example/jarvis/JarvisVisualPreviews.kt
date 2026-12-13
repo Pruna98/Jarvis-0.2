@@ -245,3 +245,42 @@ fun ArchiveSettingsPanelVisualScreenshot() {
         }
     }
 }
+
+@PreviewTest
+@Preview(name = "08 Аналитика · альбомная", widthDp = 852, heightDp = 393, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun JarvisAnalyticsLandscapeVisualScreenshot() {
+    MaterialTheme {
+        Column(
+            Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Аналитика", color = Color.White, fontSize = 29.sp)
+            Text("Качество работы и развитие Джарвиса", color = PreviewMuted, fontSize = 12.sp)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                JarvisRoomBackdrop(Modifier.fillMaxSize())
+                Row(Modifier.fillMaxWidth().height(235.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AnalyticsProgressPanel(
+                            days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").map { Triple(it, 0, 0) },
+                            total = 0,
+                            successful = 0
+                        )
+                        StatsPanel("Сильные стороны") {
+                            Text("Пока нет подтверждённых сильных сторон", color = Color.White, fontSize = 10.sp)
+                        }
+                    }
+                    JarvisCoreOrb(Modifier.weight(.85f).fillMaxHeight())
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatsPanel("Предложения по навыкам") {
+                            Text("Пока нет предложений", color = Color.White, fontSize = 10.sp)
+                        }
+                        StatsPanel("Слабые стороны") {
+                            Text("Пока нет выявленных проблем", color = Color.White, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
