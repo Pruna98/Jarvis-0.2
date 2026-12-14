@@ -79,7 +79,7 @@ class JarvisBootReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(com.example.jarvis.R.drawable.ic_jarvis_stat)
             .setContentTitle("Джарвис готов к запуску")
             .setContentText("Нажмите, чтобы восстановить голосовой режим")
             .setStyle(

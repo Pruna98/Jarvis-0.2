@@ -37,7 +37,18 @@ class ModelSettingsStore(context: Context) {
         migratePlaintextSecret(KEY_API_KEY)
         migratePlaintextSecret(KEY_GEMINI_API_KEY)
         migratePlaintextSecret(KEY_GROQ_API_KEY)
+        migratePlaintextSecret(KEY_GITHUB_TOKEN)
     }
+
+    /** GitHub-токен (§7 паспорта): тот же Keystore-бокс, модели никогда не передаётся. */
+    fun githubToken(): String = readSecret(KEY_GITHUB_TOKEN)
+
+    fun setGithubToken(token: String) {
+        if (token.isBlank()) preferences.edit().remove(KEY_GITHUB_TOKEN).apply()
+        else preferences.edit().putString(KEY_GITHUB_TOKEN, secrets.encrypt(token)).apply()
+    }
+
+    fun githubTokenStatus(): String = secretStatus(KEY_GITHUB_TOKEN)
 
     fun snapshot(): Snapshot = Snapshot(
         paidEnabled = preferences.getBoolean(KEY_PAID_ENABLED, false),
@@ -160,5 +171,6 @@ class ModelSettingsStore(context: Context) {
         private const val KEY_GEMINI_API_KEY = "gemini_api_key"
         private const val KEY_GROQ_ENABLED = "groq_enabled"
         private const val KEY_GROQ_API_KEY = "groq_api_key"
+        private const val KEY_GITHUB_TOKEN = "github_token"
     }
 }

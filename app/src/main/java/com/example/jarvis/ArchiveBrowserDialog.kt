@@ -43,7 +43,7 @@ import java.util.Locale
 private val ArchiveCyan = Color(0xFF55E6F2)
 private val ArchiveGold = Color(0xFFFFC64A)
 private val ArchiveMuted = Color(0xFF8BAAB3)
-private val ArchiveBackground = Color(0xFF02080D)
+private val ArchiveBackground = Color.Black
 private val ArchivePanel = Color(0xE8071820)
 
 @Composable
@@ -361,36 +361,8 @@ ArchiveFilterTab(filter, selectedFilter == filter) { onFilterSelected(filter) }
 
 @Composable
 internal fun ArchiveBrowserRoomCanvas(modifier: Modifier = Modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF02070B), Color(0xFF06131B), Color(0xFF020609))))
-            val wallDepth = minOf(size.width, size.height) * .075f
-            val wallTop = size.height * .055f
-            val wallBottom = size.height * .84f
-            val leftWall = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f, 0f)
-                lineTo(wallDepth, wallTop)
-                lineTo(wallDepth, wallBottom)
-                lineTo(0f, wallBottom)
-                close()
-            }
-            val rightWall = androidx.compose.ui.graphics.Path().apply {
-                moveTo(size.width, 0f)
-                lineTo(size.width - wallDepth, wallTop)
-                lineTo(size.width - wallDepth, wallBottom)
-                lineTo(size.width, wallBottom)
-                close()
-            }
-            drawPath(leftWall, Brush.horizontalGradient(listOf(Color(0xFF142B35), Color(0xFF03090E))))
-            drawPath(rightWall, Brush.horizontalGradient(listOf(Color(0xFF03090E), Color(0xFF142B35))))
-            drawPath(leftWall, ArchiveCyan.copy(alpha = .5f), style = Stroke(1.4.dp.toPx()))
-            drawPath(rightWall, ArchiveCyan.copy(alpha = .5f), style = Stroke(1.4.dp.toPx()))
-            drawLine(ArchiveGold.copy(alpha = .72f), Offset(wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
-            drawLine(ArchiveCyan.copy(alpha = .72f), Offset(size.width - wallDepth * .45f, wallTop + 28.dp.toPx()), Offset(size.width - wallDepth * .45f, wallBottom - 12.dp.toPx()), 2.dp.toPx())
-        }
-        JarvisRoomFloorGrid(Modifier.fillMaxSize())
-        JarvisRoomPlatformGlow(Modifier.fillMaxSize())
+    Box(modifier.background(Color.Black))
 }
-
 
 @Composable
 private fun DatePartSelector(value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -423,16 +395,6 @@ private fun ArchiveModeCoreHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ArchiveModeTile("☼", "День", dayCount, ArchiveGold, selectedMode == "DAY", Modifier.weight(1f), onDay)
-        Canvas(Modifier.weight(.88f).fillMaxHeight()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val r = size.minDimension * .34f
-            drawCircle(Color(0xFF00CFFF).copy(alpha=.16f), r*1.9f, c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFBDFBFF), Color(0xFF008FC9), Color(0xFF03121C)), c, r), r, c)
-            drawCircle(ArchiveCyan.copy(alpha=.9f), r*1.25f, c, style=Stroke(1.8.dp.toPx()))
-            drawCircle(ArchiveCyan.copy(alpha=.35f), r*1.55f, c, style=Stroke(.8.dp.toPx()))
-            drawOval(ArchiveCyan.copy(alpha=.8f), Offset(c.x-r*1.7f,c.y-r*.35f),Size(r*3.4f,r*.7f),style=Stroke(1.2.dp.toPx()))
-            drawCircle(Color.White, r*.12f, c)
-        }
         ArchiveModeTile("☾", "Ночь", nightCount, ArchiveCyan, selectedMode == "NIGHT", Modifier.weight(1f), onNight)
     }
 }
@@ -523,13 +485,6 @@ private fun ArchiveFilterTab(label: String, selected: Boolean, onClick: () -> Un
 @Composable
 private fun ArchiveEmptyState(title: String, subtitle: String) {
     Column(Modifier.fillMaxSize().padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-        Canvas(Modifier.size(88.dp)) {
-            val c=Offset(size.width/2f,size.height/2f)
-            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF24515E),Color(0xFF06151E))),Offset(size.width*.16f,size.height*.2f),Size(size.width*.68f,size.height*.58f),androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-            drawRoundRect(ArchiveCyan,Offset(size.width*.16f,size.height*.2f),Size(size.width*.68f,size.height*.58f),androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),style=Stroke(2.dp.toPx()))
-            drawCircle(ArchiveCyan,size.minDimension*.15f,c,style=Stroke(2.dp.toPx()))
-            drawCircle(ArchiveCyan.copy(alpha=.5f),size.minDimension*.24f,c,style=Stroke(1.dp.toPx()))
-        }
         Text(title,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.padding(top=10.dp))
         Text(subtitle,color=ArchiveMuted,fontSize=10.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.padding(top=5.dp))
     }

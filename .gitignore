@@ -12,6 +12,8 @@ local.properties
 *.apk
 *.aab
 *.jks
+*.p12
+keystore-password.txt
 *.keystore
 
 # IDE

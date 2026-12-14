@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -63,6 +62,27 @@ import com.example.jarvis.ai.GemmaBenchmarkRunner
 import com.example.jarvis.ai.GemmaVariant
 import com.example.jarvis.ai.GemmaFileInspection
 import com.example.jarvis.ai.CloudModel
+import com.example.jarvis.selfdev.SelfDevelopmentHub
+import com.example.jarvis.selfdev.SelfDevelopmentStage
+import com.example.jarvis.selfdev.SelfDevelopmentTask
+import com.example.jarvis.selfdev.SelfDevelopmentUiState
+import com.example.jarvis.selfdev.SelfDevelopmentCoordinator
+import com.example.jarvis.selfdev.LocalModelGateway
+import com.example.jarvis.selfdev.CloudModelGateway
+import com.example.jarvis.selfdev.OnDeviceBuildRunner
+import com.example.jarvis.selfdev.AndroidApkVerifier
+import com.example.jarvis.selfdev.CheckState
+import com.example.jarvis.ai.QwenModelStore
+import com.example.jarvis.ai.QwenVerifyWorker
+import com.example.jarvis.accessibility.BankGuard
+import com.example.jarvis.accessibility.BankGuardPanel
+import com.example.jarvis.ai.QwenModelSpec
+import com.example.jarvis.ai.QwenInspection
+import com.example.jarvis.ai.QwenLocalModelEngine
+import com.example.jarvis.selfdev.QwenPreferredGateway
+import com.example.jarvis.updater.ApkInstaller
+import com.example.jarvis.updater.ApkInstallResult
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,6 +113,32 @@ class MainActivity : ComponentActivity() {
     private var startupVoiceCheckDone = false
     private var callLogSyncRunning = false
     private val voicePreferences by lazy { getSharedPreferences("jarvis_voice_preferences", MODE_PRIVATE) }
+    private val workspacePreferences by lazy { getSharedPreferences("selfdev_workspace", MODE_PRIVATE) }
+    private var workspacePath by mutableStateOf<String?>(null)
+
+    private val workspaceLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: Exception) { /* файловый путь ниже важнее URI-разрешения */ }
+            val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
+            val resolved = if (docId.startsWith("primary:")) {
+                "/storage/emulated/0/" + docId.removePrefix("primary:").trimStart('/')
+            } else null
+            if (resolved == null) {
+                chatMessages.add(ChatMessage("Джарвис", "Папка на внешнем томе не поддерживается: выберите папку во внутренней памяти."))
+                return@registerForActivityResult
+            }
+            workspacePath = resolved
+            workspacePreferences.edit()
+                .putString("uri", uri.toString())
+                .putString("path", resolved)
+                .apply()
+        }
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -152,6 +198,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         jarvis = application as JarvisApplication
+        workspacePath = workspacePreferences.getString("path", null)
         refreshReadiness()
         setupVisible = !micGranted || !accessibilityGranted || !notificationsGranted
         setContent {
@@ -187,7 +234,10 @@ class MainActivity : ComponentActivity() {
                     onRate = { score -> sendMessage("Оценка $score") },
                     modelPerformance = jarvis.llmClient.performanceSummary(),
                     archiveVisible = archiveVisible,
-                    onArchiveDismiss = { archiveVisible = false }
+                    onArchiveDismiss = { archiveVisible = false },
+                    workspacePath = workspacePath,
+                    onSelectWorkspace = { workspaceLauncher.launch(null) },
+                    onOpenArchive = { archiveVisible = true }
                 )
                 if (pendingPlan.isNotEmpty()) {
                     AlertDialog(
@@ -614,9 +664,71 @@ private fun JarvisDashboard(
     onArchiveDismiss: () -> Unit,
     diagnosticsText: String,
     diagnosticsRunning: Boolean,
-    onRunDiagnostics: () -> Unit
+    onRunDiagnostics: () -> Unit,
+    onOpenArchive: () -> Unit = {},
+    workspacePath: String? = null,
+    onSelectWorkspace: () -> Unit = {}
 ) {
-    val pager = rememberPagerState(initialPage = 1, pageCount = { 3 })
+    val pager = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    val hubScope = rememberCoroutineScope()
+    var hubTaskText by remember { mutableStateOf("") }
+    var hubState by remember { mutableStateOf(SelfDevelopmentUiState()) }
+    fun hubMessage(text: String) {
+        hubState = hubState.copy(message = text)
+    }
+    val hubContext = LocalContext.current
+    val hubApp = hubContext.applicationContext as JarvisApplication
+    val coordinator = remember(workspacePath) {
+        workspacePath?.let { path ->
+            SelfDevelopmentCoordinator(
+                localGateway = QwenPreferredGateway(
+                    QwenLocalModelEngine(hubContext),
+                    QwenModelStore(hubContext),
+                    hubApp.localModel
+                ),
+                cloudGateway = CloudModelGateway(hubApp.llmClient),
+                workspaceRoot = File(path),
+                backupsRoot = File(hubContext.filesDir, "selfdev-backups"),
+                buildRunner = OnDeviceBuildRunner(),
+                apkVerifier = AndroidApkVerifier(
+                    hubContext,
+                    expectedSignerSha256 = "37:E1:ED:9D:31:ED:44:22:B9:4D:CC:FD:5F:3F:AB:5E:6D:DE:42:88:E7:E8:24:97:A3:C9:F0:6A:A7:9E:C8:0B"
+                ),
+                installedVersionCode = 600
+            ).also { c -> c.onTaskUpdated = { t -> hubApp.repository.saveSelfDevelopmentTask(t) } }
+        }
+    }
+    fun applyHub(task: SelfDevelopmentTask, running: Boolean, message: String?) {
+        hubState = SelfDevelopmentUiState(
+            task = task,
+            workspaceLabel = workspacePath,
+            approved = task.planApproved,
+            applied = task.appliedBackupId != null,
+            running = running,
+            staticCheck = if (task.evidence.staticCheckPassed) CheckState.PASSED else CheckState.PENDING,
+            independentReview = if (task.evidence.independentReviewDone) CheckState.PASSED else CheckState.PENDING,
+            tests = when {
+                task.stage == SelfDevelopmentStage.BUILD || task.stage == SelfDevelopmentStage.VERIFY ||
+                    task.stage == SelfDevelopmentStage.READY -> CheckState.PASSED
+                task.stage == SelfDevelopmentStage.FAILED && task.lastError?.contains("Тесты") == true -> CheckState.FAILED
+                else -> CheckState.PENDING
+            },
+            build = when {
+                task.stage == SelfDevelopmentStage.VERIFY || task.stage == SelfDevelopmentStage.READY -> CheckState.PASSED
+                task.stage == SelfDevelopmentStage.FAILED && task.lastError?.contains("Сборка") == true -> CheckState.FAILED
+                else -> CheckState.PENDING
+            },
+            apkVerification = if (task.stage == SelfDevelopmentStage.READY) CheckState.PASSED else CheckState.PENDING,
+            message = message ?: task.lastError
+        )
+    }
+    LaunchedEffect(Unit) {
+        val unfinished = hubApp.repository.getUnfinishedSelfDevelopmentTasks().firstOrNull()
+        if (unfinished != null) {
+            hubTaskText = unfinished.taskText
+            applyHub(unfinished, false, "Возобновлена прерванная задача (стадия ${unfinished.stage}).")
+        }
+    }
     var pulse by remember { mutableFloatStateOf(0f) }
     var archiveSection by remember(archiveVisible) { mutableStateOf<String?>(null) }
     var archiveCallTab by remember(archiveVisible) { mutableIntStateOf(0) }
@@ -631,8 +743,107 @@ private fun JarvisDashboard(
     )) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             when (page) {
-                0 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
-                1 -> MainPage(messages, input, onInputChange, busy, pulse, onSend)
+                0 -> SelfDevelopmentHub(
+                    taskText = hubTaskText,
+                    onTaskTextChange = { hubTaskText = it },
+                    state = hubState.copy(workspaceLabel = workspacePath),
+                    onSubmit = {
+                        if (hubTaskText.isBlank()) return@SelfDevelopmentHub
+                        val coord = coordinator
+                        if (coord == null) {
+                            hubMessage("Сначала выбери папку проекта рабочей копии.")
+                            return@SelfDevelopmentHub
+                        }
+                        hubState = hubState.copy(running = true, message = "Локальная модель анализирует задачу…")
+                        hubScope.launch {
+                            val base = hubState.task.copy(
+                                cloudEnabled = hubState.task.cloudEnabled,
+                                cloudConsentGiven = hubState.task.cloudConsentGiven
+                            )
+                            val analyzed = coord.analyzeAndPlan(hubTaskText.trim(), base)
+                            applyHub(
+                                analyzed, false,
+                                analyzed.lastError ?: "План готов. Проверь план и нажми «Согласовать план»."
+                            )
+                        }
+                    },
+                    onCancel = {
+                        val cancelled = hubState.task.copy(stage = SelfDevelopmentStage.CANCELLED)
+                        hubState = hubState.copy(
+                            task = cancelled,
+                            running = false,
+                            message = "Задача отменена владельцем."
+                        )
+                        hubScope.launch { hubApp.repository.saveSelfDevelopmentTask(cancelled) }
+                    },
+                    onApprovePlan = {
+                        val coord = coordinator
+                        if (coord == null) { hubMessage("Сначала выбери папку проекта рабочей копии."); return@SelfDevelopmentHub }
+                        hubState = hubState.copy(running = true, message = "Модель готовит патч, затем независимый валидатор проверяет его…")
+                        hubScope.launch {
+                            val drafted = coord.draft(coord.approvePlan(hubState.task))
+                            applyHub(
+                                drafted, false,
+                                drafted.lastError ?: "Патч прошёл независимую проверку. Нажми «Применить изменения»."
+                            )
+                        }
+                    },
+                    onApplyPatch = {
+                        val coord = coordinator
+                        if (coord == null) { hubMessage("Сначала выбери папку проекта рабочей копии."); return@SelfDevelopmentHub }
+                        hubState = hubState.copy(running = true, message = "Применяю патч с резервной копией…")
+                        hubScope.launch {
+                            val applied = coord.applyPatch(hubState.task)
+                            applyHub(applied, false, applied.lastError ?: "Патч применён, резервная копия создана ${applied.appliedBackupId.orEmpty()}.")
+                        }
+                    },
+                    onRunChecks = {
+                        val coord = coordinator
+                        if (coord == null) { hubMessage("Сначала выбери папку проекта рабочей копии."); return@SelfDevelopmentHub }
+                        hubState = hubState.copy(running = true, message = "Запускаю проверки и сборку…")
+                        hubScope.launch {
+                            val result = coord.runTestsAndBuild(hubState.task)
+                            applyHub(result, false, result.lastError ?: "Готово к установке.")
+                        }
+                    },
+                    onBuild = {
+                        val coord = coordinator
+                        if (coord == null) { hubMessage("Сначала выбери папку проекта рабочей копии."); return@SelfDevelopmentHub }
+                        hubState = hubState.copy(running = true, message = "Запускаю сборку…")
+                        hubScope.launch {
+                            val result = coord.runTestsAndBuild(hubState.task)
+                            applyHub(result, false, result.lastError ?: "Готово к установке.")
+                        }
+                    },
+                    onInstall = {
+                        val task = hubState.task
+                        val blocker = task.copy(ownerConfirmed = true).installBlocker()
+                        if (blocker != null) { hubMessage(blocker); return@SelfDevelopmentHub }
+                        val apk = task.apk
+                        if (apk == null) { hubMessage("APK не подготовлен."); return@SelfDevelopmentHub }
+                        val confirmed = task.copy(ownerConfirmed = true)
+                        hubScope.launch { hubApp.repository.saveSelfDevelopmentTask(confirmed) }
+                        when (val result = ApkInstaller(hubContext).install(File(apk.path))) {
+                            ApkInstallResult.Started -> hubMessage("Системный установщик открыт. Подтверди установку в Android.")
+                            ApkInstallResult.PermissionRequired -> {
+                                ApkInstaller(hubContext).openInstallPermissionSettings()
+                                hubMessage("Нужно разрешение на установку из этого источника. Включи его и нажми ещё раз.")
+                            }
+                            is ApkInstallResult.Failed -> hubMessage("Установка не запустилась: ${result.reason}")
+                        }
+                    },
+                    onToggleCloud = {
+                        hubState = hubState.copy(task = hubState.task.copy(cloudEnabled = !hubState.task.cloudEnabled))
+                    },
+                    onGrantCloudConsent = {
+                        hubState = hubState.copy(task = hubState.task.copy(cloudConsentGiven = true))
+                    },
+                    onSelectWorkspace = onSelectWorkspace,
+                    onNavigate = { target -> hubScope.launch { pager.animateScrollToPage(target) } },
+                    onOpenArchive = onOpenArchive
+                )
+                1 -> StatusPage(micGranted, notificationsGranted, accessibilityGranted, voiceRunning, modelPerformance, onRefresh, onRequestMic, onRequestNotifications, onOpenAccessibility, onRequestExtendedPermissions, onRequestAllFiles, diagnosticsText, diagnosticsRunning, onRunDiagnostics)
+                2 -> MainPage(messages, input, onInputChange, busy, pulse, onSend)
                 else -> AnalyticsPage(messages, onRate, missingPermissions = buildList {
                     if (!micGranted) add("Микрофон")
                     if (!notificationsGranted) add("Уведомления")
@@ -702,7 +913,6 @@ internal fun MainPage(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val landscape = maxWidth > maxHeight
         MainScreenBackdrop(Modifier.fillMaxSize())
-        MainBackgroundVisual(pulse, Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize()
                 .padding(horizontal = if (landscape) 18.dp else 20.dp)
@@ -713,7 +923,7 @@ internal fun MainPage(
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp).padding(start = if (landscape) 2.dp else 7.dp)
                     .height(if (landscape) 126.dp else 190.dp)
-                    .graphicsLayer { rotationX = -1.4f; cameraDistance = 36f * density },
+                    ,
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 6.dp else 8.dp, Alignment.Bottom),
             ) {
                 if (messages.isEmpty()) {
@@ -765,23 +975,7 @@ private fun VoiceStatusHud(voiceRunning: Boolean) {
 
 @Composable
 private fun VoiceWaveform(pulse: Float, active: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val count = 27
-        val gap = size.width * .018f
-        val barWidth = (size.width - gap * (count - 1)) / count
-        repeat(count) { index ->
-            val wave = kotlin.math.abs(kotlin.math.sin(index * .48f + pulse * 1.8f))
-            val envelope = 0.22f + 0.78f * wave
-            val barHeight = size.height * envelope * if (active) 1f else .38f
-            val x = index * (barWidth + gap)
-            drawRoundRect(
-                color = Cyan.copy(alpha = if (active) .55f + .4f * envelope else .22f),
-                topLeft = Offset(x, (size.height - barHeight) / 2f),
-                size = Size(barWidth, barHeight),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
-            )
-        }
-    }
+    Box(modifier)
 }
 
 @Composable
@@ -796,7 +990,7 @@ private fun MainCommandInput(
         modifier = Modifier.fillMaxWidth().widthIn(max = if (portrait) 680.dp else 760.dp)
             .heightIn(min = if (portrait) 48.dp else 44.dp)
             .shadow(6.dp, RoundedCornerShape(28.dp))
-            .graphicsLayer { rotationX = -1.2f; cameraDistance = 36f * density },
+            ,
         color = Color.Black.copy(alpha = .9f),
         shape = RoundedCornerShape(28.dp),
         shadowElevation = 6.dp,
@@ -830,93 +1024,22 @@ private fun MainCommandInput(
 
 @Composable
 private fun MainBackgroundVisual(pulse: Float, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier) {
-        val shortSide = minOf(maxWidth, maxHeight)
-        val coreSize = shortSide * .54f
-        val centerY = maxHeight * .255f
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f, size.height * .255f)
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0x5500BFFF), Color(0x220064B4), Color.Transparent), c, shortSide.toPx() * .27f),
-                shortSide.toPx() * .27f, c
-            )
-        }
-        JarvisCoreImage(
-            Modifier.size(coreSize).align(Alignment.TopCenter)
-                .offset(y = centerY - coreSize / 2f)
-                .graphicsLayer {
-                    val scale = 1f + kotlin.math.sin(pulse) * .012f
-                    scaleX = scale
-                    scaleY = scale
-                }
-        )
-    }
+    Box(modifier.background(Color.Black))
 }
 
 @Composable
 internal fun JarvisFigure(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "jarvis-figure-rotation")
-    val rotation by transition.animateFloat(
-        initialValue = -4f, targetValue = 4f,
-        animationSpec = infiniteRepeatable(animation = tween(9000, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-        label = "rotation-y"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = .97f, targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-        label = "head-pulse"
-    )
-    Box(modifier, contentAlignment = Alignment.Center) {
-        JarvisCoreImage(
-            Modifier.fillMaxSize().graphicsLayer {
-                rotationY = rotation
-                cameraDistance = 24f * density
-                scaleX = pulse
-                scaleY = pulse
-            }
-        )
-    }
+    Box(modifier)
 }
 
 @Composable
 internal fun JarvisCoreOrb(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "core-orb-pulse")
-    val pulse by transition.animateFloat(
-        initialValue = .97f, targetValue = 1.035f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
-        label = "orb-pulse"
-    )
-    Box(modifier, contentAlignment = Alignment.Center) {
-        JarvisCoreImage(
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
-            }
-        )
-    }
+    Box(modifier)
 }
 
 @Composable
 private fun CoreVisual(pulse: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val cx = size.width / 2f
-        val cy = size.height * .36f
-        val radius = size.minDimension * .19f
-        drawCircle(Cyan.copy(alpha = .045f), radius * 2.8f, Offset(cx, cy))
-        drawCircle(Color(0xFF1689C9).copy(alpha = .08f), radius * 1.8f, Offset(cx, cy))
-        listOf(-28f, 28f, 88f).forEachIndexed { index, angle ->
-            rotate(angle + (if (index == 1) pulse * 1.5f else 0f), Offset(cx, cy)) {
-                drawOval(
-                    color = Cyan.copy(alpha = .25f + index * .035f),
-                    topLeft = Offset(cx - radius * 1.9f, cy - radius * .62f),
-                    size = Size(radius * 3.8f, radius * 1.24f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (1.1f + index * .25f).dp.toPx())
-                )
-            }
-        }
-        drawCircle(Color(0xFF5ADFFF).copy(alpha = .18f), radius * .42f, Offset(cx, cy))
-        drawCircle(Color(0xFFBDF8FF).copy(alpha = .72f), radius * .12f, Offset(cx, cy))
-    }
+    Box(modifier)
 }
 
 @Composable
@@ -948,6 +1071,54 @@ private fun StatusPage(
     var e2bInspection by remember { mutableStateOf(modelStore.inspect(GemmaVariant.E2B)) }
     var e4bInspection by remember { mutableStateOf(modelStore.inspect(GemmaVariant.E4B)) }
     var lastSnapshotText by remember { mutableStateOf("—") }
+    val qwenStore = remember { QwenModelStore(context) }
+    var qwenInspection by remember { mutableStateOf(qwenStore.inspect()) }
+    var qwenProgress by remember { mutableFloatStateOf(0f) }
+    var qwenDownloading by remember { mutableStateOf(false) }
+    var qwenVerifying by remember { mutableStateOf(false) }
+    var qwenMessage by remember { mutableStateOf("") }
+    fun refreshQwen() { qwenInspection = qwenStore.inspect() }
+    LaunchedEffect(Unit) {
+        QwenVerifyWorker.enqueue(context)
+        val progress = qwenStore.queryDownload()
+        when {
+            progress.isSuccessful && !qwenStore.inspect().isVerified -> {
+                qwenVerifying = true
+                qwenMessage = "Фоновая загрузка завершена. Проверяю SHA-256…"
+                val result = qwenStore.verifyAndInstall()
+                qwenVerifying = false
+                qwenMessage = result.exceptionOrNull()?.message ?: "Модель Qwen3-8B установлена и проверена."
+                refreshQwen()
+            }
+            progress.isRunning -> {
+                qwenDownloading = true
+                qwenProgress = progress.fraction
+                qwenMessage = "Загрузка продолжается в фоне через системный DownloadManager."
+            }
+        }
+    }
+    LaunchedEffect(qwenDownloading) {
+        while (qwenDownloading) {
+            val progress = qwenStore.queryDownload()
+            qwenProgress = progress.fraction
+            when {
+                progress.isSuccessful -> {
+                    qwenDownloading = false
+                    qwenVerifying = true
+                    qwenMessage = "Загрузка завершена. Проверяю SHA-256…"
+                    val result = qwenStore.verifyAndInstall()
+                    qwenVerifying = false
+                    qwenMessage = result.exceptionOrNull()?.message ?: "Модель Qwen3-8B установлена и проверена."
+                    refreshQwen()
+                }
+                progress.isFailed -> {
+                    qwenDownloading = false
+                    qwenMessage = "Системная загрузка остановлена с ошибкой. Нажми «Загрузить снова»."
+                }
+            }
+            delay(2000)
+        }
+    }
     fun refreshModelInspections() {
         e2bInspection = modelStore.inspect(GemmaVariant.E2B)
         e4bInspection = modelStore.inspect(GemmaVariant.E4B)
@@ -1002,7 +1173,7 @@ private fun StatusPage(
                             .clip(RoundedCornerShape(22.dp))
                             .background(Brush.verticalGradient(listOf(Color(0xFF142B38), Color(0xFF06131D), Color(0xFF02070C))))
                             .border(1.5.dp, Cyan.copy(alpha = .92f), RoundedCornerShape(22.dp))
-                            .graphicsLayer { rotationX = -1.4f; cameraDistance = 36f * density }
+                            
                             .padding(8.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1016,13 +1187,12 @@ private fun StatusPage(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(.92f).graphicsLayer { rotationY = -4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
                                     MetricTile("Температура батареи", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—", "Тепловой статус · " + device.thermalStatus, Modifier.fillMaxWidth())
                                     MetricTile("Нагрузка", device.processCpuPercent?.let { "$it%" } ?: "—", "Процесс Джарвиса", Modifier.fillMaxWidth())
                                 }
-                                JarvisFigure(Modifier.weight(1.08f).fillMaxHeight())
-                                Column(Modifier.weight(.92f).graphicsLayer { rotationY = 4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     StatsPanel("Система") {
                                         ModelStateRow("Сервис", if (voice) "Активен" else "Остановлен")
                                         ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет сети")
@@ -1030,7 +1200,23 @@ private fun StatusPage(
                                         ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
                                         ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                                     }
+                                    BankGuardPanel(remember { BankGuard(context) })
                                     StatsPanel("Модели AI") {
+                                        QwenModelCard(qwenInspection, qwenProgress, qwenDownloading, qwenVerifying, qwenMessage, onDownload = {
+                                        if (qwenStore.hasSpaceForDownload()) {
+                                        qwenStore.enqueueDownload()
+                                        QwenVerifyWorker.enqueue(context)
+                                        qwenDownloading = true
+                                        qwenMessage = "Загрузка идёт через системный DownloadManager и продолжится после закрытия приложения."
+                                        } else {
+                                        qwenMessage = "Недостаточно места для Qwen3-8B: " + qwenStore.freeSpaceText() + "."
+                                        }
+                                    }, onCancel = {
+                                        qwenStore.cancelDownload()
+                                        qwenDownloading = false
+                                        qwenMessage = "Загрузка отменена."
+                                        refreshQwen()
+                                    })
                                         GemmaModelCard(GemmaVariant.E2B, e2bInspection, e2bInstalled, downloading == GemmaVariant.E2B, if (downloading == GemmaVariant.E2B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E2B) }
                                         GemmaModelCard(GemmaVariant.E4B, e4bInspection, e4bInstalled, downloading == GemmaVariant.E4B, if (downloading == GemmaVariant.E4B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E4B) }
                                         ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
@@ -1060,15 +1246,14 @@ private fun StatusPage(
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f).graphicsLayer { rotationY = -4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatsPanel("Состояние устройства") {
                             BatteryMetricTile(device.batteryPercent, device.charging, { showBatteryDetails = true }, Modifier.fillMaxWidth())
                             InfoLine("Температура батареи", device.batteryTemperatureC?.let { String.format(java.util.Locale.US, "%.1f °C", it) } ?: "—")
                             InfoLine("Нагрузка Джарвиса", device.processCpuPercent?.let { "$it%" } ?: "—")
                         }
                     }
-                    JarvisFigure(Modifier.weight(.9f).height(300.dp))
-                    Column(Modifier.weight(1f).graphicsLayer { rotationY = 4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatsPanel("Система") {
                             ModelStateRow("Снимок устройства", lastSnapshotText)
                             ModelStateRow("Интернет", if (device.internetConnected) "Подключён" else "Нет подключения")
@@ -1077,8 +1262,24 @@ private fun StatusPage(
                             ModelStateRow("Спец. возможности", if (accessibility) "Включены" else "Выключены")
                             ModelStateRow("Уведомления", if (notifications) "Разрешены" else "Нет разрешения")
                         }
+                        BankGuardPanel(remember { BankGuard(context) })
                         StatsPanel("Модели AI") {
-                            GemmaModelCard(GemmaVariant.E2B, e2bInspection, e2bInstalled, downloading == GemmaVariant.E2B, if (downloading == GemmaVariant.E2B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E2B) }
+                            QwenModelCard(qwenInspection, qwenProgress, qwenDownloading, qwenVerifying, qwenMessage, onDownload = {
+                                        if (qwenStore.hasSpaceForDownload()) {
+                                        qwenStore.enqueueDownload()
+                                        QwenVerifyWorker.enqueue(context)
+                                        qwenDownloading = true
+                                        qwenMessage = "Загрузка идёт через системный DownloadManager и продолжится после закрытия приложения."
+                                        } else {
+                                        qwenMessage = "Недостаточно места для Qwen3-8B: " + qwenStore.freeSpaceText() + "."
+                                        }
+                                    }, onCancel = {
+                                        qwenStore.cancelDownload()
+                                        qwenDownloading = false
+                                        qwenMessage = "Загрузка отменена."
+                                        refreshQwen()
+                                    })
+                                        GemmaModelCard(GemmaVariant.E2B, e2bInspection, e2bInstalled, downloading == GemmaVariant.E2B, if (downloading == GemmaVariant.E2B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E2B) }
                             GemmaModelCard(GemmaVariant.E4B, e4bInspection, e4bInstalled, downloading == GemmaVariant.E4B, if (downloading == GemmaVariant.E4B) downloadProgress else 0f) { startModelDownload(GemmaVariant.E4B) }
                             ModelStateRow("Gemini", if (CloudModel.GEMINI in enabledCloud) "Включена" else "Выключена")
                             ModelStateRow("Groq", if (CloudModel.GROQ in enabledCloud) "Включён" else "Выключен")
@@ -1245,6 +1446,51 @@ private fun HudStatusTile(title: String, value: String, ok: Boolean, modifier: M
 }
 
 @Composable
+private fun QwenModelCard(
+    inspection: QwenInspection,
+    progress: Float,
+    downloading: Boolean,
+    verifying: Boolean,
+    message: String,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit
+) {
+    fun gb(bytes: Long): String = String.format(java.util.Locale.US, "%.2f", bytes / 1_000_000_000.0)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("Qwen3-8B Q4_K_M (локальная модель)", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            when {
+                verifying -> "Проверка SHA-256…"
+                downloading -> "Фоновая загрузка: ${(progress * 100).toInt()}% · ${gb((progress * QwenModelSpec.EXPECTED_BYTES).toLong())} / ${gb(QwenModelSpec.EXPECTED_BYTES)} ГБ"
+                inspection.isVerified -> "Установлена · ${gb(inspection.fileBytes)} ГБ · SHA-256 подтверждён"
+                inspection.partBytes > 0 -> "Загружено в фоне: ${gb(inspection.partBytes)} ГБ · возобновится автоматически"
+                else -> "Требуется ${gb(QwenModelSpec.EXPECTED_BYTES)} ГБ · загрузка не прервётся при закрытии приложения"
+            },
+            color = Muted,
+            fontSize = 9.sp
+        )
+        if (downloading || verifying) {
+            LinearProgressIndicator(progress = if (verifying) 1f else progress, modifier = Modifier.fillMaxWidth(), color = Cyan)
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = Muted, fontSize = 9.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!inspection.isVerified && !downloading && !verifying) {
+                TextButton(onClick = onDownload, contentPadding = PaddingValues(0.dp)) {
+                    Text(if (inspection.partBytes > 0) "Загрузить снова" else "Загрузить Qwen3 в фоне", color = Cyan, fontSize = 10.sp)
+                }
+            }
+            if (downloading) {
+                TextButton(onClick = onCancel, contentPadding = PaddingValues(0.dp)) {
+                    Text("Отменить загрузку", color = Cyan, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun GemmaModelCard(
     variant: GemmaVariant,
     inspection: GemmaFileInspection,
@@ -1385,7 +1631,7 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, mi
                         .clip(RoundedCornerShape(22.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF102631), Color(0xFF040C13), Color.Black)))
                         .border(1.5.dp, Cyan.copy(alpha = .9f), RoundedCornerShape(22.dp))
-                        .graphicsLayer { rotationX = -1.2f; cameraDistance = 34f * density }
+                        
                         .padding(8.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1399,12 +1645,11 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, mi
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(.92f).graphicsLayer { rotationY = -4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AnalyticsMiniPanel("Прогресс задач", if (experiences.isEmpty()) "—" else successful.toString() + " / " + experiences.size, "выполнено")
                                 AnalyticsMiniPanel("Сильные стороны", strengths.size.toString(), "подтверждено")
                             }
-                            JarvisAnalyticsBust(Modifier.weight(1.2f).fillMaxHeight())
-                            Column(Modifier.weight(.92f).graphicsLayer { rotationY = 4f; cameraDistance = 34f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AnalyticsMiniPanel("Предложения", skills.count { !it.enabled }.toString(), "по навыкам")
                                 AnalyticsMiniPanel("Слабые стороны", weaknesses.size.toString(), "обнаружено")
                             }
@@ -1413,12 +1658,11 @@ private fun AnalyticsPage(messages: List<ChatMessage>, onRate: (Int) -> Unit, mi
                 }
             } else {
                 Row(Modifier.fillMaxWidth().height(290.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).graphicsLayer { rotationY = -4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AnalyticsProgressPanel(dailyProgress, experiences.size, successful)
                         AnalyticsListPanel("Сильные стороны", strengths)
                     }
-                    JarvisCoreOrb(Modifier.weight(.85f).fillMaxHeight())
-                    Column(Modifier.weight(1f).graphicsLayer { rotationY = 4f; cameraDistance = 36f * density }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AnalyticsListPanel("Предложения по навыкам", skills.filter { !it.enabled }.take(4).map { it.name }.ifEmpty { listOf("Пока нет предложений") })
                         AnalyticsListPanel("Слабые стороны", weaknesses.ifEmpty { listOf("Пока нет выявленных проблем") })
                     }
@@ -1486,17 +1730,9 @@ internal fun AnalyticsMiniPanel(title: String, value: String, detail: String) {
 
 @Composable
 internal fun JarvisAnalyticsBust(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "analytics-bust")
-    val pulse by transition.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "bust-pulse")
-    Box(modifier, contentAlignment = Alignment.Center) {
-        JarvisCoreImage(
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = pulse
-                scaleY = pulse
-            }
-        )
-    }
+    Box(modifier)
 }
+
 @Composable
 internal fun AnalyticsProgressPanel(days: List<Triple<String, Int, Int>>, total: Int, successful: Int) {
     StatsPanel("Прогресс задач") {

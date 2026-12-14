@@ -322,4 +322,137 @@ class JarvisRepository(
 
     suspend fun rateScenarioExperience(id: Long, successful: Boolean, rating: Int, note: String = "") =
         dao.rateScenarioExperience(id, successful, rating.coerceIn(0, 5), note)
+
+    suspend fun saveSelfDevelopmentTask(task: com.example.jarvis.selfdev.SelfDevelopmentTask) {
+        dao.upsertSelfDevelopmentTask(task.toEntity())
+    }
+
+    suspend fun loadSelfDevelopmentTask(taskId: String): com.example.jarvis.selfdev.SelfDevelopmentTask? =
+        dao.getSelfDevelopmentTask(taskId)?.toTask()
+
+    suspend fun getUnfinishedSelfDevelopmentTasks(): List<com.example.jarvis.selfdev.SelfDevelopmentTask> =
+        dao.getUnfinishedSelfDevelopmentTasks().map { it.toTask() }
+
+    private fun com.example.jarvis.selfdev.SelfDevelopmentTask.toEntity(): SelfDevelopmentTaskEntity {
+        val planArray = org.json.JSONArray()
+        plan.forEach { planArray.put(it) }
+        val filesArray = org.json.JSONArray()
+        changedFiles.forEach { (path, content) ->
+            filesArray.put(org.json.JSONObject().put("path", path).put("content", content))
+        }
+        val hashesObject = org.json.JSONObject()
+        sourceHashes.forEach { (path, hash) -> hashesObject.put(path, hash ?: org.json.JSONObject.NULL) }
+        val sourcesArray = org.json.JSONArray()
+        sources.forEach { source ->
+            sourcesArray.put(
+                org.json.JSONObject()
+                    .put("title", source.title)
+                    .put("url", source.url)
+                    .put("license", source.license)
+                    .put("version", source.version)
+                    .put("compatibility", source.compatibility)
+            )
+        }
+        return SelfDevelopmentTaskEntity(
+            taskId = taskId,
+            taskText = taskText,
+            stage = stage.name,
+            planJson = planArray.toString(),
+            filesJson = filesArray.toString(),
+            sourceHashesJson = hashesObject.toString(),
+            sourcesJson = sourcesArray.toString(),
+            staticCheckPassed = evidence.staticCheckPassed,
+            independentReviewDone = evidence.independentReviewDone,
+            checksPassed = evidence.checksPassed,
+            apkVerified = evidence.apkVerified,
+            cloudEnabled = cloudEnabled,
+            cloudConsentGiven = cloudConsentGiven,
+            planApproved = planApproved,
+            appliedBackupId = appliedBackupId,
+            lastError = lastError?.let { AuditSanitizer.sanitize(it) },
+            apkPath = apk?.path,
+            apkVersionCode = apk?.versionCode ?: 0,
+            apkVersionName = apk?.versionName.orEmpty(),
+            apkSha256 = apk?.sha256.orEmpty(),
+            apkSignerSha256 = apk?.signerSha256.orEmpty(),
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun SelfDevelopmentTaskEntity.toTask(): com.example.jarvis.selfdev.SelfDevelopmentTask {
+        val plan = mutableListOf<String>()
+        runCatching {
+            val array = org.json.JSONArray(planJson)
+            for (i in 0 until array.length()) plan.add(array.optString(i))
+        }
+        val files = mutableMapOf<String, String>()
+        runCatching {
+            val array = org.json.JSONArray(filesJson)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                files[item.optString("path")] = item.optString("content")
+            }
+        }
+        val hashes = mutableMapOf<String, String?>()
+        runCatching {
+            val obj = org.json.JSONObject(sourceHashesJson)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                hashes[key] = if (obj.isNull(key)) null else obj.optString(key)
+            }
+        }
+        val sources = mutableListOf<com.example.jarvis.selfdev.SourceEvidence>()
+        runCatching {
+            val array = org.json.JSONArray(sourcesJson)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                sources.add(
+                    com.example.jarvis.selfdev.SourceEvidence(
+                        title = item.optString("title"),
+                        url = item.optString("url"),
+                        license = item.optString("license").ifBlank { "не указана" },
+                        version = item.optString("version"),
+                        compatibility = item.optString("compatibility")
+                    )
+                )
+            }
+        }
+        val artifact = if (!apkPath.isNullOrBlank() && apkVersionCode > 0) {
+            com.example.jarvis.selfdev.ApkArtifact(
+                path = apkPath,
+                versionCode = apkVersionCode,
+                versionName = apkVersionName,
+                sha256 = apkSha256,
+                signerSha256 = apkSignerSha256,
+                signatureMatchesInstalled = apkSignerSha256.isNotBlank(),
+                verified = apkVerified
+            )
+        } else null
+        val stage = runCatching {
+            com.example.jarvis.selfdev.SelfDevelopmentStage.valueOf(stage)
+        }.getOrDefault(com.example.jarvis.selfdev.SelfDevelopmentStage.IDLE)
+        return com.example.jarvis.selfdev.SelfDevelopmentTask(
+            taskId = taskId,
+            taskText = taskText,
+            stage = stage,
+            plan = plan,
+            changedFiles = files,
+            evidence = com.example.jarvis.selfdev.SelfDevelopmentEvidence(
+                checksPassed = checksPassed,
+                apkVerified = apkVerified,
+                independentReviewDone = independentReviewDone,
+                staticCheckPassed = staticCheckPassed
+            ),
+            apk = artifact,
+            cloudEnabled = cloudEnabled,
+            cloudConsentGiven = cloudConsentGiven,
+            planApproved = planApproved,
+            appliedBackupId = appliedBackupId,
+            lastError = lastError,
+            sourceHashes = hashes,
+            sources = sources
+        ).resume()
+    }
 }

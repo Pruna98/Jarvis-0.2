@@ -16,7 +16,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -42,8 +41,7 @@ private val PassageSteel=Color(0xFF294653)
 
 @Composable
 internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Unit,onCalls:(Int)->Unit,onDismiss:()->Unit) {
-    val progress=remember{Animatable(0f)}
-    var arrived by remember{mutableStateOf(false)}
+    var arrived by remember{mutableStateOf(true)} // Анимация перехода в архив убрана: архив открывается сразу.
     var callMenuVisible by remember{mutableStateOf(false)}
     var dayDates by remember{mutableStateOf<List<String>>(emptyList())}
     var nightDates by remember{mutableStateOf<List<String>>(emptyList())}
@@ -75,24 +73,10 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
             importantCount=imp.size
         }
     }
-    val menuProgress=remember{Animatable(0f)}
-    LaunchedEffect(callMenuVisible){if(callMenuVisible){menuProgress.snapTo(0f);menuProgress.animateTo(1f,tween(280))}}
-    LaunchedEffect(Unit){progress.animateTo(1f,tween(1350));delay(90);arrived=true}
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF02070B))) {
+    val menuProgress=remember{Animatable(1f)}
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val portrait=maxHeight>maxWidth
         ArchivePassageRoomCanvas(Modifier.fillMaxSize())
-        if (!arrived) {
-            ArchivePassageTravelCanvas(progress.value, Modifier.fillMaxSize())
-            JarvisCoreImage(
-                Modifier.size(minOf(maxWidth, maxHeight) * .55f).align(Alignment.Center)
-                    .graphicsLayer {
-                        val scale = .3f + progress.value * 1.1f
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 1f - progress.value * .3f
-                    }
-            )
-        }
         if(arrived) {
             val totalBytes=app.applicationContext.filesDir.totalSpace
             val usedBytes=(totalBytes-app.applicationContext.filesDir.usableSpace).coerceAtLeast(0L)
@@ -114,8 +98,7 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
                 onCallsMenu={callMenuVisible=true},
                 onDismiss=onDismiss
             )
-        } else Text("ПЕРЕХОД В АРХИВ",color=PassageCyan.copy(alpha=1f-progress.value),fontSize=10.sp,letterSpacing=3.sp,
-            modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=48.dp))
+        }
         if(callMenuVisible) ArchiveCallsMenu(
             menuProgressValue=menuProgress.value,
             onSelect={onCalls(it)},
@@ -127,117 +110,12 @@ internal fun ArchivePassage(app:JarvisApplication,onDay:()->Unit,onNight:()->Uni
 
 @Composable
 internal fun ArchivePassageRoomCanvas(modifier: Modifier = Modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val cx = w * .5f
-            val outer = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * .12f, h * .075f); lineTo(w * .88f, h * .075f)
-                lineTo(w * .96f, h * .77f); lineTo(w * .04f, h * .77f); close()
-            }
-            val inner = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * .17f, h * .105f); lineTo(w * .83f, h * .105f)
-                lineTo(w * .89f, h * .745f); lineTo(w * .11f, h * .745f); close()
-            }
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF020509), Color(0xFF10232D), Color(0xFF02070B))))
-            drawCircle(Brush.radialGradient(listOf(Color(0x3300DFFF), Color.Transparent), Offset(cx, h * .43f), w * .72f), w * .72f, Offset(cx, h * .43f))
-            // Portal rings on the left wall, partially offscreen (etalon).
-            val portalCenter = Offset(-w * .06f, h * .30f)
-            listOf(.16f to .30f, .24f to .20f, .32f to .12f).forEach { (radiusFraction, ringAlpha) ->
-                drawCircle(PassageCyan.copy(alpha = ringAlpha), w * radiusFraction, portalCenter, style = Stroke(2.dp.toPx()))
-            }
-            drawPath(outer, Brush.verticalGradient(listOf(Color(0xFF53636B), Color(0xFF162831), Color(0xFF050C12))))
-            drawPath(outer, Color(0xFF37DDF2).copy(alpha = .8f), style = Stroke(1.3.dp.toPx()))
-            drawPath(inner, Brush.verticalGradient(listOf(Color(0xFF06131B), Color(0xFF02080D), Color(0xFF101D24))))
-            drawPath(inner, Color(0xFF8AF6FF).copy(alpha = .22f), style = Stroke(1.dp.toPx()))
-            // Structural ribs and recessed ceiling light strips.
-            for (i in 0..5) {
-                val x = w * (.19f + i * .124f)
-                drawLine(Color(0xFF8DA0A8).copy(alpha = .18f), Offset(x, h * .1f), Offset(cx + (x - cx) * 1.12f, h * .75f), 1.2.dp.toPx())
-            }
-            drawLine(PassageCyan.copy(alpha = .95f), Offset(w * .25f, h * .09f), Offset(w * .75f, h * .09f), 3.dp.toPx())
-            drawLine(PassageGold.copy(alpha = .8f), Offset(w * .16f, h * .13f), Offset(w * .16f, h * .72f), 2.4.dp.toPx())
-            drawLine(PassageCyan.copy(alpha = .8f), Offset(w * .84f, h * .13f), Offset(w * .84f, h * .72f), 2.4.dp.toPx())
-            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .23f), Offset(w * .78f, h * .23f), 4.dp.toPx())
-            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .43f), Offset(w * .78f, h * .43f), 4.dp.toPx())
-            drawLine(PassageGold.copy(alpha = .7f), Offset(w * .22f, h * .63f), Offset(w * .78f, h * .63f), 4.dp.toPx())
-            // Side cabinets and metallic bevels.
-            drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF53636B), Color(0xFF0A1921))), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
-            drawRoundRect(PassageCyan.copy(alpha = .75f), Offset(w * .035f, h * .34f), Size(w * .12f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
-            drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF07131B), Color(0xFF46565D), Color(0xFF07131B))), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
-            drawRoundRect(PassageCyan.copy(alpha = .65f), Offset(w * .85f, h * .34f), Size(w * .115f, h * .36f), androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = Stroke(1.2.dp.toPx()))
-            // Recessed cabinet on the right wall — slightly behind the plane.
-            val cabinetRight = w * .915f
-            val cabinetTop = h * .42f
-            val cabinetBottom = h * .76f
-            val cabinetDepth = w * .045f
-            val cabinetFront = cabinetRight - cabinetDepth
-            val cabinet = Path().apply {
-                moveTo(cabinetFront, cabinetTop)
-                lineTo(cabinetRight, cabinetTop)
-                lineTo(cabinetRight, cabinetBottom)
-                lineTo(cabinetFront, cabinetBottom)
-                close()
-            }
-            drawPath(
-                cabinet,
-                Brush.horizontalGradient(listOf(Color(0xFF102B33), Color(0xFF061B24), Color(0xFF03090E)))
-            )
-            drawPath(
-                cabinet,
-                PassageCyan.copy(alpha = .6f),
-                style = Stroke(2.dp.toPx())
-            )
-            // Cabinet handles glow.
-            for (y in listOf(cabinetTop + (cabinetBottom - cabinetTop) * .35f, cabinetTop + (cabinetBottom - cabinetTop) * .65f)) {
-                drawCircle(PassageGold.copy(alpha = .85f), w * .014f, Offset(cabinetFront + w * .01f, y))
-            }
-        }
-        JarvisRoomFloorGrid(Modifier.fillMaxSize())
-        JarvisRoomPlatformGlow(Modifier.fillMaxSize())
+    Box(modifier.background(Color.Black))
 }
 
 @Composable
 internal fun ArchivePassageTravelCanvas(progressValue: Float, modifier: Modifier = Modifier) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val shortSide = minOf(w, h)
-                val p = progressValue.coerceIn(0f, 1f)
-                val fade = (1f - ((p - .48f) / .52f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-                val radius = shortSide * if (p < .48f) .075f + .36f * (p / .48f) else .435f + 2.2f * ((p - .48f) / .52f)
-                val pan = ((p - .68f) / .32f).coerceIn(0f, 1f)
-                val center = Offset(w * (.5f + .38f * p), h * (.40f - .02f * p))
-                drawRect(Color.Black.copy(alpha = .46f * (1f - p)))
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(Color(0xFFF2FFFF).copy(alpha = fade), Color(0xFF40E9FF).copy(alpha = fade), Color(0xFF075578).copy(alpha = fade), Color(0xFF020B14).copy(alpha = fade)),
-                        center = center - Offset(radius * .22f, radius * .28f),
-                        radius = radius * 1.35f
-                    ),
-                    radius,
-                    center
-                )
-                drawCircle(PassageCyan.copy(alpha = .88f * fade), radius * .985f, center, style = Stroke(1.7.dp.toPx()))
-                for (i in -2..2) {
-                    val width = radius * (1.7f - kotlin.math.abs(i) * .28f)
-                    val height = radius * (1.55f - kotlin.math.abs(i) * .22f)
-                    drawOval(
-                        PassageCyan.copy(alpha = (.36f - kotlin.math.abs(i) * .045f) * fade),
-                        Offset(center.x - width * .5f, center.y - height * .5f),
-                        Size(width, height),
-                        style = Stroke((1.1f + (2 - kotlin.math.abs(i)) * .2f).dp.toPx())
-                    )
-                    drawOval(
-                        Color(0xFF99F6FF).copy(alpha = .42f * fade),
-                        Offset(center.x - radius * .94f, center.y - radius * (i * .17f + .035f)),
-                        Size(radius * 1.88f, radius * .07f),
-                        style = Stroke(.9.dp.toPx())
-                    )
-                }
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = fade), PassageCyan.copy(alpha = .7f * fade), Color.Transparent), center, radius * .44f), radius * .44f, center)
-                drawCircle(Color.White.copy(alpha = fade), radius * .045f, center)
-            }
+    Box(modifier)
 }
 
 @Composable
@@ -294,7 +172,7 @@ internal fun ArchivePassageContent(
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight().graphicsLayer{rotationY=4f;cameraDistance=34f*density},verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.width(if(portrait)68.dp else 88.dp).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.fillMaxWidth().weight(.52f).shadow(18.dp,RoundedCornerShape(10.dp))
                             .clip(RoundedCornerShape(10.dp)).background(Brush.verticalGradient(listOf(Color(0xFF56666D),Color(0xFF0B1C24),Color(0xFF263B44))))
                             .clickable{onCallsMenu()}.padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -319,7 +197,7 @@ internal fun ArchivePassageContent(
                             Box(Modifier.fillMaxWidth().weight(1f).padding(4.dp).border(.7.dp,PassageCyan.copy(alpha=.35f),RoundedCornerShape(4.dp)))
                         }
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight(.80f).graphicsLayer{rotationY=-4f;cameraDistance=34f*density}.shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight(.80f).shadow(24.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF46545B),Color(0xFF14242E),Color(0xFF03090E)))).padding(7.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         repeat(3){shelf->
@@ -402,7 +280,7 @@ private fun PassageCrate(date:String?,day:Boolean,modifier:Modifier,count:Int?=n
         .border(1.5.dp,accent,RoundedCornerShape(7.dp)).clickable(onClick=onClick).padding(5.dp)){
       Column(Modifier.weight(1f).fillMaxHeight(),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
-        Box(Modifier.fillMaxWidth(.94f).height(16.dp).graphicsLayer{rotationX=-58f;cameraDistance=8f*density}
+        Box(Modifier.fillMaxWidth(.94f).height(16.dp)
             .clip(RoundedCornerShape(3.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFFC7D2D4),Color(0xFF71828A),Color(0xFF3E515B))))
             .border(.7.dp,Color.White.copy(alpha=.5f),RoundedCornerShape(3.dp)))

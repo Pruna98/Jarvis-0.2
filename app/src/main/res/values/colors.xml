@@ -7,5 +7,6 @@
     <color name="jarvis_secondary">#78909C</color>
     <color name="jarvis_white">#FFFFFF</color>
     <color name="jarvis_black">#000000</color>
+    <color name="ic_jarvis_bg">#000000</color>
 
 </resources>

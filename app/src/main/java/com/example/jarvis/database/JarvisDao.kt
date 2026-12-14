@@ -143,4 +143,16 @@ interface JarvisDao {
 
     @Query("SELECT COUNT(*) FROM archive_entries")
     suspend fun getArchiveEntryCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSelfDevelopmentTask(task: SelfDevelopmentTaskEntity)
+
+    @Query("SELECT * FROM selfdev_tasks WHERE taskId = :taskId LIMIT 1")
+    suspend fun getSelfDevelopmentTask(taskId: String): SelfDevelopmentTaskEntity?
+
+    @Query("SELECT * FROM selfdev_tasks ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun getRecentSelfDevelopmentTasks(limit: Int = 20): List<SelfDevelopmentTaskEntity>
+
+    @Query("SELECT * FROM selfdev_tasks WHERE stage NOT IN ('READY', 'FAILED', 'CANCELLED') ORDER BY updatedAt DESC")
+    suspend fun getUnfinishedSelfDevelopmentTasks(): List<SelfDevelopmentTaskEntity>
 }

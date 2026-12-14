@@ -15,6 +15,12 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
+// Release-подпись: файл ключа и пароли берутся только из env/local.properties (gitignored),
+// никогда не коммитятся. Без JARVIS_KEYSTORE_FILE release собирается без подписи (как раньше).
+val releaseKeystorePath = providers.environmentVariable("JARVIS_KEYSTORE_FILE").orNull
+    ?: localProperties.getProperty("jarvis.keystore.file")
+    ?: ""
+
 fun readSecret(propertyName: String, environmentName: String): String {
     return providers.environmentVariable(environmentName).orNull
         ?: providers.gradleProperty(propertyName).orNull
@@ -46,9 +52,23 @@ android {
 
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseKeystorePath.isNotBlank()) {
+                storeFile = file(releaseKeystorePath)
+                storeType = "PKCS12"
+                storePassword = readSecret("jarvis.keystore.password", "JARVIS_KEYSTORE_PASSWORD")
+                keyAlias = readSecret("jarvis.key.alias", "JARVIS_KEY_ALIAS").ifBlank { "jarvis-release" }
+                keyPassword = readSecret("jarvis.key.password", "JARVIS_KEY_PASSWORD")
+                    .ifBlank { readSecret("jarvis.keystore.password", "JARVIS_KEYSTORE_PASSWORD") }
+            }
+        }
+    }
+
     buildTypes {
         debug { isDebuggable = true }
         release {
+            if (releaseKeystorePath.isNotBlank()) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -98,6 +118,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     implementation(project(":news-core"))

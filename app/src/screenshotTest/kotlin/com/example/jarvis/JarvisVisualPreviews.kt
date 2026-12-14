@@ -15,6 +15,8 @@ import com.android.tools.screenshot.PreviewTest
 import com.example.jarvis.database.ArchiveEntryEntity
 import com.example.jarvis.database.ArchiveSettingsStore
 import com.example.jarvis.device.DeviceSnapshot
+import com.example.jarvis.selfdev.SelfDevelopmentHub
+import com.example.jarvis.selfdev.SelfDevelopmentUiState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -282,5 +284,28 @@ fun JarvisAnalyticsLandscapeVisualScreenshot() {
                 }
             }
         }
+    }
+}
+
+@PreviewTest
+@Preview(name = "06 Саморазвитие", widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun SelfDevelopmentHubScreenshot() {
+    MaterialTheme {
+        SelfDevelopmentHub(
+            taskText = "",
+            onTaskTextChange = {},
+            state = SelfDevelopmentUiState(),
+            onSubmit = {},
+            onCancel = {},
+            onApprovePlan = {},
+            onApplyPatch = {},
+            onRunChecks = {},
+            onBuild = {},
+            onInstall = {},
+            onToggleCloud = {},
+            onGrantCloudConsent = {},
+            onSelectWorkspace = {}
+        )
     }
 }

@@ -15,9 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScenarioExperienceEntity::class,
         ArchiveEntryEntity::class,
         ArchiveSegmentEntity::class,
-        AuditEventEntity::class
+        AuditEventEntity::class,
+        SelfDevelopmentTaskEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class JarvisDatabase : RoomDatabase() {
@@ -128,6 +129,43 @@ abstract class JarvisDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `selfdev_tasks` (
+                        `taskId` TEXT NOT NULL,
+                        `taskText` TEXT NOT NULL,
+                        `stage` TEXT NOT NULL,
+                        `planJson` TEXT NOT NULL,
+                        `filesJson` TEXT NOT NULL,
+                        `sourceHashesJson` TEXT NOT NULL,
+                        `sourcesJson` TEXT NOT NULL,
+                        `staticCheckPassed` INTEGER NOT NULL,
+                        `independentReviewDone` INTEGER NOT NULL,
+                        `checksPassed` INTEGER NOT NULL,
+                        `apkVerified` INTEGER NOT NULL,
+                        `cloudEnabled` INTEGER NOT NULL,
+                        `cloudConsentGiven` INTEGER NOT NULL,
+                        `planApproved` INTEGER NOT NULL,
+                        `appliedBackupId` TEXT,
+                        `lastError` TEXT,
+                        `apkPath` TEXT,
+                        `apkVersionCode` INTEGER NOT NULL,
+                        `apkVersionName` TEXT NOT NULL,
+                        `apkSha256` TEXT NOT NULL,
+                        `apkSignerSha256` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`taskId`)
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_selfdev_tasks_updatedAt` ON `selfdev_tasks` (`updatedAt`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_selfdev_tasks_stage` ON `selfdev_tasks` (`stage`)")
+            }
+        }
+
         fun getDatabase(context: Context): JarvisDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -135,7 +173,7 @@ abstract class JarvisDatabase : RoomDatabase() {
                     JarvisDatabase::class.java,
                     "jarvis_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

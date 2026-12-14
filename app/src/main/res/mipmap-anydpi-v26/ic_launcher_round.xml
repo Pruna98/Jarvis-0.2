@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_jarvis_bg" />
+    <foreground>
+        <bitmap
+            android:src="@drawable/ic_jarvis_fg"
+            android:width="108dp"
+            android:height="108dp"
+            android:gravity="center" />
+    </foreground>
+</adaptive-icon>

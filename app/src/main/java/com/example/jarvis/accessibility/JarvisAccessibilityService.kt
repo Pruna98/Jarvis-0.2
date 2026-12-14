@@ -2,6 +2,7 @@
 package com.example.jarvis
 
 import android.accessibilityservice.AccessibilityService
+import com.example.jarvis.accessibility.BankGuard
 import android.content.Intent
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
@@ -20,10 +21,21 @@ class JarvisAccessibilityService : AccessibilityService() {
         instance = this
     }
 
+    private val bankGuard by lazy { BankGuard(applicationContext) }
+
+    fun bankGuard(): BankGuard = bankGuard
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // Сервис не выполняет автоматических действий
-        // при изменении экранов или окон.
+        // при изменении экранов или окон. Пакет лишь запоминается для гейта.
+        val pkg = event?.packageName?.toString()
+        if (!pkg.isNullOrBlank()) currentPackage = pkg
     }
+
+    @Volatile
+    private var currentPackage: String? = null
+
+    fun isBankBlocked(): Boolean = bankGuard.isBlocked(currentPackage)
 
     override fun onInterrupt() {
         // Прерывание обслуживания не вызывает действий.
@@ -38,6 +50,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     fun openApp(packageName: String): Boolean {
         if (packageName.isBlank()) return false
+        if (bankGuard.isBlocked(packageName)) return false
 
         return try {
             val launchIntent = packageManager
@@ -54,6 +67,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     fun tapText(text: String): Boolean {
         if (text.isBlank()) return false
+        if (bankGuard.isBlocked(currentPackage)) return false
 
         val root = rootInActiveWindow ?: return false
         val node = findTextNode(root, text) ?: return false
@@ -63,6 +77,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     fun inputText(text: String): Boolean {
         if (text.isEmpty()) return false
+        if (bankGuard.isBlocked(currentPackage)) return false
 
         val root = rootInActiveWindow ?: return false
         val node = findFocusedEditableNode(root) ?: return false

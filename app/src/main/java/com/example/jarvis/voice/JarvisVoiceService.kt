@@ -128,7 +128,7 @@ class JarvisVoiceService : Service() {
         val mode = JarvisDayNightStore(this).getMode()
         return builder.setContentTitle("Джарвис · $mode")
             .setContentText("Микрофон включён · ожидание обращения «Джарвис»")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(com.example.jarvis.R.drawable.ic_jarvis_stat)
             .setOngoing(true)
             .build()
     }
